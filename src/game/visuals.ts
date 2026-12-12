@@ -3,7 +3,7 @@ import type { MusicSpectrum, Spectrum } from './spectrum';
 import { MusicWater } from './music-water';
 import { batchStatic } from './batch';
 import { CELL, waterHeight, type WaterProfile } from './water';
-import { createWaterMaterial, updateWaterPulses } from './water-material';
+import { createWaterMaterial, updateWaterPulses, updateHullContacts } from './water-material';
 import { type Track } from './tracks';
 import { type Racer } from './physics';
 
@@ -11,6 +11,8 @@ import { box, dark, glowing, outlined } from './geometry';
 import { addTerrain } from './terrain-visuals';
 import { createDolphins } from './dolphins';
 import { createCargoBoat } from './cargo-boat';
+import { createRampDeck } from './ramp-deck';
+import { createSky } from './sky';
 import { createMusicVisuals } from './music-visuals';
 import { addLandmarks } from './landmarks';
 import { createCheckpointPost } from './checkpoint-model';
@@ -40,35 +42,8 @@ export function createWorld(track: Track): World {
     turbines: T.Group[] = [];
   ramps.name = 'ramps';
   group.add(ramps);
-  const skyGeo = new T.SphereGeometry(3000, 32, 16);
-  const skyMat = new T.ShaderMaterial({
-    side: T.BackSide,
-    depthWrite: false,
-    uniforms: {
-      top: { value: new T.Color(track.sky) },
-      bottom: { value: new T.Color(track.horizon) },
-    },
-    vertexShader:
-      'varying vec3 vPos; void main(){vPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:
-      'varying vec3 vPos; uniform vec3 top; uniform vec3 bottom; void main(){float h=normalize(vPos).y;gl_FragColor=vec4(mix(bottom,top,smoothstep(-.05,.5,h)),1.);}',
-  });
-  group.add(new T.Mesh(skyGeo, skyMat));
-  // Striped disc with no texture download and no overdraw-heavy atmosphere particles.
-  const sun = new T.Mesh(
-    new T.CircleGeometry(240, 96),
-    new T.ShaderMaterial({
-      transparent: true,
-      uniforms: { storm: { value: track.id === 'storm' ? 1 : 0 } },
-      vertexShader:
-        'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:
-        'varying vec2 vUv; uniform float storm;void main(){if(vUv.y<.48&&mod(vUv.y,.065)<.013)discard;vec3 c=mix(vec3(.95,.025,.07),vec3(1.,.32,.075),vUv.y);gl_FragColor=vec4(mix(c,vec3(.5,.67,.76),storm),1.);}',
-    }),
-  );
-  sun.position.set(2300, 360, 500);
-  sun.lookAt(0, 0, 0);
-  group.add(sun);
+  const sky = createSky(track);
+  group.add(sky);
   const musicWater = new MusicWater();
   const waterMaterial = createWaterMaterial(track, musicWater);
   const waterGeo = new T.PlaneGeometry(1536, 1536, 1536 / CELL, 1536 / CELL);
@@ -171,15 +146,11 @@ export function createWorld(track: Track): World {
     gates.push(gate);
     group.add(gate);
   });
-  track.ramps.forEach((r) => {
+  const decks = track.ramps.map((r) => {
     const geo = new T.BufferGeometry();
     const w = r.width / 2,
       l = r.length / 2,
       h = r.height;
-    geo.setAttribute(
-      'position',
-      new T.Float32BufferAttribute([-w, 0, -l, w, 0, -l, -w, h, l, w, 0, -l, w, h, l, -w, h, l], 3),
-    );
     geo.setAttribute(
       'position',
       new T.Float32BufferAttribute(
@@ -200,23 +171,9 @@ export function createWorld(track: Track): World {
     ramp.rotation.y = Math.atan2(r.tx, r.tz);
     ramp.position.set(r.x, r.baseHeight, r.z);
     ramps.add(ramp);
-    const markings = glowing(0xffbc57);
-    // Draw after the water so its depth hides submerged portions of the glowing strips.
-    markings.transparent = true;
-    for (let i = 0; i < 5; i++) {
-      const mark = box(
-        ramp,
-        r.width,
-        0.06,
-        0.23,
-        0,
-        h * (i / 5),
-        -l + (r.length * i) / 5,
-        0xffbc57,
-        markings,
-      );
-      mark.rotation.x = -Math.atan2(h, r.length);
-    }
+    const deck = createRampDeck(r);
+    ramp.add(deck);
+    return deck;
   });
   let seed = 17;
   const random = () => {
@@ -226,7 +183,6 @@ export function createWorld(track: Track): World {
   turbines.push(...addTerrain(group, track));
   addCourseGuidance(group, track);
   // Skyline and angular mountains frame the course, well beyond the racing water.
-  const skylineBounds: T.Box3[] = [];
   const skylineCount = track.id === 'harbor' ? 22 : track.id === 'palms' ? 5 : 8;
   for (let i = 0; i < skylineCount; i++) {
     const a = (i / skylineCount) * Math.PI * 2,
@@ -234,13 +190,30 @@ export function createWorld(track: Track): World {
       x = 220 + Math.cos(a) * radius,
       z = Math.sin(a) * radius;
     if (track.id !== 'harbor') {
-      const geo = new T.ConeGeometry(100 + random() * 100, 35 + random() * 65, 7);
-      const mountain = outlined(geo, track.accent);
-      mountain.position.set(x, 8, z);
-      mountain.scale.set(1.4, 1, 0.65);
+      // Displace shared ridge vertices identically, keeping the facets watertight.
+      const geo = new T.IcosahedronGeometry(1, 2);
+      const vertices = geo.getAttribute('position');
+      for (let j = 0; j < vertices.count; j++) {
+        const vx = vertices.getX(j),
+          vy = vertices.getY(j),
+          vz = vertices.getZ(j);
+        const ridge = 0.75 + 0.27 * Math.sin(vx * 9 + i) + 0.18 * Math.sin(vz * 11);
+        vertices.setY(j, vy * ridge);
+      }
+      geo.computeVertexNormals();
+      const mountain = new T.Mesh(
+        geo,
+        new T.MeshStandardMaterial({
+          color: track.id === 'palms' ? 0x48273f : 0x243b55,
+          emissive: track.horizon,
+          emissiveIntensity: 0.055,
+          flatShading: true,
+        }),
+      );
+      mountain.position.set(x, -8, z);
+      mountain.scale.set(120 + random() * 130, 48 + random() * 65, 95);
       mountain.rotation.y = random() * Math.PI;
       group.add(mountain);
-      skylineBounds.push(new T.Box3().setFromObject(mountain).expandByScalar(25));
     } else {
       const h = 35 + random() * 150,
         w = 18 + random() * 30;
@@ -262,7 +235,6 @@ export function createWorld(track: Track): World {
       } else box(tower, w, h, w * 0.65, 0, h / 2, 0, track.accent);
       for (let y = 12; i % 3 === 2 && y < h; y += 18)
         box(group, w + 0.2, 0.2, w + 0.2, x, y, z, track.accent, glowing(track.accent, 0.6));
-      skylineBounds.push(new T.Box3().setFromObject(tower).expandByScalar(25));
     }
   }
   // Sparse stars, seeded so course switching is stable.
@@ -314,7 +286,7 @@ export function createWorld(track: Track): World {
       }
     }
   } else addLandmarks(group, track);
-  const musicVisuals = createMusicVisuals(track, skylineBounds);
+  const musicVisuals = createMusicVisuals(track);
   group.add(musicVisuals.group);
   const passing = track.id === 'storm' ? createCargoBoat(track) : createDolphins(track);
   group.add(passing.group);
@@ -355,6 +327,7 @@ export function createWorld(track: Track): World {
     ) {
       musicWater.update(t, music, !reducedMotion);
       updateWaterPulses(waterMaterial, surface, t);
+      updateHullContacts(waterMaterial, racers);
       const outlinePulse = Math.min(1, bands.low * 0.75 + bands.mid * 0.2 + bands.high * 0.15);
       outlines.forEach((base, material) => {
         material.color.copy(base.color).multiplyScalar(1 + outlinePulse * 2.5);
@@ -364,8 +337,10 @@ export function createWorld(track: Track): World {
         (base, material) =>
           (material.emissiveIntensity = base * (1 + bands.low * 0.5 + bands.high * 0.15)),
       );
-      musicVisuals.update(bands, reducedMotion ? 0 : (music?.beatStrength ?? 0));
-      sun.scale.setScalar(1 + bands.low * 0.035);
+      musicVisuals.update(t, bands, music, reducedMotion);
+      sky.material.uniforms.bass.value = reducedMotion ? 0 : bands.low;
+      sky.material.uniforms.time.value = reducedMotion ? 0 : t;
+      for (const deck of decks) deck.material.uniforms.time.value = reducedMotion ? 0 : t;
       waterMaterial.uniforms.uMusic.value.set(bands.low, bands.mid, bands.high);
       if ('waterEffects' in passing) passing.update(t, player, racers, surface);
       else passing.update(t);

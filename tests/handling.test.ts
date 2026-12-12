@@ -6,7 +6,7 @@ import { waterHeight } from '../src/game/water';
 const dt = 1 / 120;
 const full: Input = { throttle: 1, steer: 0, brake: 0, lean: 0 };
 const flat: Track = { ...TRACKS[0], wave: 0, waveZones: [], land: [], obstacles: [], ramps: [] };
-const cruise = Math.sqrt(19 / 0.037);
+const cruise = Math.sqrt(21 / 0.03);
 const speed = (r: ReturnType<typeof createRacer>) => Math.hypot(r.vx, r.vz);
 function rider(velocity = 0) {
   const r = createRacer(flat, 0);
@@ -22,11 +22,23 @@ it('launches quickly but builds the upper speed range over several seconds', () 
     if (!half && speed(r) >= cruise * 0.5) half = i * dt;
     if (!almost && speed(r) >= cruise * 0.95) almost = i * dt;
   }
-  expect(half).toBeLessThan(1);
-  expect(almost).toBeGreaterThan(3.5);
-  expect(almost).toBeLessThan(5);
+  expect(half).toBeLessThan(0.8);
+  expect(almost).toBeGreaterThan(2.5);
+  expect(almost).toBeLessThan(3.3);
   expect(speed(r)).toBeCloseTo(cruise, 1);
 });
+it('covers ground as quickly as the indicated speed and tracks the bow under power', () => {
+  const r = rider();
+  for (let i = 0; i < 240; i++) stepRacer(r, full, flat, i * dt, dt);
+  expect(speed(r) * 3.6).toBeGreaterThan(80);
+  expect(r.z).toBeGreaterThan(29);
+  for (let i = 0; i < 120; i++) stepRacer(r, { ...full, steer: 1 }, flat, (240 + i) * dt, dt);
+  const travel = Math.atan2(r.vx, r.vz);
+  expect(travel).toBeGreaterThan(Math.PI / 4);
+  expect(Math.abs(r.yaw - travel)).toBeLessThan(0.28);
+  expect(speed(r)).toBeGreaterThan(cruise * 0.8);
+});
+
 it('brief lift-off carries momentum while deliberate braking remains effective', () => {
   const coast = rider(cruise),
     brake = rider(cruise);
@@ -130,7 +142,7 @@ it('rewards following swell and bounds speed over repeated waves', () => {
       r.y = waterHeight(0, 0, phase * 2, track) + 0.6;
       for (let i = 0; i < 120 * 30; i++) {
         stepRacer(r, full, track, phase * 2 + i * dt, dt);
-        expect(speed(r)).toBeLessThan(28);
+        expect(speed(r)).toBeLessThan(31);
         if (i > 120 * 3) {
           total += speed(r);
           count++;

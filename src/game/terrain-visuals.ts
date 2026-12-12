@@ -1,8 +1,26 @@
 import * as T from 'three';
+import type { Landform } from './course-layout';
 import type { Track } from './tracks';
 import { box, dark, glowing } from './geometry';
-import { createPalm } from './palm';
+import { createBeachPlants, createPalm } from './palm';
+import { loft, panel } from './modeling';
 import { islandGeometry } from './island-geometry';
+
+function quayGeometry(land: Landform) {
+  const [a, , b] = land.outline;
+  const geo = new T.BoxGeometry(b.x - a.x, land.height + 4, b.z - a.z);
+  geo.translate(land.x, land.height / 2 - 2, land.z);
+  const colors: number[] = [];
+  const wall = new T.Color('#283944'),
+    top = new T.Color('#35474b');
+  const normals = geo.getAttribute('normal');
+  for (let i = 0; i < normals.count; i++) {
+    const color = normals.getY(i) > 0 ? top : wall;
+    colors.push(color.r, color.g, color.b);
+  }
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  return geo;
+}
 
 /** Course-owned outlines are also the visible bank edges. The lower ring forms the shore slope. */
 export function addTerrain(parent: T.Group, track: Track): T.Group[] {
@@ -17,50 +35,7 @@ export function addTerrain(parent: T.Group, track: Track): T.Group[] {
         );
       }),
     );
-    const positions: number[] = [],
-      colors: number[] = [];
-    const sand = new T.Color(land.kind === 'dock' ? '#283944' : '#334951');
-    const top = new T.Color(land.kind === 'dock' ? '#35474b' : '#42636a');
-    const triangle = (a: number[], b: number[], c: number[], color: T.Color) => {
-      positions.push(...a, ...b, ...c);
-      for (let i = 0; i < 3; i++) colors.push(color.r, color.g, color.b);
-    };
-    for (let i = 0; land.kind !== 'island' && i < land.outline.length; i++) {
-      const p = land.outline[i],
-        q = land.outline[(i + 1) % land.outline.length];
-      const a = [p.x, land.height, p.z],
-        b = [q.x, land.height, q.z];
-      const c = [land.x, land.height, land.z];
-      const shade = 0.82 + ((i * 7 + index * 3) % 9) * 0.045;
-      triangle(c, b, a, top.clone().multiplyScalar(shade));
-      const scale = land.kind === 'dock' ? 1 : 1.08;
-      const lowP = [land.x + (p.x - land.x) * scale, -4, p.z + (p.z - land.z) * (scale - 1)];
-      const lowQ = [land.x + (q.x - land.x) * scale, -4, q.z + (q.z - land.z) * (scale - 1)];
-      const mid = (point: number[], n: number) => [
-        land.x + (point[0] - land.x) * 1.035,
-        land.height * (0.38 + ((n + index) % 3) * 0.08),
-        land.z + (point[2] - land.z) * 1.035,
-      ];
-      const midP = mid(a, i),
-        midQ = mid(b, (i + 1) % land.outline.length);
-      if (land.kind === 'dock') {
-        triangle(a, b, lowQ, sand);
-        triangle(a, lowQ, lowP, sand);
-      } else {
-        const upper = sand.clone().lerp(top, 0.3).multiplyScalar(shade);
-        const lower = sand.clone().multiplyScalar(0.85 + ((i + index) % 4) * 0.08);
-        triangle(a, b, midQ, upper);
-        triangle(a, midQ, midP, upper);
-        triangle(midP, midQ, lowQ, lower);
-        triangle(midP, lowQ, lowP, lower);
-      }
-    }
-    const geo = land.kind === 'island' ? islandGeometry(land, index) : new T.BufferGeometry();
-    if (land.kind !== 'island') {
-      geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-      geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-      geo.computeVertexNormals();
-    }
+    const geo = land.kind === 'dock' ? quayGeometry(land) : islandGeometry(land, index);
     const shore = new T.Mesh(
       geo,
       new T.MeshStandardMaterial({
@@ -77,12 +52,12 @@ export function addTerrain(parent: T.Group, track: Track): T.Group[] {
     parent.add(shore);
     if (land.kind !== 'island') {
       const wire = new T.LineSegments(
-        new T.WireframeGeometry(geo),
+        new T.EdgesGeometry(geo, land.kind === 'rock' ? 54 : 1),
         new T.LineBasicMaterial({
           name: 'terrain-wire',
           color: track.accent,
           transparent: true,
-          opacity: 0.12,
+          opacity: land.kind === 'rock' ? 0.045 : 0.12,
           toneMapped: false,
         }),
       );
@@ -113,60 +88,96 @@ export function addTerrain(parent: T.Group, track: Track): T.Group[] {
       }
       parent.add(resort);
     }
-    if (land.kind === 'island') {
+    if (land.kind !== 'dock') {
+      const tropical = land.kind === 'island';
+      const lookout = land.name === 'Lookout point';
       const ground = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0));
-      for (let n = 0; n < 6 + (index % 3); n++) {
-        const point = land.outline[(n * 3 + index) % land.outline.length];
-        const inset = land.name === 'Lookout point' ? 0.82 : 0.5 + (n % 3) * 0.11;
-        const height = 7.5 + ((n * 7 + index * 3) % 9) * 0.55;
-        const tree = createPalm(height, 0.9 + (n % 4) * 0.35, (n * 2.4 + index) % 6.28);
-        const x = land.x + (point.x - land.x) * inset,
-          z = land.z + (point.z - land.z) * inset;
-        ground.ray.origin.set(x, land.height + 20, z);
-        const y = ground.intersectObject(shore)[0]?.point.y;
-        if (y === undefined) throw new Error(`Palm outside ${land.name}`);
-        tree.position.set(x, y, z);
-        tree.userData.land = land.name;
-        parent.add(tree);
-      }
-      for (let n = 0; n < 6; n++) {
-        const p = land.outline[(n * 3 + index + 2) % land.outline.length];
-        const inset = 0.7 + (n % 3) * 0.06,
-          x = land.x + (p.x - land.x) * inset,
-          z = land.z + (p.z - land.z) * inset;
-        ground.ray.origin.set(x, land.height + 20, z);
-        const y = ground.intersectObject(shore)[0]?.point.y;
-        if (y === undefined) throw new Error(`Rock outside ${land.name}`);
-        const rock = new T.Mesh(
-          new T.DodecahedronGeometry(1, 0),
-          new T.MeshStandardMaterial({
-            color: n % 2 ? 0x304746 : 0x253e3a,
-            flatShading: true,
-            roughness: 1,
-          }),
-        );
-        rock.name = `Shore rock: ${land.name}`;
-        rock.scale.set(1.6 + (n % 3) * 0.55, 0.4 + (n % 3) * 0.16, 1.2 + (n % 2) * 0.9);
-        rock.position.set(x, y + rock.scale.y * 0.35, z);
-        rock.rotation.y = n * 1.73;
-        parent.add(rock);
-      }
-    } else if (land.kind === 'dock' && land.name !== 'Inner basin cross-quay') {
+      // Walk each shoreline at roughly seven metre intervals.
+      let patch = 0;
+      land.outline.forEach((start, edge) => {
+        const end = land.outline[(edge + 1) % land.outline.length];
+        const span = Math.hypot(end.x - start.x, end.z - start.z);
+        const count = Math.ceil(span / 7);
+        const place = (object: T.Object3D, t: number, inset: number, offset = 0) => {
+          const x = land.x + (start.x + (end.x - start.x) * t - land.x) * inset;
+          const z = land.z + (start.z + (end.z - start.z) * t - land.z) * inset;
+          ground.ray.origin.set(x, land.height + 20, z);
+          const hit = ground.intersectObject(shore)[0];
+          if (!hit) throw new Error('Missing ground on ' + land.name);
+          object.position.set(x, hit.point.y + offset, z);
+          object.userData.land = land.name;
+          parent.add(object);
+        };
+        for (let n = 0; n < count; n++, patch++) {
+          const phase = patch * 2.4 + index * 3.1;
+          const t = (n + 0.5 + 0.27 * Math.cos(phase)) / count;
+          const size = 1.45 + 0.7 * Math.sin(phase * 1.6);
+          if (tropical) {
+            if (patch % 3 === 0 || Math.cos(phase * 2.9) > 0.8) {
+              const tree = createPalm(7.7 + size * 2.9, 1.1 + size, phase);
+              place(tree, t, lookout ? 0.83 : 0.55 + 0.16 * Math.sin(phase));
+            }
+            if (Math.sin(phase * 2.9) > -0.65) {
+              const plants = createBeachPlants(patch);
+              plants.scale.set(1.7 * size, size, 1.7 * size);
+              place(plants, t, lookout ? 0.83 : 0.74 + 0.067 * Math.cos(phase));
+            }
+          }
+          if (tropical && Math.sin(phase * 0.35) < 0.1) continue;
+          for (let k = 0; k < 3; k++) {
+            const scale = Math.min((tropical ? 0.84 : 1.55) * size, radius * 0.14) * (1 - k * 0.26);
+            const rock = new T.Mesh(
+              new T.DodecahedronGeometry(1, 0),
+              new T.MeshStandardMaterial({
+                color: tropical ? (k === 0 ? 0x675455 : 0x917463) : k === 0 ? 0x394869 : 0x54637b,
+                flatShading: true,
+                roughness: 1,
+              }),
+            );
+            rock.name = 'Shore rock: ' + land.name;
+            rock.scale.set(scale * 1.25, scale * (tropical ? 0.72 : 1.22), scale);
+            rock.rotation.set(0.16 * Math.sin(phase), phase + k, 0.18 * Math.cos(phase));
+            place(
+              rock,
+              (n + 0.18 + 0.33 * k) / count,
+              // Keep the entire rock inside the convex collision outline.
+              Math.min((tropical ? 0.85 : 0.91) + 0.025 * k, 1 - rock.scale.x / radius),
+              rock.scale.y * 0.19,
+            );
+          }
+        }
+      });
+    }
+    if (land.kind === 'dock' && land.name !== 'Inner basin cross-quay') {
       const long =
         land.outline.length === 4
           ? Math.hypot(land.outline[1].x - land.outline[0].x, land.outline[1].z - land.outline[0].z)
           : 20;
+      const width = Math.min(15, long * 0.3);
       for (let n = -1; n <= 1; n++) {
-        box(
+        const color = n % 2 ? 0xb14764 : 0x426b97;
+        const container = box(
           parent,
-          Math.min(15, long * 0.3),
+          width,
           5,
           9,
           land.x + n * Math.min(18, long * 0.3),
           land.height + 2.5,
           land.z,
-          n % 2 ? 0x8a5e4b : 0x536278,
+          color,
+          glowing(color, 0.12),
         );
+        // Raised ribs and paired corner reflectors read at grazing angles.
+        for (let rib = 1; rib < 10; rib++) {
+          const panel = new T.Mesh(new T.BoxGeometry(0.16, 4.5, 9.18), dark);
+          panel.position.x = width * (rib / 10 - 0.5);
+          container.add(panel);
+        }
+        for (const side of [-1, 1]) {
+          const reflector = new T.Mesh(new T.BoxGeometry(0.65, 0.22, 9.2), glowing(0xffbc57, 0.85));
+          reflector.position.set(side * (width / 2 - 0.55), 2.1, 0);
+          container.add(reflector);
+        }
       }
       if (index % 3 === 2) {
         box(parent, 1.7, 38, 1.7, land.x, land.height + 19, land.z, track.accent);
@@ -198,17 +209,34 @@ export function addTerrain(parent: T.Group, track: Track): T.Group[] {
         ),
       );
     } else if (land.kind === 'rock') {
-      const pole = new T.Mesh(new T.CylinderGeometry(0.7, 1.3, 42, 7), dark);
+      const steel = new T.MeshStandardMaterial({ color: 0x94b0cf, flatShading: true });
+      const pole = new T.Mesh(new T.CylinderGeometry(0.7, 1.3, 42, 7), steel);
       pole.position.set(land.x, land.height + 21, land.z);
       parent.add(pole);
+      panel(parent, [2.4, 2.6, 5], [land.x, land.height + 41, land.z], steel, 0.5);
+      panel(parent, [0.85, 0.6, 0.85], [land.x, land.height + 42.5, land.z], glowing(0xff544a, 2));
       const rotor = new T.Group();
-      rotor.position.set(land.x, land.height + 41, land.z);
+      rotor.position.set(land.x, land.height + 41, land.z + 2.8);
       parent.add(rotor);
       turbines.push(rotor);
+      rotor.add(new T.Mesh(new T.IcosahedronGeometry(1.48, 1), steel));
+      const blade = loft(
+        [
+          { at: 0.9, width: 0.55, depth: 0.5 },
+          { at: 5, width: 1.32, depth: 0.44 },
+          { at: 19, width: 0.48, depth: 0.21 },
+          { at: 22, width: 0.28, depth: 0.14 },
+        ],
+        6,
+      );
+      const paint = glowing(track.accent, 0.6);
       for (let k = 0; k < 3; k++) {
-        const arm = new T.Group();
+        const arm = new T.Mesh(blade, steel);
         arm.rotation.z = (k * Math.PI * 2) / 3;
-        box(arm, 1.3, 22, 0.7, 0, 11, 0, track.accent);
+        const band = new T.Mesh(new T.CylinderGeometry(0.48, 0.6, 1.5, 6), paint);
+        band.scale.z = 0.55;
+        band.position.y = 19;
+        arm.add(band);
         rotor.add(arm);
       }
     }

@@ -30,6 +30,18 @@ it.each([60, 120, 144, 240])('keeps constant motion even between physics ticks a
   }
 });
 
+it('shows the full water impact on the first frame with contact', () => {
+  const r = createRacer(TRACKS[0], 0);
+  const poses = new RacerPresentation();
+  r.wet = 0;
+  poses.capture([r]);
+  r.wet = 0.5;
+  r.body.impact = 11;
+  const first = poses.render(r, 0.01);
+  expect(first.wet).toBe(0.5);
+  expect(first.body.impact).toBe(11);
+});
+
 it('keeps body load and velocity continuous and wraps completed tricks without a reverse spin', () => {
   const r = createRacer(TRACKS[0], 0),
     poses = new RacerPresentation();

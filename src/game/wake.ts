@@ -50,29 +50,56 @@ export class Wake {
         transparent: true,
         depthWrite: false,
         side: T.DoubleSide,
-        vertexShader:
-          'attribute float opacity; attribute float across; attribute vec2 flow; varying float vOpacity; varying float vAcross; varying vec2 vFlow; void main(){vOpacity=opacity;vAcross=across;vFlow=flow;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-        fragmentShader: `uniform vec3 uMusic;
+        vertexShader: `
+          attribute float opacity;
+          attribute float across;
+          attribute vec2 flow;
           varying float vOpacity;
           varying float vAcross;
           varying vec2 vFlow;
-          float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+          void main(){
+            vOpacity=opacity;
+            vAcross=across;
+            vFlow=flow;
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+          }`,
+        fragmentShader: `
+          uniform vec3 uMusic;
+          varying float vOpacity;
+          varying float vAcross;
+          varying vec2 vFlow;
+          float hash(vec2 p){
+            vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+            q+=dot(q,q.yzx+33.33);
+            return fract((q.x+q.y)*q.z);
+          }
           float noise(vec2 p){
-            vec2 i=floor(p),f=fract(p);
-            float a=hash(i),b=hash(i+vec2(1.,0.)),c=hash(i+vec2(0.,1.)),d=hash(i+vec2(1.,1.));
-            return f.x+f.y<1. ? a+(b-a)*f.x+(c-a)*f.y : d+(c-d)*(1.-f.x)+(b-d)*(1.-f.y);
+            vec2 i=floor(p),f=smoothstep(0.,1.,fract(p));
+            return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),
+                       mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
           }
           void main(){
-            vec2 flow=vFlow*vec2(7.2,5.1);
-            float churn=noise(flow)*.6+noise(flow*3.7)*.4;
-            float edge=1.-abs(vAcross);
-            float feather=smoothstep(0.,.28,edge+(noise(flow*.8)-.5)*.28);
-            float foam=smoothstep(.4,.6,churn+edge*.08);
-            vec3 color=mix(vec3(.12,.44,.36),vec3(.72,1.,.88),foam);
-            // Music lights the churn while keeping the foam's full silhouette and contact trail.
+            // Stretch the foam along the path of the stern. Warp its two
+            // diverging crests with slower eddies, leaving a narrow pump trail.
+            float edge=abs(vAcross);
+            vec2 flow = vFlow*vec2(6.7,3.8);
+            float eddy = noise(flow*.52);
+            flow += 1.7*vec2(eddy,noise(flow.yx*.73));
+            float curl = noise(flow*1.35);
+            float fine = noise(flow*vec2(4.,5.));
+            float grain = mix(fine,.5,smoothstep(.35,1.5,length(fwidth(flow))*5.));
+            float churn = .28*eddy + .33*curl + .39*grain;
+            float crest = edge-.7+.23*(eddy-.5)+.12*(curl-.5);
+            float ridge = 1.-smoothstep(.015,.195,abs(crest));
+            float jet = 1.-smoothstep(.025,.31,abs(vFlow.x+.18*(eddy-.5)));
+            float feather = 1.-smoothstep(.76,1.,edge+.18*(.5-curl));
+            float foam = smoothstep(.455,.71,churn+.17*ridge+.125*jet);
+            float wash = (.17+.39*churn)*(.7+.3*ridge);
+            vec3 color=mix(vec3(.016,.22,.28),vec3(.52,.84,.86),foam);
+            color+=vec3(.1,.12,.1)*ridge*foam;
             color+=mix(vec3(.015,.1,.07),vec3(.08,.035,.1),uMusic.y)*uMusic.x*foam;
             color+=vec3(.035,.05,.06)*uMusic.z*smoothstep(.63,.8,churn);
-            gl_FragColor=vec4(color,vOpacity*foam*feather);
+            gl_FragColor=vec4(color,vOpacity*mix(wash,.96,foam)*feather);
           }`,
       }),
     );
@@ -105,9 +132,9 @@ export class Wake {
       }
     let vertex = 0,
       index = 0;
-    const write = (p: Point, across: number) => {
+    const write = (p: Point, across: number, tip: boolean) => {
       const age = Math.max(0, time - p.time),
-        width = 0.9 + age * (1.5 + p.pace * 0.65),
+        width = 0.76 + age * (1.45 + p.pace * 1.1) + 0.65 * (1 - Math.exp(-age * 6)),
         lateral = across * width,
         x = p.x + Math.cos(p.yaw) * lateral,
         z = p.z - Math.sin(p.yaw) * lateral;
@@ -118,21 +145,21 @@ export class Wake {
       this.across[vertex] = across;
       this.flow[vertex * 2] = lateral;
       this.flow[vertex * 2 + 1] = p.travel;
-      const contact = Math.min(age / 0.16, 1);
+      const contact = tip ? 0 : Math.min(age / 0.045, 1);
       this.opacity[vertex++] =
         contact * (2 - contact) * Math.pow(Math.max(0, 1 - age / LIFETIME), 1.15) * p.pace * 0.92;
     };
     for (const r of racers.slice(0, RIDERS)) {
       let trail = this.trails.get(r.id) ?? [];
+      let stern: Point | undefined;
+      const x = r.x - Math.sin(r.yaw) * 1.28,
+        z = r.z - Math.cos(r.yaw) * 1.28;
       const last = trail.at(-1),
+        distance = last ? Math.hypot(x - last.x, z - last.z) : 0,
         speed = Math.hypot(r.vx, r.vz);
       if (
         r.recovery.phase !== 'riding' ||
-        (last &&
-          !this.airborne.has(r.id) &&
-          (time < last.time ||
-            Math.hypot(r.x - Math.sin(r.yaw) * 1.7 - last.x, r.z - Math.cos(r.yaw) * 1.7 - last.z) >
-              12))
+        (last && !this.airborne.has(r.id) && (time < last.time || distance > 12))
       ) {
         trail = [];
         this.airborne.delete(r.id);
@@ -140,37 +167,35 @@ export class Wake {
         this.airborne.add(r.id);
       } else if (speed > 3) {
         const point = {
-          x: r.x - Math.sin(r.yaw) * 1.7,
-          z: r.z - Math.cos(r.yaw) * 1.7,
+          x,
+          z,
           yaw: r.yaw,
           time,
           connected: !this.airborne.has(r.id),
           pace: Math.min(speed / 22, 1),
-          travel: last
-            ? last.travel +
-              Math.hypot(r.x - Math.sin(r.yaw) * 1.7 - last.x, r.z - Math.cos(r.yaw) * 1.7 - last.z)
-            : 0,
+          travel: (last?.travel ?? 0) + distance,
         };
-        if (
-          !last ||
-          this.airborne.has(r.id) ||
-          Math.hypot(point.x - last.x, point.z - last.z) >= 0.75
-        ) {
+        if (!last || !point.connected || distance >= 0.75) {
           trail.push(point);
           this.airborne.delete(r.id);
+        } else if (distance > 0) {
+          // Follow the moving contact without retaining an extra sample per frame.
+          stern = point;
         }
       }
       trail = trail.filter((p) => time - p.time < LIFETIME).slice(-POINTS);
       this.trails.set(r.id, trail);
+      const strip = stern ? [...trail.slice(1 - POINTS), stern] : trail;
       const base = vertex;
-      for (const point of trail) {
-        write(point, -1);
-        write(point, -1 / 3);
-        write(point, 1 / 3);
-        write(point, 1);
+      for (let i = 0; i < strip.length; i++) {
+        const tip = i === 0 || !strip[i].connected || !strip[i + 1]?.connected;
+        write(strip[i], -1, tip);
+        write(strip[i], -1 / 3, tip);
+        write(strip[i], 1 / 3, tip);
+        write(strip[i], 1, tip);
       }
-      for (let i = 1; i < trail.length; i++) {
-        if (!trail[i].connected) continue;
+      for (let i = 1; i < strip.length; i++) {
+        if (!strip[i].connected) continue;
         for (let side = 0; side < 3; side++) {
           const a = base + (i - 1) * 4 + side,
             b = a + 4;

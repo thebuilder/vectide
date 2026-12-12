@@ -111,7 +111,7 @@ export function landAerial(
   r: Racer,
   entryVelocity: number,
   surface: LandingSurface = { slopeX: 0, slopeZ: 0, velocity: 0 },
-): void {
+): { impact: number; tilt: number } {
   const air = r.air;
   const armed = air.armed;
   const flips = Math.floor((Math.abs(air.pitch) + 0.06) / TAU);
@@ -175,4 +175,5 @@ export function landAerial(
   air.pitchVelocity = 0;
   air.yawVelocity = 0;
   cancelTrickSetup(r);
+  return { impact, tilt };
 }

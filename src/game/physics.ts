@@ -55,10 +55,17 @@ export interface Racer {
   recovery: RecoveryState;
   approachingGate: boolean;
 }
+// At rest the four springs support gravity at the same displacement.
+const keelDepth = 0.48,
+  springRate = 30;
+export const restingHeight = keelDepth - 9.81 / springRate;
+
 export function createRacer(track: Track, id: number, gridSlot = id): Racer {
   const g = track.gates[0],
     back = gridSlot === 0 ? 18 : 26 + Math.floor((gridSlot - 1) / 2) * 7,
-    side = gridSlot === 0 ? 0 : (gridSlot % 2 === 0 ? -1 : 1) * 4;
+    // The local six-rider grid has a solo rear row. Line its rider up
+    // with the gate between the two wakes ahead.
+    side = gridSlot === 0 || (id === 0 && gridSlot === 5) ? 0 : (gridSlot % 2 === 0 ? -1 : 1) * 4;
   const x = g.x - g.tx * back - g.tz * side,
     z = g.z - g.tz * back + g.tx * side;
   return {
@@ -71,7 +78,7 @@ export function createRacer(track: Track, id: number, gridSlot = id): Racer {
     name: ['YOU', 'NOVA', 'ECHO', 'FLUX', 'ONYX', 'SOL'][id],
     color: ['#86fadd', '#ff5b82', '#ffbc57', '#b890ff', '#8dbdf5', '#ffffff'][id],
     x,
-    y: waterHeight(x, z, 0, track) + 0.6,
+    y: waterHeight(x, z, 0, track) + restingHeight,
     z,
     vx: 0,
     vy: 0,
@@ -170,7 +177,7 @@ export function stepRacer(
         Math.sin(r.roll) * side * (stunt ? Math.cos(contactPitch) : 1);
       const h = waterHeight(x, z, t, surface),
         waterV = (waterHeight(x, z, t + 0.025, surface) - h) / 0.025;
-      const immersion = h + 0.48 + Math.min(speed / 120, 0.2) - localY;
+      const immersion = h + keelDepth + Math.min(speed / 200, 0.12) - localY;
       const pointV = stunt
         ? r.vy +
           (Math.cos(contactPitch) * along - Math.sin(r.roll) * side * Math.sin(contactPitch)) *
@@ -180,7 +187,7 @@ export function stepRacer(
       const spring =
         immersion > -0.12
           ? clamp(
-              immersion * (30 + Math.max(0, immersion - 0.6) * 22) -
+              immersion * (springRate + Math.max(0, immersion - 0.6) * 22) -
                 // A nose-first entry pierces the surface before buoyancy arrests its descent.
                 // Keep the spring and full upward damping so the hull always resurfaces.
                 (pointV - waterV) * 4.2 * (pointV < waterV ? 1 - r.air.dive * 0.8 : 1),
@@ -204,45 +211,51 @@ export function stepRacer(
   r.wet = contacts / 4;
   if (r.wet === 0 && !r.onRamp) r.body.airtime += dt;
   else r.body.airtime = 0;
-  r.steer += (input.steer - r.steer) * Math.min(1, dt * 7);
+  r.steer += (input.steer - r.steer) * (1 - Math.exp(-dt * 11));
   const handling = calculateHandling(r, input.brake, speed, slopeX * fx + slopeZ * fz, force);
   const retained = Math.exp(-handling.airDrag * dt);
   r.vx *= retained;
   r.vz *= retained;
   r.vy += (force + handling.waveLift + handling.airLift - 9.81) * dt;
   r.y += r.vy * dt;
-  const targetBank = -r.body.side * 0.82;
-  r.pitchVelocity +=
-    ((front - back) * 0.19 -
-      r.pitchVelocity * 2.8 -
-      r.pitch * 2.5 +
-      handling.pitchDrive -
-      handling.pitchDamping) *
+  // Set up the landing bank in flight without steering the velocity vector.
+  const airBank = r.body.airtime > 0 && !stunt;
+  const targetBank = -r.body.side * (airBank ? 0.54 : 0.82);
+  r.pitchVelocity += ((front - back) * 0.19 + handling.pitchAcceleration) * dt;
+  r.rollVelocity +=
+    ((right - left) * 0.25 +
+      (targetBank - r.roll) * (airBank ? 32 : 15) -
+      r.rollVelocity * (airBank ? 10 : 5)) *
     dt;
-  r.rollVelocity += ((right - left) * 0.25 + (targetBank - r.roll) * 15 - r.rollVelocity * 5) * dt;
   r.pitch = clamp(r.pitch + r.pitchVelocity * dt, -1.15, 1.15);
   r.roll = clamp(r.roll + r.rollVelocity * dt, -0.9, 0.9);
   const grip = r.onRamp ? 0.55 : r.wet;
   r.yaw +=
     r.steer *
-    (1.02 + Math.abs(r.body.side) * 0.1) *
-    clamp(speed / 9, 0, 1) *
+    (1.13 + Math.abs(r.body.side) * 0.1) *
+    clamp(speed / 7, 0, 1) *
     handling.steering *
     grip *
     dt;
   const forward = r.vx * fx + r.vz * fz,
     lateral = r.vx * rx + r.vz * rz;
-  // Fast launch, then a longer pull through the upper range without changing cruise speed.
-  const response = 1 - 0.65 * clamp((Math.abs(forward) - 8) / 12, 0, 1);
-  const thrust = input.throttle * 19 * power * response * grip;
+  // Keep the jet pulling through the midrange. Taper both forces so the
+  // full-throttle equilibrium stays at 26.5 m/s, independent of contact.
+  const response = 1 - 0.42 * clamp((Math.abs(forward) - 10) / 14, 0, 1);
+  const thrust = input.throttle * 21 * power * response * grip;
   const drag =
-    (0.037 * forward * Math.abs(forward) * response * (0.35 + 0.65 * input.throttle) +
+    (0.03 * forward * Math.abs(forward) * (0.15 + (response - 0.15) * input.throttle) +
       input.brake * forward * handling.braking +
       r.air.dive * clamp((height + 0.25 - r.y) / 0.75, 0, 1) * forward * 1.4 +
       (1 - input.throttle) * forward * (0.08 + 0.8 * clamp((8 - speed) / 6, 0, 1))) *
     grip;
+  // Powered carves track the bow. Lifting or braking still frees the stern.
+  const jetGrip = input.throttle * (1 - input.brake) * 2.4;
   const sideDrag =
-    lateral * (2.3 + Math.abs(r.body.side) * 0.3 + input.brake) * handling.lateralGrip * grip;
+    lateral *
+    (2.3 + jetGrip + Math.abs(r.body.side) * 0.3 + input.brake) *
+    handling.lateralGrip *
+    grip;
   r.vx += (fx * (thrust - drag) - rx * sideDrag) * dt;
   r.vz += (fz * (thrust - drag) - rz * sideDrag) * dt;
   if (!r.onRamp && r.wet > 0) {
@@ -253,7 +266,7 @@ export function stepRacer(
     const downhill = Math.max(0, -(slopeX * fx + slopeZ * fz));
     const following = surfaceV > 0 ? 1 : 0;
     const surf =
-      Math.min(downhill, 0.6) * following * 7 * clamp((26 - speed) / 4, 0, 1) * waveDrive * r.wet;
+      Math.min(downhill, 0.6) * following * 7 * clamp((30 - speed) / 4, 0, 1) * waveDrive * r.wet;
     r.vx += fx * surf * dt;
     r.vz += fz * surf * dt;
     r.yaw -= (slopeX * rx + slopeZ * rz) * 0.18 * clamp(speed / 12, 0, 1) * r.wet * dt;
@@ -273,6 +286,14 @@ export function stepRacer(
   const previousDeck = deck
     ? deck.ramp.baseHeight + (previousAlong / deck.ramp.length + 0.5) * deck.ramp.height
     : 0;
+  if (r.onRamp && !deck && !wallHit && r.wet === 0) {
+    // Soften the vertical kick once clear of the deck. Without this, boosting
+    // increases both airtime and travel speed and can skip the next ramp.
+    const excess = Math.max(0, r.vy - 7);
+    const reduction = (excess * excess) / (excess + 3.6);
+    r.vy -= reduction;
+    r.y -= reduction * dt;
+  }
   r.onRamp = false;
   if (!wallHit && deck && previous.y >= previousDeck + 0.52 - 0.03 && r.y <= deck.height + 0.52) {
     const alongVelocity = r.vx * deck.ramp.tx + r.vz * deck.ramp.tz;
@@ -298,17 +319,21 @@ export function stepRacer(
             velocity: 0,
           }
         : { slopeX, slopeZ, velocity: surfaceV };
-    landAerial(r, entryVelocity, landingSurface);
+    const { impact, tilt } = landAerial(r, entryVelocity, landingSurface);
     if (!r.onRamp) {
-      const impact = Math.max(
-        0,
-        (surfaceV + r.vx * slopeX + r.vz * slopeZ - entryVelocity) / Math.hypot(1, slopeX, slopeZ),
-      );
       r.body.impact = Math.min(16, impact);
-      const mismatch = Math.abs(
-        r.pitch - Math.atan(slopeX * Math.sin(r.yaw) + slopeZ * Math.cos(r.yaw)),
-      );
-      const scrub = clamp((impact - 2) * (0.009 + Math.min(mismatch, 1) * 0.018), 0, 0.28);
+      // A fast, flat keel skips across the surface. Absorb part of the closing
+      // speed at first contact, without ever kicking the hull back into the air.
+      const planing =
+        clamp((speed - 12) / 13, 0, 1) * clamp(1 - tilt / 0.72, 0, 1) * (1 - r.air.dive);
+      r.vy += Math.max(0, Math.min(-r.vy, impact) - 3) * planing * 0.8;
+      // A following swell carries the hull through a landing instead of
+      // scrubbing as much speed as punching into an oncoming wave.
+      const following = clamp(-surfaceV * (slopeX * fx + slopeZ * fz) * 3, 0, 1);
+      const scrub =
+        clamp((impact - 2) * (0.009 + Math.min(tilt, 1) * 0.018), 0, 0.28) *
+        (1 - 0.55 * following) *
+        (1 - 0.45 * planing);
       r.vx *= 1 - scrub;
       r.vz *= 1 - scrub;
     }
@@ -487,8 +512,8 @@ export function aiInput(
     steer = clamp(turn * 2.4 + avoidance, -1, 1);
   const pace = {
     easy: { cruise: 18.45, corner: 14, maxSlowdown: 18, throttle: 0.82 },
-    normal: { cruise: 23, corner: 14, maxSlowdown: 18, throttle: 1 },
-    expert: { cruise: 26, corner: 10, maxSlowdown: 18, throttle: 1 },
+    normal: { cruise: 26, corner: 16, maxSlowdown: 18, throttle: 1 },
+    expert: { cruise: 28, corner: 17, maxSlowdown: 18, throttle: 1 },
   }[difficulty];
   // Extra engine power only helps if the driver also permits a faster target pace.
   const catchup = clamp((power - 1) / 0.12, 0, 1);
@@ -513,7 +538,7 @@ export function recoverRacer(r: Racer, track: Track, time: number, gridSlot = r.
   const start = r.passed === 0 ? createRacer(track, r.id, gridSlot) : null;
   r.x = start ? start.x : g.x;
   r.z = start ? start.z : g.z;
-  r.y = waterHeight(r.x, r.z, time, track) + 0.6;
+  r.y = waterHeight(r.x, r.z, time, track) + restingHeight;
   r.yaw = start ? start.yaw : Math.atan2(g.tx, g.tz);
   r.onRamp = false;
   r.wet = 1;

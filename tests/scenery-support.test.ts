@@ -70,6 +70,8 @@ it.each(TRACKS)(
         (o) => o.name === 'Palm' && o.userData.land === land.name,
       );
       expect(trees.length).toBeGreaterThanOrEqual(6);
+      const roots = trees.map(({ position }) => [position.x, position.z].join(','));
+      expect(new Set(roots).size, land.name).toBe(trees.length);
       for (const tree of trees) {
         const hit = new Raycaster(
           new Vector3(tree.position.x, 30, tree.position.z),
@@ -104,3 +106,30 @@ it('removes the obsolete fixed-coordinate Palm turn sign', () => {
   addTerrain(world, TRACKS[0]);
   expect(world.getObjectByName('Lagoon left turn chevrons')).toBeUndefined();
 });
+
+it.each([TRACKS[0], TRACKS[2]])(
+  'keeps shoreline boulders inside the collision banks on $name',
+  (track) => {
+    const world = new Group();
+    addTerrain(world, track);
+    world.updateMatrixWorld(true);
+    for (const land of track.land) {
+      const rocks = world.children.filter((o) => o.name === 'Shore rock: ' + land.name);
+      expect(rocks.length, land.name).toBeGreaterThan(0);
+      for (const rock of rocks) {
+        if (!(rock instanceof Mesh)) throw new Error('Missing rock geometry');
+        const vertices = rock.geometry.attributes.position;
+        let margin = Infinity;
+        const p = new Vector3();
+        for (let i = 0; i < vertices.count; i++) {
+          p.fromBufferAttribute(vertices, i).applyMatrix4(rock.matrixWorld);
+          land.outline.forEach((a, j) => {
+            const b = land.outline[(j + 1) % land.outline.length];
+            margin = Math.min(margin, (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x));
+          });
+        }
+        expect(margin, land.name).toBeGreaterThanOrEqual(0);
+      }
+    }
+  },
+);

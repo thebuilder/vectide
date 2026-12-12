@@ -20,8 +20,8 @@ it.each(TRACKS)('Normal is competitive and difficulties stay ordered on $name', 
     expect(r.recovered).toBe(false);
     laps[difficulty] = r.laps[0];
   }
-  expect(laps.normal).toBeGreaterThan(track.id === 'harbor' ? 55 : 50);
-  expect(laps.normal).toBeLessThan(70);
+  expect(laps.normal).toBeGreaterThan(track.id === 'storm' ? 40 : 45);
+  expect(laps.normal).toBeLessThan(55);
   expect(laps.normal).toBeLessThan(laps.easy);
   expect(laps.expert).toBeLessThan(laps.normal);
 });

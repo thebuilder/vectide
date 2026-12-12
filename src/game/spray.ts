@@ -1,22 +1,106 @@
 import * as T from 'three';
 import type { Racer } from './physics';
+import { landingStrength } from './rider-load';
 import type { Track } from './tracks';
 import { waterHeight, type WaterProfile } from './water';
 
-/** Solid water fragments and floating foam, emitted from hull contacts and landing impacts. */
+/** A droplet's long axis follows its velocity in view space. Once it
+ * splashes down the same instance becomes a horizontal foam patch. */
+function sprayMaterial(swimmer: boolean) {
+  return new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      attribute float aFoam;
+      attribute float aLife;
+      varying vec2 vUv;
+      varying float vOpacity;
+      varying float vFoam;
+      varying float vWidth;
+      varying float vSeed;
+      varying vec3 vTint;
+      void main() {
+        vUv = uv * 2. - 1.;
+        vOpacity = clamp(aLife / .14,0.,1.);
+        vFoam = aFoam;
+        vSeed = fract(float(gl_InstanceID)*.61803);
+        vWidth = length(instanceMatrix[0].xyz);
+        vTint = vec3(.63,.88,.84);
+        #ifdef USE_INSTANCING_COLOR
+          vTint = instanceColor;
+        #endif
+        vec4 center = modelViewMatrix * instanceMatrix[3];
+        if(aFoam > .5){
+          vec3 offset = instanceMatrix[0].xyz * position.x - instanceMatrix[2].xyz * position.y;
+          center.xyz += mat3(modelViewMatrix) * offset;
+        } else {
+
+          vec3 axis = mat3(modelViewMatrix) * instanceMatrix[2].xyz;
+          vec2 dir = length(axis.xy) > .0001 ? normalize(axis.xy) : vec2(0.,1.);
+          vec2 across = vec2(dir.y,-dir.x);
+          center.xy += across*position.x*vWidth + dir*position.y*max(vWidth,length(axis.xy));
+        }
+        gl_Position = projectionMatrix * center;
+      }`,
+    fragmentShader: `
+      varying vec2 vUv;
+      varying float vOpacity;
+      varying float vFoam;
+      varying float vWidth;
+      varying float vSeed;
+      varying vec3 vTint;
+      vec2 hash(vec2 p) {
+        vec3 q = fract(p.xyx * vec3(.1031,.103,.0973));
+        q += dot(q,q.yzx+33.33);
+        return fract((q.xx+q.yz)*q.zy);
+      }
+      void main(){
+        float r = length(vUv);
+        float mist = 1.-smoothstep(.05,1.,r);
+        ${
+          swimmer
+            ? 'gl_FragColor=vec4(.63,.88,.84,mist*vOpacity*.58);'
+            : `
+        float core = 1.-smoothstep(.09,.34,r);
+        float halo = 1.-smoothstep(.28,.65,r);
+        // Each wide sheet contains fine, broken streaks. Keep a soft veil
+        // when individual flecks fall below a pixel.
+        vec2 cell = vUv * vec2(6.,4.) + vSeed*31.;
+        vec2 seed = hash(floor(cell));
+        float fleck = 1.-smoothstep(.035,.24,length(fract(cell)-.2-.6*seed));
+        float detail = 1.-smoothstep(.32,1.,length(fwidth(cell)));
+        float sheet = mist*(.085+mix(.016,.54*fleck*seed.y,detail));
+        // The broad landing fans break up into streaks and a veil of mist.
+        if (vWidth > .55 && vFoam < .5) {
+          vec2 spray = vUv*vec2(14.,6.) + vSeed*47.;
+          vec2 grain = hash(floor(spray));
+          float streak = length((fract(spray)-.2-.6*grain)*vec2(1.6,.7));
+          float tips = (1.-smoothstep(.03,.24,streak))*grain.y;
+          sheet = mist*(.026 + detail*(tips + .68*fleck*seed.y));
+        }
+        float drop = mix(.66*core+.09*halo+.03*mist,sheet,smoothstep(.15,.23,vWidth));
+        float foam = .13*mist + .07*halo;
+        vec3 tint = mix(vTint,vec3(.77,.94,1.),.45)*.82;
+        gl_FragColor = vec4(tint, mix(drop,foam,vFoam)*vOpacity);
+        `
+        }
+      }`,
+  });
+}
+
 export class VoxelSpray {
-  readonly object: T.InstancedMesh;
+  readonly object: T.InstancedMesh<T.PlaneGeometry, T.ShaderMaterial>;
   private positions: Float32Array;
   private velocities: Float32Array;
   private life: Float32Array;
-  private duration: Float32Array;
   private sizes: Float32Array;
   private foam: Uint8Array;
   private cursor = 0;
   private emission = new Map<number, number>();
   private lastWet = new Map<number, number>();
   private lastVy = new Map<number, number>();
-  private cooldown = new Map<number, number>();
+  private splashes = new Map<number, { strength: number; age: number; emitted: number }>();
+  onLanding?: (id: number, strength: number) => void;
   private dummy = new T.Object3D();
   private white = new T.Color('#ddfff3');
   private blue = new T.Color('#87dfcf');
@@ -29,73 +113,37 @@ export class VoxelSpray {
     this.positions = new Float32Array(capacity * 3);
     this.velocities = new Float32Array(capacity * 3);
     this.life = new Float32Array(capacity);
-    this.duration = new Float32Array(capacity);
     this.sizes = new Float32Array(capacity);
     this.foam = new Uint8Array(capacity);
     this.object = new T.InstancedMesh(
-      style === 'swimmer' ? new T.PlaneGeometry(1, 1) : new T.TetrahedronGeometry(0.85),
-      style === 'swimmer'
-        ? new T.ShaderMaterial({
-            transparent: true,
-            depthWrite: false,
-            vertexShader: `
-              attribute float aFoam;
-              attribute float aLife;
-              varying vec2 vUv;
-              varying float vOpacity;
-              void main() {
-                vUv=uv;
-                vOpacity=clamp(aLife/.14,0.,1.);
-                vec3 center=instanceMatrix[3].xyz;
-                vec3 offset;
-                if(aFoam>.5) {
-                  offset=instanceMatrix[0].xyz*position.x-instanceMatrix[2].xyz*position.y;
-                } else {
-                  float size=length(instanceMatrix[0].xyz);
-                  vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
-                  vec3 up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
-                  offset=(right*position.x+up*position.y)*size;
-                }
-                gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(center+offset,1.);
-              }`,
-            fragmentShader: `
-              varying vec2 vUv;
-              varying float vOpacity;
-              void main() {
-                float softness=1.-smoothstep(.1,1.,length(vUv*2.-1.));
-                gl_FragColor=vec4(.63,.88,.84,softness*vOpacity*.58);
-              }`,
-          })
-        : new T.MeshStandardMaterial({
-            color: 0xffffff,
-            roughness: 0.65,
-            flatShading: true,
-            metalness: 0.08,
-            emissive: 0x3c8d7c,
-            emissiveIntensity: 0.2,
-          }),
+      new T.PlaneGeometry(1, 1),
+      sprayMaterial(style === 'swimmer'),
       this.capacity,
     );
     this.object.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.object.frustumCulled = false;
-    if (style === 'swimmer') {
-      this.object.renderOrder = 1;
-      this.object.geometry.setAttribute(
-        'aFoam',
-        new T.InstancedBufferAttribute(this.foam, 1).setUsage(T.DynamicDrawUsage),
-      );
-      this.object.geometry.setAttribute(
-        'aLife',
-        new T.InstancedBufferAttribute(this.life, 1).setUsage(T.DynamicDrawUsage),
-      );
-    }
+    this.object.renderOrder = 1;
+    this.object.geometry.setAttribute(
+      'aFoam',
+      new T.InstancedBufferAttribute(this.foam, 1).setUsage(T.DynamicDrawUsage),
+    );
+    this.object.geometry.setAttribute(
+      'aLife',
+      new T.InstancedBufferAttribute(this.life, 1).setUsage(T.DynamicDrawUsage),
+    );
     this.clear();
   }
+  dispose() {
+    this.object.dispose();
+    this.object.geometry.dispose();
+    this.object.material.dispose();
+  }
+
   clear() {
     this.life.fill(0);
     this.lastWet.clear();
     this.lastVy.clear();
-    this.cooldown.clear();
+    this.splashes.clear();
     this.emission.clear();
     this.activeCount = 0;
     this.dummy.position.set(0, -999, 0);
@@ -111,7 +159,7 @@ export class VoxelSpray {
       const theta = Math.random() * Math.PI * 2;
       const speed = (5 + Math.random() * 14) * Math.sqrt(strength);
       this.foam[i] = 0;
-      this.duration[i] = this.life[i] =
+      this.life[i] =
         this.style === 'swimmer' ? 0.4 + Math.random() * 0.35 : 0.9 + Math.random() * 0.8;
       this.sizes[i] = (0.12 + Math.random() * 0.35) * (0.5 + strength * 0.5);
       this.positions[j] = x + Math.sin(theta) * 0.7;
@@ -131,7 +179,7 @@ export class VoxelSpray {
       const i = this.cursor++ % this.capacity,
         j = i * 3;
       this.foam[i] = 1;
-      this.duration[i] = this.life[i] = 0.18 + Math.random() * 0.18;
+      this.life[i] = 0.18 + Math.random() * 0.18;
       this.sizes[i] = 0.2 + Math.random() * 0.14;
       this.positions[j] = x - (vx / speed) * 1.2 + (vz / speed) * side * 0.5;
       this.positions[j + 2] = z - (vz / speed) * 1.2 - (vx / speed) * side * 0.5;
@@ -141,61 +189,119 @@ export class VoxelSpray {
       this.object.setColorAt(i, this.white);
     }
   }
-  private emit(r: Racer, side: number, impact: number, isFoam: boolean) {
+  private emit(
+    r: Racer,
+    side: number,
+    impact: number,
+    isFoam: boolean,
+    time: number,
+    water: WaterProfile,
+  ) {
     const i = this.cursor++ % this.capacity,
       j = i * 3,
       fx = Math.sin(r.yaw),
       fz = Math.cos(r.yaw),
       speed = Math.hypot(r.vx, r.vz),
       pace = Math.min(speed / 22, 1),
-      strength = Math.max(pace, Math.min(impact / 8, 1));
+      strength = Math.max(pace, impact);
     this.foam[i] = isFoam ? 1 : 0;
-    this.duration[i] = this.life[i] = isFoam
+    this.life[i] = isFoam
       ? 0.35 + strength * (0.95 + Math.random() * 0.8)
       : 0.2 + strength * (0.25 + Math.random() * 0.65);
+    const fan = Math.random();
+    // Faster droplets spread into a fine outer fan. Lower, wider clouds
+    // fill the sheet between the hull and the tips of the spray.
+    const mist = !isFoam && Math.random() < (impact ? 0.32 : 0.44);
     this.sizes[i] = isFoam
-      ? 0.12 + strength * (0.16 + Math.random() * 0.22)
-      : 0.045 + strength * (0.07 + Math.random() * 0.14) + impact * 0.018;
-    this.positions[j] = r.x - fx * (isFoam ? 1.8 : 0.4) + fz * side * (0.65 + Math.random() * 0.35);
-    this.positions[j + 1] = r.y - 0.15;
-    this.positions[j + 2] =
-      r.z - fz * (isFoam ? 1.8 : 0.4) - fx * side * (0.65 + Math.random() * 0.35);
+      ? 0.14 + strength * (0.18 + Math.random() * 0.32)
+      : (mist ? 0.32 + Math.random() * 0.19 : 0.028 + Math.random() * 0.077) *
+        (0.55 + strength * 0.55);
+    if (mist) this.life[i] = Math.min(this.life[i], 0.27 + Math.random() * 0.16);
+    // Displace water along both chines on entry. The inner curtain stays
+    // with the bow longer than the fine, fast droplets at its outer edge.
+    if (impact) {
+      if (isFoam) this.sizes[i] *= 1 + impact;
+      else if (mist) this.sizes[i] = 0.61 + impact * 0.23 * Math.random();
+      else this.sizes[i] *= 1 + impact * 0.52;
+    }
+    const aft = impact
+      ? Math.random() * 2.45 - 1.28
+      : isFoam
+        ? 1.65 + Math.random() * 0.45
+        : 0.18 + Math.random() * 1.35;
+    const beam = side * (0.53 + Math.random() * 0.18);
+    this.positions[j] = r.x - fx * aft + fz * beam;
+    this.positions[j + 2] = r.z - fz * aft - fx * beam;
+    // Lift spray from the moving water on each side, even when the
+    // center of the ski is below the crest or banked out of the water.
+    this.positions[j + 1] = waterHeight(this.positions[j], this.positions[j + 2], time, water);
+    const carve = Math.max(0, -side * r.steer);
     const lateral =
-      side *
-      (0.2 + pace * (1.8 + Math.random() * 3) + Math.abs(r.steer) * speed * 0.18 + impact * 0.5);
-    this.velocities[j] = r.vx * 0.13 + fz * lateral - fx * 2 * pace;
+      side * (0.28 + pace * (1.6 + fan * 3.25 + carve * 4.1) + impact * (2 + 5 * fan));
+    const carry = 0.1 + Math.random() * 0.28 + (isFoam ? 0 : impact * (0.56 - 0.2 * fan));
+    this.velocities[j] = r.vx * carry + fz * lateral - fx * 1.6 * pace;
     this.velocities[j + 1] = isFoam
       ? 0
-      : 0.15 + pace * (1.35 + Math.random() * 2.5) + speed * 0.035 + impact * 0.4;
-    this.velocities[j + 2] = r.vz * 0.13 - fx * lateral - fz * 2 * pace;
+      : 0.25 +
+        pace * (1.25 + fan * 1.8 + carve * 1.85 + Math.random() * 1.45) * (mist ? 0.6 : 1) +
+        impact * (mist ? 3.8 + fan * 2.4 : 3.5 + Math.random() * 6);
+    this.velocities[j + 2] = r.vz * carry - fx * lateral - fz * 1.6 * pace;
     this.object.setColorAt(i, Math.random() > 0.23 ? this.white : this.blue);
   }
-  update(dt: number, racers: Racer[], track: Track, time: number, water: WaterProfile = track) {
+  update(
+    dt: number,
+    racers: Racer[],
+    track: Track,
+    time: number,
+    water: WaterProfile = track,
+    localId = 0,
+  ) {
     for (const r of racers) {
-      const speed = Math.hypot(r.vx, r.vz),
-        cooldown = Math.max(0, (this.cooldown.get(r.id) ?? 0) - dt);
-      this.cooldown.set(r.id, cooldown);
-      if (
-        (this.lastWet.get(r.id) ?? 1) === 0 &&
-        r.wet > 0 &&
-        cooldown === 0 &&
-        (this.lastVy.get(r.id) ?? 0) < -1.5
-      ) {
-        const impact = Math.min(12, Math.max(0, -(this.lastVy.get(r.id) ?? 0)));
-        for (let n = 0; n < 30 + impact * 7; n++) this.emit(r, n % 2 ? 1 : -1, impact, n % 4 === 0);
-        this.cooldown.set(r.id, 0.2);
+      const speed = Math.hypot(r.vx, r.vz);
+      const local = r.id === localId;
+      const landing = landingStrength(r, this.lastWet.get(r.id) ?? 1, this.lastVy.get(r.id) ?? 0);
+      if (landing && !this.splashes.has(r.id)) {
+        this.splashes.set(r.id, { strength: landing, age: 0, emitted: 0 });
+        this.onLanding?.(r.id, landing);
+      }
+      const splash = this.splashes.get(r.id);
+      if (splash) {
+        splash.age += dt;
+        const t = Math.min(1, splash.age / (0.14 + 0.22 * splash.strength));
+        if (r.wet && !r.onRamp && r.recovery.phase === 'riding') {
+          // A sharp initial slap, then a decreasing flow as the hull sinks.
+          // Use cumulative counts so a low frame rate doesn't thin out the spray.
+          const total = (36 + 430 * splash.strength) * (local ? 1 : 0.52);
+          const count = total * (1 - 0.78 * (1 - t) ** 2);
+          while (splash.emitted < count) {
+            const n = splash.emitted++;
+            const force = splash.strength * (1 - (0.75 * n) / total);
+            this.emit(r, n % 2 ? 1 : -1, force, n % 5 === 0, time, water);
+          }
+        } else {
+          // Keep the cooldown through a brief skip, without resuming the fan.
+          splash.emitted = Infinity;
+        }
+        if (t >= 1) this.splashes.delete(r.id);
       }
       if (r.wet > 0 && !r.onRamp && r.recovery.phase === 'riding' && speed > 0.5) {
         let count =
           (this.emission.get(r.id) ?? 0) +
           dt *
-            310 *
+            640 *
             (1 + Math.abs(r.steer) * 0.7) *
             Math.pow(Math.min(speed / 22, 1), 1.6) *
             r.wet *
-            (r.id === 0 ? 1 : 0.6);
+            (local ? 1 : 0.44);
         while (count >= 1) {
-          this.emit(r, Math.random() < 0.5 + r.steer * 0.3 ? -1 : 1, 0, Math.random() < 0.38);
+          this.emit(
+            r,
+            Math.random() < 0.5 + r.steer * 0.3 ? -1 : 1,
+            0,
+            Math.random() < 0.18,
+            time,
+            water,
+          );
           count--;
         }
         this.emission.set(r.id, count);
@@ -226,27 +332,35 @@ export class VoxelSpray {
         const surface = waterHeight(this.positions[j], this.positions[j + 2], time, water);
         if (this.positions[j + 1] < surface && this.velocities[j + 1] < 0) {
           this.foam[i] = 1;
-          this.sizes[i] *= 1.15;
+          this.positions[j + 1] = surface + 0.06;
+          this.sizes[i] *= 1.35;
           this.life[i] = Math.min(this.life[i], 0.45);
         }
       }
       const fade = Math.min(1, this.life[i] * 4),
-        size = this.sizes[i] * fade;
+        size = this.sizes[i] * (this.foam[i] || this.style === 'swimmer' ? fade : 1);
       this.dummy.position.fromArray(this.positions, j);
-      this.dummy.rotation.set(
-        this.foam[i] ? 0 : time + i,
-        this.foam[i] ? i : time * 0.7,
-        this.foam[i] ? 0 : time * 0.5,
-      );
-      this.dummy.scale.set(size, this.foam[i] ? 0.035 : size, size * (this.foam[i] ? 1.5 : 1));
+      if (this.foam[i]) {
+        this.dummy.rotation.set(0, i, 0);
+        this.dummy.scale.set(size, 0.035, size * 1.5);
+      } else {
+        // Align the long axis with the ballistic arc. Fast drops streak
+        // outwards on a carve and turn down as they fall back to the sea.
+        const vx = this.velocities[j],
+          vy = this.velocities[j + 1],
+          vz = this.velocities[j + 2];
+        const horizontal = Math.hypot(vx, vz);
+        const stretch =
+          this.style === 'hull' ? Math.min(3.8, 1 + Math.hypot(horizontal, vy) * 0.23) : 1;
+        this.dummy.rotation.set(-Math.atan2(vy, horizontal), Math.atan2(vx, vz), i, 'YXZ');
+        this.dummy.scale.set(size, size, size * stretch);
+      }
       this.dummy.updateMatrix();
       this.object.setMatrixAt(i, this.dummy.matrix);
     }
     this.object.instanceMatrix.needsUpdate = true;
     if (this.object.instanceColor) this.object.instanceColor.needsUpdate = true;
-    if (this.style === 'swimmer') {
-      this.object.geometry.attributes.aFoam.needsUpdate = true;
-      this.object.geometry.attributes.aLife.needsUpdate = true;
-    }
+    this.object.geometry.attributes.aFoam.needsUpdate = true;
+    this.object.geometry.attributes.aLife.needsUpdate = true;
   }
 }
