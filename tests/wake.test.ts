@@ -83,3 +83,21 @@ it('shares strip vertices within a fixed twelve-rider geometry budget', () => {
   for (let i = 0; i < geometry.drawRange.count; i++)
     expect(geometry.index!.getX(i)).toBeLessThan(geometry.attributes.position.count);
 });
+
+it('follows the stern between samples and feathers the end when the craft leaves the water', () => {
+  const wake = new Wake(),
+    track = TRACKS[0],
+    r = createRacer(track, 0);
+  Object.assign(r, { vx: 24, vz: 0, yaw: Math.PI / 2 });
+  for (let i = 0; i < 10; i++) {
+    r.x += 0.2;
+    wake.update([r], i / 120, track);
+  }
+  const { position, opacity } = wake.object.geometry.attributes;
+  const tip = wake.activeSegments * 4;
+  expect(position.getX(tip)).toBeCloseTo(r.x - 1.28, 4);
+  expect(opacity.getX(tip - 4)).toBeGreaterThan(0);
+  r.wet = 0;
+  wake.update([r], 10 / 120, track);
+  expect(opacity.getX(wake.activeSegments * 4)).toBe(0);
+});

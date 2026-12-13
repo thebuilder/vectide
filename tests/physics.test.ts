@@ -12,6 +12,33 @@ import {
 } from '../src/game/physics';
 
 describe('water and hull', () => {
+  it('starts at rest in the water and keeps the keel immersed while planing', () => {
+    const track = {
+      ...TRACKS[0],
+      wave: 0,
+      waveZones: [],
+      ramps: [],
+      land: [],
+      shore: undefined,
+      obstacles: [],
+    };
+    const r = createRacer(track, 0);
+    const start = r.y;
+    for (let i = 0; i < 720; i++) {
+      stepRacer(
+        r,
+        { throttle: i < 120 ? 0 : 1, brake: 0, steer: 0, lean: 0 },
+        track,
+        i / 120,
+        1 / 120,
+      );
+      if (i < 120) expect(r.y).toBeCloseTo(start, 5);
+      expect(r.y).toBeLessThan(0.35);
+    }
+    expect(r.y).toBeGreaterThan(start + 0.08);
+    expect(Math.hypot(r.vx, r.vz)).toBeGreaterThan(26);
+  });
+
   it('matches rendered grid vertices and stays continuous across cell boundaries', () => {
     for (let x = -24; x <= 24; x += CELL)
       for (let z = -24; z <= 24; z += CELL)
@@ -97,9 +124,9 @@ describe('fair racing', () => {
       z: r.z,
     });
     expect(r.finished).toBe(true);
-    // Palm and Storm use shorter open-water lines; all courses stay near one-minute laps.
-    expect(r.laps[0]).toBeGreaterThan(track.id === 'harbor' ? 55 : 50);
-    expect(r.laps[0]).toBeLessThan(70);
+    // At racing pace Storm has the shortest open-water line.
+    expect(r.laps[0]).toBeGreaterThan(track.id === 'storm' ? 40 : 45);
+    expect(r.laps[0]).toBeLessThan(55);
   });
 });
 

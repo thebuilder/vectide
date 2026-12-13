@@ -5,8 +5,7 @@ export interface HandlingForces {
   waveLift: number;
   airLift: number;
   airDrag: number;
-  pitchDrive: number;
-  pitchDamping: number;
+  pitchAcceleration: number;
   steering: number;
   braking: number;
   lateralGrip: number;
@@ -15,7 +14,10 @@ export interface HandlingForces {
 /** Pure handling policy. The physics step owns smoothing and integration. */
 export function calculateHandling(
   r: Readonly<
-    Pick<Racer, 'lean' | 'steer' | 'wet' | 'onRamp' | 'pitch' | 'pitchVelocity' | 'air' | 'body'>
+    Pick<
+      Racer,
+      'lean' | 'steer' | 'wet' | 'onRamp' | 'pitch' | 'pitchVelocity' | 'vy' | 'air' | 'body'
+    >
   >,
   brake: number,
   speed: number,
@@ -31,6 +33,18 @@ export function calculateHandling(
   // Flight assistance expires, remains weaker than gravity, and costs speed.
   const airControl = airborne ? moving * clamp(1 - r.body.airtime / 1.2, 0, 1) : 0;
   const airLift = trim * (trim > 0 ? 3.8 : 5.5) * airControl;
+  // Follow the arc on the way up, then present the planing surface on descent.
+  // Lean can override this trim. Stunts keep their independent rotation.
+  let pitchAcceleration = -2.5 * r.pitch - 2.8 * r.pitchVelocity;
+  if (!r.air.armed) {
+    if (airborne) {
+      const arc = clamp(Math.atan2(r.vy, Math.max(speed, 12)), -0.08, 0.4);
+      const target = arc + trim * 0.55;
+      pitchAcceleration = (target - r.pitch) * 32 - r.pitchVelocity * 10;
+    } else {
+      pitchAcceleration += r.body.fore * 4.8 + trim * (r.wet > 0 ? 4 : 2.5);
+    }
+  }
   // Only firm braking releases the stern. Light braking retains normal grip.
   const drift = r.onRamp
     ? 0
@@ -39,8 +53,7 @@ export function calculateHandling(
     waveLift,
     airLift,
     airDrag: Math.max(0, airLift) * 0.035,
-    pitchDrive: r.body.fore * (r.air.armed ? 0 : 4.8) + trim * (r.wet > 0 ? 4 : 2.5),
-    pitchDamping: r.wet === 0 ? (r.pitch * 7 + r.pitchVelocity * 2) * Math.abs(trim) : 0,
+    pitchAcceleration,
     steering: (1 - brake * 0.2 + drift * 0.95) * (1 - waterTrim * 0.4),
     braking: 1.8 - drift * 1.55,
     lateralGrip: (1 - drift * 0.86) * (1 - waterTrim * 0.2),

@@ -21,6 +21,13 @@ export class SoundEffects {
     for (const [i, frequency] of [660, 990, 1320].entries())
       this.note(frequency, frequency, 0.18, 0.055, i * 0.055, 'triangle');
   }
+  landing(strength: number) {
+    if (strength < 0.12) return;
+    // A short hull slap under the longer wash of displaced water.
+    this.note(112, 42, 0.17, 0.085 * strength);
+    this.rush(680, 150, 0.24, 0.28 * strength);
+    this.rush(3400, 850, 0.32 + strength * 0.55, 0.14 * strength, 0.095);
+  }
   useItem(item: number) {
     switch (item) {
       case 1:
@@ -74,7 +81,7 @@ export class SoundEffects {
       this.effects.delete(gain);
     };
   }
-  private rush(from: number, to: number, duration: number, volume: number) {
+  private rush(from: number, to: number, duration: number, volume: number, attack = 0.03) {
     if (this.effects.size >= 24) return;
     const t = this.context.currentTime;
     const source = this.context.createBufferSource();
@@ -87,7 +94,7 @@ export class SoundEffects {
     filter.frequency.setValueAtTime(from, t);
     filter.frequency.exponentialRampToValueAtTime(to, t + duration);
     gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(volume * CUE_GAIN, t + 0.03);
+    gain.gain.linearRampToValueAtTime(volume * CUE_GAIN, t + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
     source.connect(filter).connect(gain).connect(this.destination);
     source.start(t);

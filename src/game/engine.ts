@@ -22,6 +22,7 @@ import {
   collideRacers,
   createRacer,
   racePosition,
+  restingHeight,
   recoverRacer,
   stepRacer,
   updateProgress,
@@ -165,6 +166,9 @@ export class Engine {
     this.scene.add(fill);
     this.world = createWorld(this.track);
     this.scene.add(this.world.group, this.spray.object, this.wake.object, this.pickupVisuals.group);
+    this.spray.onLanding = (id, strength) => {
+      if (id === this.player.id) this.audio.landing(strength);
+    };
     this.pickupVisuals.onSplash = (x, y, z, strength) => this.spray.burst(x, y, z, strength);
     this.pickupVisuals.onExplosion = (x, y, z) => {
       this.spray.burst(x, y, z);
@@ -297,11 +301,13 @@ export class Engine {
     });
     const p = this.player;
     if (menu) {
+      this.camera.fov = 62;
+      this.camera.updateProjectionMatrix();
       // Stage the title offshore so the coast stays on the horizon, clear of the rider.
       p.x = -320;
       p.z = -250;
       p.yaw = Math.PI / 4;
-      p.y = waterHeight(p.x, p.z, this.visualTime, this.track) + 0.6;
+      p.y = waterHeight(p.x, p.z, this.visualTime, this.track) + restingHeight;
       this.camera.position.set(p.x - Math.sin(1.72) * 12, p.y + 4, p.z - Math.cos(1.72) * 12);
     } else
       this.camera.position.set(p.x - Math.sin(p.yaw) * 17, p.y + 8, p.z - Math.cos(p.yaw) * 17);
@@ -810,7 +816,7 @@ export class Engine {
         new T.Vector3(p.x + Math.sin(p.yaw) * 4, p.y + 0.6, p.z + Math.cos(p.yaw) * 4),
         1 - Math.exp(-dt * 9),
       );
-      this.camera.fov += (framing.fov - this.camera.fov) * (1 - Math.exp(-dt * 2));
+      this.camera.fov += (framing.fov - this.camera.fov) * (1 - Math.exp(-dt * 8));
       this.camera.updateProjectionMatrix();
     }
     this.cameraAnchor.set(p.x, p.y, p.z);
@@ -823,7 +829,7 @@ export class Engine {
       );
     });
     if (this.state === 'racing' || this.state === 'finished' || this.lobby) {
-      this.spray.update(dt, rendered, this.track, renderTime, itemSurface);
+      this.spray.update(dt, rendered, this.track, renderTime, itemSurface, p.id);
       this.wake.update(rendered, renderTime, itemSurface);
     }
     this.audio.update(
@@ -846,6 +852,7 @@ export class Engine {
   };
   dispose() {
     this.wake.dispose();
+    this.spray.dispose();
     cancelAnimationFrame(this.frameId);
     this.intro?.finish();
     window.removeEventListener('resize', this.resize);

@@ -107,6 +107,11 @@ button:hover {
   letter-spacing: 1px;
   color: #adbfbc;
 }
+#header-label {
+  text-shadow:
+    0 1px 3px #05090a,
+    0 1px 8px #05090a;
+}
 .header-right #sound {
   margin-left: 20px;
 }
@@ -358,13 +363,18 @@ kbd {
   font-size: 9px;
   letter-spacing: 2px;
   color: #c8d7d1;
+  text-shadow:
+    0 1px 3px #05090a,
+    0 0 6px #05090a;
   margin-bottom: 8px;
 }
 .race-top strong {
   font-size: 43px;
   letter-spacing: -2px;
   font-weight: 500;
-  text-shadow: 0 2px 10px #05090a;
+  text-shadow:
+    0 1px 3px #05090a,
+    0 2px 10px #05090a;
 }
 .race-top strong span {
   font-size: 14px;
@@ -431,7 +441,8 @@ kbd {
 .map-wrap {
   width: 220px;
   padding: 10px;
-  background: radial-gradient(ellipse, #05090a88, transparent 72%);
+  background: radial-gradient(ellipse, #05090abf, transparent 72%);
+  text-shadow: 0 1px 3px #05090a;
 }
 .map-wrap canvas {
   display: block;
@@ -448,7 +459,17 @@ kbd {
 .speed {
   width: 180px;
   text-align: right;
-  text-shadow: 0 3px 10px #05090a;
+  position: relative;
+  isolation: isolate;
+  white-space: nowrap;
+  text-shadow: 0 2px 6px #05090a;
+}
+.speed::before {
+  content: '';
+  position: absolute;
+  inset: -35% -30% -35% -45%;
+  background: radial-gradient(ellipse at 60% 58%, #031015de, transparent 67%);
+  z-index: -1;
 }
 .speed strong {
   font-family: 'Roboto', Arial, sans-serif;
@@ -463,15 +484,17 @@ kbd {
   margin-left: 10px;
 }
 .speed-bar {
-  height: 3px;
+  height: 9px;
   background: #86fadd33;
   margin-top: 9px;
+  transform: skewX(-20deg);
+  mask-image: repeating-linear-gradient(90deg, black 0 4%, transparent 4% 5%);
 }
 .speed-bar i {
   display: block;
   height: 100%;
-  background: var(--phosphor);
-  box-shadow: 0 0 12px #86fadd66;
+  background: linear-gradient(90deg, var(--phosphor) 0 64%, #ffbc57 65% 79%, var(--signal) 80%);
+  clip-path: inset(0 var(--empty, 100%) 0 0);
 }
 .speed small {
   display: block;
@@ -487,7 +510,9 @@ kbd {
   transform: translateX(-50%);
   font-size: 8px;
   letter-spacing: 1px;
-  color: #a8bdb3;
+  color: #d3ebe4;
+  text-shadow: 0 1px 3px #05090a;
+  background: radial-gradient(ellipse, #05090abf, transparent 72%);
   white-space: nowrap;
 }
 .race-help span {
@@ -1123,6 +1148,10 @@ dialog {
   .map-wrap canvas {
     width: 100px;
     height: 86px;
+  }
+  .speed > span {
+    margin-left: 5px;
+    font-size: 8px;
   }
   .speed {
     width: 100px;

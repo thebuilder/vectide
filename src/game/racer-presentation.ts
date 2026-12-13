@@ -44,7 +44,8 @@ export class RacerPresentation {
       out[key] = a[key] + (r[key] - a[key]) * t;
     for (const key of ['yaw', 'pitch', 'roll'] as const)
       out[key] = a[key] + angle(r[key] - a[key]) * t;
-    for (const key of ['side', 'fore', 'compression', 'foot', 'impact', 'airtime'] as const)
+    // Impact is a contact impulse. Publish it on the same frame as the wet flag.
+    for (const key of ['side', 'fore', 'compression', 'foot', 'airtime'] as const)
       out.body[key] = a.body[key] + (r.body[key] - a.body[key]) * t;
     for (const key of ['pitch', 'yaw'] as const)
       out.air[key] = a.air[key] + angle(r.air[key] - a.air[key]) * t;

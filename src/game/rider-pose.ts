@@ -1,5 +1,6 @@
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { clamp, type Racer } from './physics';
+import { landingStrength } from './rider-load';
 export interface RiderPose {
   compression: number;
   lean: number;
@@ -26,24 +27,31 @@ export function stepRiderPose(p: RiderPose, r: Racer, dt: number): void {
   const speed = Math.hypot(r.vx, r.vz),
     vertical = clamp((r.vy - p.previousVy) / dt, -18, 24),
     acceleration = clamp((speed - p.previousSpeed) / dt, -20, 26);
-  if (p.previousWet === 0 && r.wet > 0) p.impact = Math.max(p.impact, Math.min(10, -p.previousVy));
-  p.impact *= Math.exp(-dt * 8);
+  const landing = landingStrength(r, p.previousWet, p.previousVy);
+  p.impact = Math.max(landing, p.impact * Math.exp(-dt * 5));
+  // Leave travel in the knees on approach. Sink quickly through the first
+  // tenth of a second, then stand back up as the hull recovers.
   const compression =
     r.wet === 0
       ? r.vy < -2
-        ? 0.18
+        ? 0.14
         : 0.06
-      : clamp(0.1 + vertical * 0.008 + speed * 0.0008 + p.impact * 0.022, 0.04, 0.36);
+      : clamp(0.1 + vertical * 0.008 + speed * 0.0008 + p.impact * 0.38, 0.04, 0.45);
   const lean = r.body.side * 0.78;
   const forward = clamp(
-    0.12 + acceleration * 0.002 + r.pitch * 0.85 - r.body.fore * 0.42 + (r.wet === 0 ? 0.04 : 0),
+    0.12 +
+      acceleration * 0.002 +
+      r.pitch * 0.85 -
+      r.body.fore * 0.42 +
+      (r.wet === 0 ? 0.04 : p.impact * 0.48),
     -0.4,
     0.65,
   );
-  p.compression +=
-    (Math.max(compression, r.body.compression) - p.compression) * (1 - Math.exp(-dt * 16));
+  const target = Math.max(compression, r.body.compression);
+  const rate = target > p.compression ? 16 + p.impact * 16 : 16 - p.impact * 9;
+  p.compression += (target - p.compression) * (1 - Math.exp(-dt * rate));
   p.lean += (lean - p.lean) * (1 - Math.exp(-dt * 11));
-  p.forward += (forward - p.forward) * (1 - Math.exp(-dt * 9));
+  p.forward += (forward - p.forward) * (1 - Math.exp(-dt * (9 + p.impact * 8)));
   p.previousVy = r.vy;
   p.previousSpeed = speed;
   p.previousWet = r.wet;
@@ -102,4 +110,28 @@ export function fitRootToContacts(root: Vector3, contacts: ContactConstraint[]):
     }
     if (correction < 0.000001) break;
   }
+}
+
+export const thighLength = 0.49,
+  shinLength = 0.48;
+export const vestScale = new Vector3(0.88, 1.18, 0.9);
+export const hipAnchor = (side: number) => new Vector3(side * 0.17, 0, 0).multiply(vestScale);
+export const shoulderAnchor = (side: number) =>
+  new Vector3(side * 0.29, 0.535, 0).multiply(vestScale);
+
+// The boot rolls about the ball of the foot on the grip pad. The ankle is
+// the end of the shin, so it must move with the heel before solving the knee.
+export const solePivot = new Vector3(0, -0.084, 0.165);
+export function deckContact(side: number) {
+  return new Vector3(side * 0.431, 0.271, -0.324);
+}
+
+export function ridingFoot(side: number, compression: number, extension: number) {
+  const pitch = clamp((compression - 0.04) * 1.5, 0, 0.42) + extension * 0.26;
+  const rotation = new Euler(pitch, side * (0.105 + extension * 0.36), 0, 'YXZ');
+  const ankle = deckContact(side).sub(solePivot.clone().applyEuler(rotation));
+  ankle.x += side * extension * 0.41;
+  ankle.y -= extension * 0.67;
+  ankle.z -= extension * 0.19;
+  return { ankle, rotation };
 }

@@ -129,15 +129,13 @@ test('real pickup use triggers sound and boosts lengthen the visible stern exhau
   await page.waitForFunction(() => (window as any).__testEngine.state === 'racing');
   await page.evaluate(async () => {
     const e = (window as any).__testEngine;
-    const physicsPath = '/src/game/physics.ts',
-      waterPath = '/src/game/water.ts';
-    const [{ aiInput }, { waterHeight }] = await Promise.all([
-      import(physicsPath),
-      import(waterPath),
-    ]);
+    const waterPath = '/src/game/water.ts';
+    const { waterHeight } = await import(waterPath);
     e.input = () => ({
-      ...aiInput(e.player, e.track, e.racers),
       throttle: 1,
+      brake: 0,
+      steer: 0,
+      lean: 0,
       use: (window as any).__useItem ?? false,
     });
     const calls: (string | number)[] = [];
@@ -163,15 +161,18 @@ test('real pickup use triggers sound and boosts lengthen the visible stern exhau
       0,
     );
     const gate = e.track.gates[gateIndex];
+    // Measure cruising exhaust on the straight to the gate. Starting on its
+    // exit heading forces an immediate braking turn through the pickup.
+    const yaw = Math.atan2(gate.x - box.x, gate.z - box.z);
     Object.assign(e.player, {
       x: box.x,
       z: box.z,
       y: waterHeight(box.x, box.z, e.visualTime, e.track) + 0.6,
-      vx: gate.tx * 18,
-      vz: gate.tz * 18,
-      yaw: Math.atan2(gate.tx, gate.tz),
-      nextGate: (gateIndex + 1) % e.track.gates.length,
-      passed: gateIndex + 1,
+      vx: Math.sin(yaw) * 26,
+      vz: Math.cos(yaw) * 26,
+      yaw,
+      nextGate: gateIndex,
+      passed: gateIndex,
       item: 0,
     });
     e.racers.slice(1).forEach((r: any) => {
@@ -189,7 +190,9 @@ test('real pickup use triggers sound and boosts lengthen the visible stern exhau
       const exhaust = e.jets[e.racers.indexOf(e.player)].getObjectByName('jet-exhaust');
       return { visible: exhaust.visible, length: exhaust.scale.z };
     });
-  await expect.poll(async () => (await plume()).length).toBeGreaterThan(0.8);
+  // Sample often enough to catch the pulsing exhaust.
+  const length = () => expect.poll(async () => (await plume()).length, { intervals: [16] });
+  await length().toBeGreaterThan(0.8);
   await page.screenshot({ path: testInfo.outputPath('cruising-exhaust.png') });
   const cruising = (await plume()).length;
   await page.evaluate(() => {
@@ -198,7 +201,7 @@ test('real pickup use triggers sound and boosts lengthen the visible stern exhau
   await expect
     .poll(() => page.evaluate(() => (window as any).__audioCalls))
     .toEqual(['pickup', item]);
-  await expect.poll(async () => (await plume()).length).toBeGreaterThan(cruising * 1.65);
+  await length().toBeGreaterThan(cruising * 1.65);
   await page.screenshot({ path: testInfo.outputPath('boost-exhaust.png') });
   await page.evaluate(() => {
     (window as any).__testEngine.input = () => ({ throttle: 0, brake: 1, steer: 0, lean: 0 });
@@ -262,6 +265,36 @@ test('foreground cues remain audible against each course soundtrack at the defau
     expect(cue.peak).toBeLessThan(0.5);
   }
   console.log('Default mix RMS:', mix);
+});
+
+test('water entry stays quiet over chop and gives a hard landing a longer wash', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const [chop, soft, hard] = await page.evaluate(async () => {
+    const path = '/src/game/sound-effects.ts';
+    const { SoundEffects } = await import(path);
+    return Promise.all(
+      [0.05, 0.3, 1].map(async (strength) => {
+        const context = new OfflineAudioContext(1, 48000, 48000);
+        new SoundEffects(context, context.destination).landing(strength);
+        const samples = (await context.startRendering()).getChannelData(0);
+        const energy = (start: number) => samples.slice(start).reduce((n, v) => n + v * v, 0);
+        return {
+          peak: samples.reduce((p, v) => Math.max(p, Math.abs(v)), 0),
+          energy: energy(0),
+          wash: energy(24000),
+          tail: energy(43200),
+        };
+      }),
+    );
+  });
+  expect(chop.peak).toBe(0);
+  expect(soft.energy).toBeGreaterThan(0);
+  expect(hard.energy).toBeGreaterThan(soft.energy * 4);
+  expect(hard.peak).toBeLessThan(1);
+  expect(hard.wash).toBeGreaterThan(soft.wash);
+  expect(hard.tail).toBe(0);
 });
 
 test('finish sting renders with a bounded peak and decays to silence', async ({ page }) => {

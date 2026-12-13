@@ -7,6 +7,13 @@ import {
   solveJoint,
   fitRootToContacts,
   boneOrientation,
+  ridingFoot,
+  deckContact,
+  hipAnchor,
+  shoulderAnchor,
+  solePivot,
+  thighLength,
+  shinLength,
 } from '../src/game/rider-pose';
 import { createRacer } from '../src/game/physics';
 import { TRACKS } from '../src/game/tracks';
@@ -56,6 +63,28 @@ describe('rider reactions', () => {
     }
     expect(pose.compression).toBeGreaterThan(before + 0.05);
   });
+  it.each([30, 60, 120])('braces, folds into a hard landing and recovers at %i Hz', (hz) => {
+    const r = createRacer(TRACKS[0], 0);
+    const pose = createRiderPose();
+    const step = () => {
+      stepRiderLoad(r, { throttle: 1, brake: 0, steer: 0, lean: 0 }, 1 / hz);
+      stepRiderPose(pose, r, 1 / hz);
+    };
+    Object.assign(r, { wet: 0, vy: -11, vz: 25 });
+    for (let i = 0; i < hz; i++) step();
+    const flight = { ...pose };
+    r.wet = 1;
+    r.body.impact = 12;
+    r.vy = -5;
+    for (let i = 0; i < hz / 10; i++) step();
+    expect(pose.compression).toBeGreaterThan(flight.compression + 0.18);
+    expect(pose.compression).toBeLessThanOrEqual(0.45);
+    expect(pose.forward).toBeGreaterThan(flight.forward + 0.1);
+    r.vy = 0;
+    for (let i = 0; i < hz; i++) step();
+    expect(pose.compression).toBeLessThan(0.15);
+    expect(pose.forward).toBeLessThan(0.18);
+  });
   it('freezes when paused and is consistent across rendering rates', () => {
     const slow = createRiderPose(),
       fast = createRiderPose(),
@@ -84,24 +113,45 @@ it('bends two bones while preserving lengths and the fixed contact point', () =>
   expect(compressed.z).toBeGreaterThan(knee.z);
 });
 
+it('rocks each boot onto the forefoot without sliding or sinking through its pad', () => {
+  for (const side of [-1, 1]) {
+    let lastHeel = 0;
+    for (const load of [0.04, 0.1, 0.2, 0.32, 0.44]) {
+      const { ankle, rotation } = ridingFoot(side, load, 0);
+      const forefoot = solePivot.clone().applyEuler(rotation).add(ankle);
+      const heel = new Vector3(0, solePivot.y, -0.08).applyEuler(rotation).add(ankle);
+      expect(forefoot.distanceTo(deckContact(side))).toBeLessThan(1e-6);
+      expect(heel.y).toBeGreaterThanOrEqual(forefoot.y);
+      expect(heel.y).toBeGreaterThanOrEqual(lastHeel);
+      expect(heel.z).toBeLessThan(forefoot.z);
+      lastHeel = heel.y;
+    }
+    expect(lastHeel).toBeGreaterThan(deckContact(side).y + 0.075);
+  }
+});
+
 it('keeps every limb within reach at extreme compression, pitch and turn angles', () => {
   for (const compression of [0.04, 0.2, 0.36])
     for (const lean of [-0.19, 0, 0.19])
       for (const pitch of [-0.4, 0.12, 0.65])
         for (const roll of [-0.9, 0, 0.9]) {
-          const rotation = new Euler(pitch, Math.sign(lean) * 0.07, -lean * 1.25 - roll * 0.2),
-            root = new Vector3(lean, 1.12 - compression, -0.27 - Math.max(0, pitch - 0.25) * 0.2);
+          const rotation = new Euler(
+              pitch + 0.19,
+              Math.sign(lean) * 0.12,
+              -lean * 0.9 - roll * 0.2,
+            ),
+            root = new Vector3(lean, 1.2 - compression, -0.534 - Math.max(0, pitch - 0.12) * 0.12);
           const contacts = [-1, 1].flatMap((side) => [
             {
-              offset: new Vector3(side * 0.17, 0, 0).applyEuler(rotation),
-              target: new Vector3(side * 0.51, 0.24, -0.7),
-              reach: 1.077,
+              offset: hipAnchor(side).applyEuler(rotation),
+              target: ridingFoot(side, compression, 0).ankle,
+              reach: thighLength + shinLength - 0.003,
             },
             {
-              offset: new Vector3(side * 0.29, 0.535, 0).applyEuler(rotation),
+              offset: shoulderAnchor(side).applyEuler(rotation),
               target: new Vector3(side * 0.52, 0, 0)
                 .applyAxisAngle(new Vector3(0, 1, 0), Math.sign(lean) * 0.24)
-                .add(new Vector3(0, 1.24, 0.28)),
+                .add(new Vector3(0, 1.34, 0.2)),
               reach: 0.807,
             },
           ]);

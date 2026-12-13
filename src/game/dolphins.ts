@@ -9,9 +9,9 @@ import type { Track } from './tracks';
 import type { Racer } from './physics';
 
 const swimmers = [
-  { side: 6, lead: 14, delay: 0.15, interval: 2.3, lift: 5.1 },
-  { side: -8, lead: 19, delay: 0.8, interval: 2.7, lift: 4.7 },
-  { side: 9, lead: 24, delay: 1.4, interval: 2.5, lift: 5.4 },
+  { side: 8, lead: 16, delay: 0.15, interval: 2.3, lift: 5.1 },
+  { side: -8, lead: 21, delay: 0.8, interval: 2.7, lift: 4.7 },
+  { side: 9, lead: 26, delay: 1.4, interval: 2.5, lift: 5.4 },
 ];
 
 export function createDolphins(track: Track) {
@@ -87,10 +87,14 @@ export function createDolphins(track: Track) {
         animals.forEach((a, i) => {
           a.side = swimmers[i].side;
           // Begin underwater in open ocean; the visible encounter starts only after the approach.
-          const offshore = 32 + i * 7;
+          // The port approach is narrow. Start farther ahead along the
+          // channel to keep the pod in view at the new cruising speed.
+          const harbor = track.id === 'harbor';
+          const offshore = harbor ? 22 + i * 3 : 32 + i * 7;
+          const ahead = a.lead + (harbor ? 24 : 8);
           for (const side of [Math.sign(a.side), -Math.sign(a.side)]) {
-            a.x = player.x + fx * (a.lead + 8) + fz * offshore * side;
-            a.z = player.z + fz * (a.lead + 8) - fx * offshore * side;
+            a.x = player.x + fx * ahead + fz * offshore * side;
+            a.z = player.z + fz * ahead - fx * offshore * side;
             if (clear(a.x, a.z)) {
               a.side = Math.abs(a.side) * side;
               break;
@@ -149,7 +153,7 @@ export function createDolphins(track: Track) {
                     Math.hypot(
                       a.x + a.vx * duration * fraction - r.x - r.vx * duration * fraction,
                       a.z + a.vz * duration * fraction - r.z - r.vz * duration * fraction,
-                    ) > 5,
+                    ) > 6,
                 ),
             )
           ) {

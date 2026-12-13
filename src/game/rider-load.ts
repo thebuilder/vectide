@@ -11,6 +11,14 @@ export function createRiderLoad(): RiderLoad {
   return { side: 0, fore: 0, compression: 0.1, foot: 0, impact: 0, airtime: 0 };
 }
 const limit = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+
+/** One water entry, scaled from a light tap to a full-speed ramp landing.
+ * Short hops don't get a physics impact grade, so use the last fall speed. */
+export function landingStrength(r: Racer, previousWet: number, previousVy: number): number {
+  if (previousWet !== 0 || !r.wet || r.onRamp || r.recovery.phase !== 'riding') return 0;
+  const closing = r.body.impact || -previousVy;
+  return limit((closing - 2) / 10, 0, 1);
+}
 /** Physical weight distribution advances with the hull at 120 Hz, never at render rate. */
 export function stepRiderLoad(r: Racer, input: Input, dt: number): void {
   const body = r.body,
@@ -27,7 +35,7 @@ export function stepRiderLoad(r: Racer, input: Input, dt: number): void {
         0.44,
       )
     : r.vy < -2
-      ? 0.23
+      ? 0.14
       : 0.07;
   body.side += (side - body.side) * (1 - Math.exp(-dt * 7));
   body.fore += (fore - body.fore) * (1 - Math.exp(-dt * 8));

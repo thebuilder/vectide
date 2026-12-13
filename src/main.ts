@@ -258,14 +258,18 @@ function drawMap(s: Snapshot) {
     z = (v: number) => 15 + (v - minZ) * scale;
   map.clearRect(0, 0, 220, 190);
   map.lineWidth = 8;
-  map.strokeStyle = '#86fadd16';
+  map.strokeStyle = '#031015a8';
   map.beginPath();
   points.forEach((p, i) => (i === 0 ? map.moveTo(x(p.x), z(p.z)) : map.lineTo(x(p.x), z(p.z))));
   map.closePath();
   map.stroke();
-  map.lineWidth = 1;
-  map.strokeStyle = '#86fadd66';
+  map.lineWidth = 2;
+  map.strokeStyle = '#86faddda';
   map.stroke();
+  for (const gate of s.track.gates) {
+    map.fillStyle = '#f2fff9';
+    map.fillRect(x(gate.x) - 1.5, z(gate.z) - 1.5, 3, 3);
+  }
   const gate = s.track.gates[s.player.nextGate];
   map.strokeStyle = '#ffbc57';
   map.lineWidth = 2;
@@ -279,7 +283,19 @@ function drawMap(s: Snapshot) {
     .forEach((r) => {
       map.fillStyle = r.color;
       map.beginPath();
-      map.arc(x(r.x), z(r.z), r.id === s.player.id ? 4 : 2.5, 0, Math.PI * 2);
+      if (r.id === s.player.id) {
+        map.save();
+        map.translate(x(r.x), z(r.z));
+        map.rotate(-r.yaw);
+        map.moveTo(0, 9);
+        map.lineTo(-6, -6);
+        map.lineTo(0, -3);
+        map.lineTo(6, -6);
+        map.closePath();
+        map.strokeStyle = '#031015';
+        map.stroke();
+        map.restore();
+      } else map.arc(x(r.x), z(r.z), 3, 0, Math.PI * 2);
       map.fill();
     });
 }
@@ -330,7 +346,8 @@ engine.onUpdate = (s) => {
     `${Math.min(Math.max(s.player.lap, 1), s.mode === 'race' ? 3 : 1)} / ${s.mode === 'race' ? 3 : 1}`;
   $('timer').textContent = formatTime(s.time);
   $('speed').textContent = String(Math.round(s.speed));
-  $('speed-fill').style.width = `${Math.min(s.speed, 100)}%`;
+  // Leave the upper portion of the gauge for boosted speeds.
+  $('speed-fill').style.setProperty('--empty', `${100 - Math.min(s.speed / 1.6, 100)}%`);
   $('water-state').textContent = s.player.onRamp
     ? 'ON THE RAMP'
     : s.player.wet === 0

@@ -190,6 +190,9 @@ export class RaceAudio {
   explosion(distance = 0) {
     if (this.enabled && !this.suspended) this.effects?.explosion(distance);
   }
+  landing(strength: number) {
+    if (this.enabled && !this.suspended) this.effects?.landing(strength);
+  }
   countdownCue(go = false) {
     if (this.enabled && !this.suspended) this.effects?.countdownCue(go);
   }
