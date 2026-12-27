@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CALVED, CALVING, calvingAt, calvingWave } from '../src/game/calving';
-import { blockPose, iceGeometry } from '../src/game/ice';
+import { blockPose, iceGeometry, iceTop } from '../src/game/ice';
+import { iceBlocks } from '../src/game/ice-blocks';
 import { aiInput, createRacer, stepRacer, updateProgress } from '../src/game/physics';
 import { Pickups } from '../src/game/pickups';
 import { nearestOnLeg, nearestPoint, TRACKS } from '../src/game/tracks';
@@ -185,5 +186,48 @@ describe('Ice Floes', () => {
       expect(r.finished, difficulty).toBe(true);
       expect(r.recovered, difficulty).toBe(false);
     }
+  });
+
+  it('lights the ice from outside, with a surface that is never level', () => {
+    track.land.forEach((land, i) => {
+      const normal = iceGeometry(land, i).getAttribute('normal');
+      let up = 0,
+        down = 0;
+      for (let k = 0; k < normal.count; k++) {
+        if (normal.getY(k) > 0.5) up++;
+        if (normal.getY(k) < -0.5) down++;
+      }
+      expect(up, land.name).toBeGreaterThan(down * 8);
+      const heights = land.outline.map((p) => iceTop(land, (p.x + land.x) / 2, (p.z + land.z) / 2));
+      expect(Math.max(...heights) - Math.min(...heights), land.name).toBeGreaterThan(0.25);
+      expect(Math.min(...heights), land.name).toBeGreaterThan(1);
+    });
+  });
+
+  it('keeps the broken pieces on the ice, away from the riding line and the way under', () => {
+    const blocks = iceBlocks(track);
+    // The same pieces every time, so screenshots and replays match.
+    expect(iceBlocks(track).slice(0, 50)).toEqual(blocks.slice(0, 50));
+    const within = (outline: { x: number; z: number }[], x: number, z: number) =>
+      outline.reduce((odd, p, i) => {
+        const q = outline[(i + 1) % outline.length];
+        return p.z > z !== q.z > z && x < p.x + ((q.x - p.x) * (z - p.z)) / (q.z - p.z)
+          ? !odd
+          : odd;
+      }, false);
+    for (const { x, z, size } of blocks) {
+      const onBridge = Math.hypot(x - tunnel.x, z - tunnel.z) < tunnel.width * 0.75;
+      expect(
+        onBridge || track.land.some(({ outline }) => within(outline, x, z)),
+        `a piece of ${size.toFixed(1)} at ${x.toFixed(0)}, ${z.toFixed(0)}`,
+      ).toBe(true);
+      if (onBridge) expect(size).toBeLessThan(1);
+    }
+    const large = blocks.filter((block) => block.size > 1);
+    expect(large.length).toBeGreaterThan(200);
+    let near = Infinity;
+    for (const p of track.points)
+      for (const b of large) near = Math.min(near, Math.hypot(b.x - p.x, b.z - p.z) - b.size);
+    expect(near).toBeGreaterThan(6);
   });
 });

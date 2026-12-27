@@ -18,17 +18,42 @@ test('directions follow menu rows instead of jumping diagonally', async ({ page 
   await expect(page.locator('#mode [value="race"]')).toBeFocused();
   await page.locator('#course [value="2"]').focus();
   await page.keyboard.press('ArrowDown');
-  await expect(page.locator('#rider-color [value]:focus')).toHaveCount(1);
-  await page.locator('#pickups-toggle').focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.locator('#rider-color [value="0"]')).toBeFocused();
+  await expect(page.locator('#rider-color button')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#pickups-toggle')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('#difficulty [value="expert"]')).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('#course [value="0"]')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('#course [value="0"]')).toBeFocused();
+});
+
+test('the color grid opens above the menu, is steered in two directions, and closes with Escape', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openGame(page);
+  await page.locator('#open-setup').click();
+  const color = page.locator('#rider-color button'),
+    option = (value: number) => page.locator(`#rider-color [value="${value}"]`);
+  await color.focus();
+  await page.keyboard.press('Enter');
+  await expect(option(0)).toBeFocused();
+  // Three to a row.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await expect(option(4)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(option(4)).toBeHidden();
+  await expect(page.locator('#race-setup')).toBeVisible();
+  await expect(color).toBeFocused();
+  await expect(color).toHaveText('Mint');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(color).toBeFocused();
+  await expect(color).toHaveText('Violet');
 });
 
 test('keyboard can leave sliders vertically while native value keys still work', async ({
@@ -134,36 +159,29 @@ for (const viewport of [
     const press = async (...keys: string[]) => {
       for (const key of keys) await page.keyboard.press(`Arrow${key}`);
     };
+    // One strip of five, below an open view of the course.
+    await press('Right', 'Right', 'Right', 'Right');
+    await expect(page.locator('#course [value="4"]')).toBeFocused();
     await press('Right');
-    await expect(page.locator('#course [value="1"]')).toBeFocused();
-    // Two by two: down, then back to the left.
-    await press('Down');
-    await expect(page.locator('#course [value="3"]')).toBeFocused();
-    await press('Left');
-    await expect(page.locator('#course [value="2"]')).toBeFocused();
     const difficulty = page.locator('#difficulty [value="normal"]'),
       pickups = page.locator('#pickups-toggle'),
-      color = page.locator('#rider-color [value="0"]'),
+      color = page.locator('#rider-color button'),
       race = page.locator('#mode [value="race"]');
-    await press('Down');
     if (viewport.width >= 700) {
-      // The options sit beside the courses, above the start button.
-      await expect(race).toBeFocused();
+      // The options continue the row of courses.
+      await expect(page.locator('#difficulty [value="easy"]')).toBeFocused();
       await press('Right', 'Right', 'Right');
-      await expect(page.locator('#start')).toBeFocused();
-      await press('Up');
-      await expect(page.locator('#rider-color [value]:focus')).toHaveCount(1);
-      await press('Up');
       await expect(pickups).toBeFocused();
-      await press('Up');
-      await expect(difficulty).toBeFocused();
-      await press('Down', 'Down', 'Down');
-    } else {
-      await expect(difficulty).toBeFocused();
+      await press('Right');
+      await expect(color).toBeFocused();
       await press('Down');
-      await expect(pickups).toBeFocused();
+    } else {
+      await press('Down');
+      await expect(difficulty).toBeFocused();
       await press('Down');
       await expect(color).toBeFocused();
+      await press('Left');
+      await expect(pickups).toBeFocused();
       await press('Down');
       await expect(race).toBeFocused();
       await press('Down');

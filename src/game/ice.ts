@@ -1,52 +1,16 @@
 import * as T from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { auroraGLSL, auroraUniforms } from './aurora';
+import { auroraUniforms } from './aurora';
 import { CALVING, calvingAt } from './calving';
+import { iceGLSL, noGlint } from './ice-shader';
 import type { Landform, Sluice } from './course-layout';
 import { diveSign, noiseGLSL } from './dam';
-import { clamp } from './math';
+import { clamp, seededRandom } from './math';
 import { shoreDistance, shoreGLSL } from './shore';
 import { SLUICE_DRAFT } from './sluice';
 import type { Point, Track } from './tracks';
 import { waterGLSL } from './water';
 import { pulseGLSL } from './water-pulses';
-
-/** Value noise in space. The first number is the value, the rest its slope. */
-const iceGLSL = `
-  varying vec3 vIce, vIceUp, vIceData; varying float vIceSea;
-  ${auroraGLSL}
-  float iceHash(vec3 p) {
-    p=fract(p*vec3(.1031,.1030,.0973)+.13);
-    p+=dot(p,p.yzx+33.33);
-    return fract((p.x+p.y)*p.z);
-  }
-  vec4 iceNoise(vec3 p) {
-    vec3 i=floor(p),f=fract(p),u=f*f*(3.-2.*f),d=6.*f*(1.-f);
-    float a=iceHash(i),b=iceHash(i+vec3(1.,0.,0.)),c=iceHash(i+vec3(0.,1.,0.)),e=iceHash(i+vec3(1.,1.,0.));
-    float g=iceHash(i+vec3(0.,0.,1.)),h=iceHash(i+vec3(1.,0.,1.)),k=iceHash(i+vec3(0.,1.,1.)),l=iceHash(i+1.);
-    float k1=b-a,k2=c-a,k3=g-a,k4=a-b-c+e,k5=a-c-g+k,k6=a-b-g+h,k7=-a+b+c-e+g-h-k+l;
-    return vec4(a+k1*u.x+k2*u.y+k3*u.z+k4*u.x*u.y+k5*u.y*u.z+k6*u.z*u.x+k7*u.x*u.y*u.z,
-      d*vec3(k1+k4*u.y+k6*u.z+k7*u.y*u.z,k2+k5*u.z+k4*u.x+k7*u.z*u.x,k3+k6*u.x+k5*u.y+k7*u.x*u.y));
-  }
-  float noise1(float x) {
-    float i=floor(x),f=fract(x); f=f*f*(3.-2.*f);
-    return mix(iceHash(vec3(i,3.,7.)),iceHash(vec3(i+1.,3.,7.)),f);
-  }
-  // Fractures are nearly flat sheets. Each runs for a while, stops, and starts again elsewhere.
-  float iceSheet(vec3 p, vec3 across, float gap, float width) {
-    float at=dot(p,across)/gap+iceNoise(p*.13+across*9.).x*.62;
-    float sheet=floor(at+.5),away=abs(at-sheet)*gap;
-    float runs=iceNoise(p*.3+sheet*vec3(3.7,1.3,5.1)).x;
-    float open=smoothstep(.56,.76,runs);
-    float blur=max(fwidth(at)*gap,.001);
-    return open*(1.-smoothstep(width*open,width*open+blur*1.5,away))*min(1.,width*2./blur);
-  }
-  float iceCracks(vec3 p, float width) {
-    return max(iceSheet(p,normalize(vec3(.8,.35,.5)),6.3,width),
-      max(iceSheet(p,normalize(vec3(-.55,.6,.6)),7.9,width),
-        iceSheet(p,normalize(vec3(.2,.9,-.7)),9.1,width*.7)));
-  }
-`;
 
 /**
  * Glacier ice. The mesh only carries how high a spot is, how deep in a cleft it lies and how much
@@ -77,7 +41,12 @@ export function iceMaterial() {
         vIceSea=(modelMatrix*vec4(position,1.)).y;`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${iceGLSL}`)
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vIce, vIceUp, vIceData; varying float vIceSea;
+        ${iceGLSL}`,
+      )
       .replace(
         '#include <color_fragment>',
         `
@@ -102,11 +71,20 @@ export function iceMaterial() {
         float grain=0.;
         if(close>0.) {
           grain=(noise1(layer*13.+fine.x*1.5)-.5)*.7+(iceNoise(vIce*vec3(11.,7.,11.)).x-.5)*.8;
-          iceBody*=1.+close*grain*(.55+.45*iceSide);
           iceBody+=vec3(.16,.26,.29)*close*smoothstep(.76,.9,iceNoise(vIce*17.).x+.12*(band-.5))*iceSide;
         }
         // Clear blue bands of refrozen water between the layers.
         iceBody=mix(iceBody,vec3(.01,.24,.42),.6*iceSide*smoothstep(.66,.78,band));
+        // Low ice is young and clear. Thick clear ice swallows red first, which leaves turquoise.
+        float young=(1.-smoothstep(1.5,7.,vIceSea))*(1.-.6*iceClouds(vIce));
+        iceBody=mix(iceBody,vec3(.012,.19,.25)*(.35+1.1*broad.x+.6*(melt.x-.5))+vec3(.02,.11,.13)*band*iceSide,.85*young);
+        // Gas froze on its way up, in stacks of flat bubbles at two depths.
+        if(iceNear>0.) {
+          vec3 into=refract(-iceEye,normalize(vIceUp),1./1.31);
+          float gas=.7*iceGas(vIce+into*.35)+.45*iceGas(vIce*.7+into*.9+40.);
+          iceBody+=vec3(.12,.3,.33)*gas*young*iceNear*(1.-.6*depth);
+        }
+        iceBody*=1.+close*grain*(.55+.45*iceSide);
         // Fractures lie at two depths and slide against each other as you ride past.
         vec3 inward=vIce-iceEye*1.4;
         float cracks=iceCracks(vIce,.018);
@@ -121,13 +99,21 @@ export function iceMaterial() {
         // The top of a wall is packed snow that has not turned to ice yet.
         float cap=vIceData.x+.16*(drift-.5)+.1*(melt.x-.5);
         snow=max(snow,smoothstep(.83,.93,cap)*vIceData.z*.92);
+        // On the flat floes the wind has drawn it out into long drifts with bare ice between.
+        vec2 along=vec2(vIce.x*.42+vIce.z*.91,vIce.x*.91-vIce.z*.42);
+        float bank=iceNoise(vec3(along.x*.055,3.,along.y*.2)).x*.62+iceNoise(vec3(along.x*.2,7.,along.y*.75)).x*.3+fine.x*.1;
+        float low=1.-smoothstep(4.,7.,vIceSea);
+        float edge=.012+fwidth(bank);
+        float swept=smoothstep(-edge,edge,bank-.5)*smoothstep(.75,.95,vIceUp.y)*vIceData.z;
+        snow=mix(snow,swept,low);
+        snowColor=mix(snowColor,vec3(.74,.85,.92)*(.72+.5*drift),low*swept);
         // Bare, wind-polished ice shows through on the flat tops.
-        float polished=smoothstep(.56,.72,broad.x+.25*(drift-.5))*smoothstep(.8,.97,vIceUp.y);
-        snow*=1.-.72*polished;
+        float polished=smoothstep(.56,.72,broad.x+.25*(drift-.5))*smoothstep(.8,.97,vIceUp.y)*(1.-low);
+        snow*=1.-.25*polished;
         // Swell keeps the lowest part wet and clear.
         float wetLine=1.-smoothstep(.15,1.15+.5*melt.x,vIceSea);
         snow*=1.-wetLine;
-        iceBody=mix(iceBody,vec3(.02,.36,.44),.75*wetLine);
+        iceBody=mix(iceBody,vec3(.015,.27,.33),.6*wetLine);
         diffuseColor.rgb=mix(iceBody,snowColor,snow);`,
       )
       .replace(
@@ -142,13 +128,14 @@ export function iceMaterial() {
         iceSlope-=vIceUp*dot(iceSlope,vIceUp);
         normal=normalize(normal-(viewMatrix*vec4(iceSlope,0.)).xyz*faceDirection);`,
       )
+      .replace('#include <lights_fragment_end>', noGlint)
       .replace(
         '#include <emissivemap_fragment>',
         `
         vec3 iceNormal=inverseTransformDirection(normal,viewMatrix);
         float iceRim=pow(1.-clamp(dot(iceNormal,iceEye),0.,1.),3.);
         // Light that entered elsewhere leaves through clefts and thin edges, always blue.
-        totalEmissiveRadiance+=(1.-snow)*(vec3(.0,.055,.1)*depth+vec3(.0,.09,.1)*wetLine
+        totalEmissiveRadiance+=(1.-snow)*(vec3(.0,.055,.1)*depth+vec3(.0,.05,.056)*wetLine+vec3(.0,.03,.034)*young
           +vec3(.0,.03,.045)*vIceData.x);
         vec3 glow=auroraGlow(iceNormal);
         totalEmissiveRadiance+=glow*mix(.1+.1*depth,.34,snow)*(.4+.6*max(0.,iceNormal.y*.5+.5));
@@ -176,14 +163,51 @@ function paint(positions: number[], depths: number[], height: number, snow = 1) 
   return geometry;
 }
 
+/** Smooth random height for a place, between 0 and 1. */
+function swell(x: number, z: number, scale: number, salt: number) {
+  const hash = (i: number, k: number) => {
+      const n = Math.sin(i * 127.1 + k * 311.7 + salt * 74.7) * 43758.5453;
+      return n - Math.floor(n);
+    },
+    [u, v] = [x / scale, z / scale],
+    [i, k] = [Math.floor(u), Math.floor(v)],
+    [fu, fv] = [T.MathUtils.smoothstep(u - i, 0, 1), T.MathUtils.smoothstep(v - k, 0, 1)];
+  return T.MathUtils.lerp(
+    T.MathUtils.lerp(hash(i, k), hash(i + 1, k), fu),
+    T.MathUtils.lerp(hash(i, k + 1), hash(i + 1, k + 1), fu),
+    fv,
+  );
+}
+/** How high the surface is away from the edge. Pressure has pushed it up into low humps. */
+export function iceTop({ height, outline, x: cx, z: cz }: Landform, x: number, z: number) {
+  const rough = 0.42 * swell(x, z, 30, 1) + 0.34 * swell(x, z, 12, 2);
+  // The glacier front steps down toward both ends.
+  if (height > 20) {
+    const half = Math.max(...outline.map((p) => p.x)) - cx,
+      end = half - Math.abs(x - cx);
+    return height * (0.42 + 0.4 * T.MathUtils.smoothstep(end, -4, 58) + rough);
+  }
+  // A berg has rolled at some point: a peak on one side, and a long slope down to the other.
+  if (height > 6) {
+    const long = Math.max(...outline.map((p) => p.z)) - cz,
+      side = Math.sin(cx) > 0 ? 1 : -1,
+      along = (side * (z - cz)) / long;
+    const peak = Math.exp(-(((along - 0.42) / 0.3) ** 2)),
+      shoulder = Math.exp(-(((along + 0.35) / 0.24) ** 2));
+    return height * (0.3 + 1.15 * peak + 0.4 * shoulder + rough * 0.85);
+  }
+  return height - 0.35 + 1.15 * swell(x, z, 11, 3) + 0.4 * swell(x, z, 4.5, 4);
+}
+
 /**
- * Low floes are flat with a worn edge. Tall ice breaks into columns. The waterline always stays on
- * the collision outline, and everything above it leans inward.
+ * The waterline always stays on the collision outline, and everything above it leans inward. Low
+ * floes have a broken edge: every few meters another piece, sunk, lifted or pushed back. Tall ice
+ * breaks into columns, with bays between the parts that still stand out.
  */
 export function iceGeometry(land: Landform, seed: number): T.BufferGeometry {
   const { outline, height } = land,
     tall = height > 6,
-    step = tall ? 5 : 4;
+    step = tall ? 5 : 2.1;
   const reach = Math.min(
     ...outline.map((p, i) => {
       const q = outline[(i + 1) % outline.length];
@@ -214,38 +238,55 @@ export function iceGeometry(land: Landform, seed: number): T.BufferGeometry {
   };
   const columns = edge.map(({ x, z, nx, nz }, i) => {
     const jag = noise(i, 1),
-      split = i % 2 ? noise(i, 2) : 0.15 * noise(i, 2),
-      broad = 0.5 + 0.5 * Math.sin(i * 0.37 + seed * 2.1),
-      // Neighboring columns lean together in towers, with a gap down to the wall between them.
-      tower = Math.floor(i / 5 + 0.6 * Math.sin(i * 0.21)),
-      crown = 0.84 + 0.3 * noise(tower, 3);
+      split = i % 2 ? noise(i, 2) : 0.15 * noise(i, 2);
     const at = (inset: number, y: number, depth = 0) => {
       const d = Math.min(inset, reach * 0.62);
       return { x: x + nx * d, y, z: z + nz * d, depth };
     };
-    return tall
-      ? [
-          at(0.4, -2.5),
-          at(0, 0.1),
-          at(0.7 + 0.8 * jag, 1.2, 0.2),
-          at(0.4 + 3.4 * split, height * (0.3 + 0.08 * jag), split),
-          at(1.2 + 4.6 * split, height * (0.6 + 0.12 * jag), split),
-          at(
-            2.2 + 4.8 * split + 2 * jag,
-            height * (0.86 + 0.14 * jag * broad) * crown,
-            split * 0.6,
-          ),
-          at(reach * (0.3 + 0.12 * jag), height * (0.96 + 0.2 * broad * jag) * (0.4 + 0.6 * crown)),
-          at(reach * 0.6, height * (1.02 + 0.16 * broad)),
-        ]
-      : [
-          at(0.3, -2.5),
-          at(0, 0.1),
-          at(0.4 + 0.2 * jag, 0.7, 0.1),
-          at(0.1 + 0.3 * split, height * 0.66, 0.4 * split),
-          at(0.35 + 0.8 * jag * split, height - 0.1),
-          at(Math.min(reach * 0.45, 1.8 + 1.2 * jag), height + 0.22 * broad),
-        ];
+    // Rings toward the middle follow the humps of the surface.
+    const inner = (share: number) => {
+      const [px, pz] = [x + (land.x - x) * share, z + (land.z - z) * share];
+      return { x: px, y: iceTop(land, px, pz), z: pz, depth: 0 };
+    };
+    if (tall) {
+      // Neighboring columns lean together in towers, with a gap down to the wall between them.
+      const tower = Math.floor(i / 5 + 0.6 * Math.sin(i * 0.21)),
+        crown = (iceTop(land, x, z) / height) * (0.74 + 0.42 * noise(tower, 3)),
+        bay = Math.min(reach * 0.28, 12) * Math.max(0, swell(x, z, 24, 6) * 1.5 - 0.5);
+      return [
+        at(0.4, -2.5),
+        at(0, 0.1),
+        at(0.7 + 0.8 * jag + 0.35 * bay, 1.2 + 0.05 * bay, 0.2),
+        at(0.4 + 3.4 * split + 0.8 * bay, height * (0.28 + 0.1 * jag), split),
+        at(1.2 + 4.6 * split + bay, height * (0.58 + 0.12 * jag) * (0.4 + 0.6 * crown), split),
+        at(
+          2.2 + 4.8 * split + 2 * jag + 1.2 * bay,
+          height * (0.9 + 0.16 * jag) * crown,
+          split * 0.6,
+        ),
+        inner(0.2 + 0.04 * jag),
+        inner(0.42),
+        inner(0.7),
+      ];
+    }
+    // Two to five columns make one piece of the edge.
+    const piece = Math.floor(i / 3.4 + 0.9 * Math.sin(i * 0.33 + seed)),
+      lift = noise(piece, 3),
+      back = 2.6 * noise(piece, 4) ** 1.6,
+      lean = (noise(piece, 5) - 0.5) * 0.5 * Math.sin(i * 1.7),
+      top = height * (0.42 + 0.78 * lift) + lean + 0.16 * jag;
+    return [
+      at(0.3, -2.5),
+      at(0, 0.1),
+      // What broke off left a ledge just above the water.
+      at(0.2 + 0.55 * back, 0.3 + 0.3 * jag, 0.1),
+      at(0.12 + back + 0.35 * split, 0.45 + 0.3 * jag, 0.6 * split),
+      at(back + 0.5 * split, top * 0.72, 0.45 * split),
+      at(back + 0.25 + 0.4 * jag, top),
+      at(back + 1.3 + 0.9 * jag, top * 0.55 + iceTop(land, x, z) * 0.45),
+      inner(0.5),
+      inner(0.76),
+    ];
   });
   const positions: number[] = [],
     depths: number[] = [];
@@ -256,10 +297,10 @@ export function iceGeometry(land: Landform, seed: number): T.BufferGeometry {
       depths.push(depth);
     }
   };
-  const top = { x: land.x, y: height * (tall ? 1.14 : 1) + 0.15, z: land.z, depth: 0 };
+  const top = { x: land.x, y: iceTop(land, land.x, land.z), z: land.z, depth: 0 };
   // Outlines run either way round, so the winding follows the first one.
   const [p, q] = edge,
-    flip = (q.x - p.x) * p.nz - (q.z - p.z) * p.nx > 0;
+    flip = (q.x - p.x) * p.nz - (q.z - p.z) * p.nx < 0;
   const face = (a: Corner, b: Corner, c: Corner) => (flip ? triangle(a, c, b) : triangle(a, b, c));
   columns.forEach((column, i) => {
     const next = columns[(i + 1) % columns.length];
@@ -282,35 +323,29 @@ function createBridge(sluice: Sluice, material: T.Material) {
   bridge.position.set(sluice.x, 0, sluice.z);
   bridge.rotation.y = Math.atan2(sluice.tx, sluice.tz);
   const { width, thickness, height } = sluice;
-  const box = new T.BoxGeometry(
-    width + 3,
-    height + SLUICE_DRAFT,
-    thickness - 1,
-    7,
-    3,
-    4,
-  ).toNonIndexed();
-  box.translate(0, (height - SLUICE_DRAFT) / 2, 0);
+  const long = width + 7,
+    tall = height + SLUICE_DRAFT,
+    box = new T.BoxGeometry(long, tall, thickness - 1, 18, 5, 12).toNonIndexed();
+  box.translate(0, tall / 2 - SLUICE_DRAFT, 0);
   const at = box.getAttribute('position'),
-    positions: number[] = [];
+    positions: number[] = [],
+    depths: number[] = [];
   for (let i = 0; i < at.count; i++) {
-    const x = at.getX(i),
-      y = at.getY(i),
-      z = at.getZ(i);
-    // Only the top is uneven. The faces stay flat for the signs.
-    const rise = y > height - 0.1 ? 0.35 * Math.sin(x * 0.9 + 1) * Math.cos(z * 0.6) - 0.25 : 0;
-    positions.push(x, y + rise, z);
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)],
+      up = (y + SLUICE_DRAFT) / tall,
+      // The ends run into the floes on both sides, where they get narrower and lower.
+      end = T.MathUtils.smoothstep(Math.abs(x), width * 0.47, long / 2),
+      bite = swell(x + 40, y * 2 + z * 0.4, 2.6, 7) * (0.35 + up),
+      hump = swell(x + 9, z + 9, 4.2, 8);
+    positions.push(
+      x * (1 - 0.06 * up * up),
+      // Never lower than the way through is closed, apart from the ends.
+      y + up ** 3 * (1.3 * hump * (1 - end) - 0.9 * end),
+      z * (1 - 0.34 * end) - Math.sign(z) * Math.min(Math.abs(z), 0.95 * bite),
+    );
+    depths.push(clamp(bite * 0.7 - 0.1, 0, 0.6));
   }
-  bridge.add(
-    new T.Mesh(
-      paint(
-        positions,
-        positions.filter((_, i) => i % 3 === 0).map(() => 0),
-        height,
-      ),
-      material,
-    ),
-  );
+  bridge.add(new T.Mesh(paint(positions, depths, height), material));
   bridge.add(diveSign(width, (thickness - 1) / 2 + 0.06, [2.15], 0.55));
   return bridge;
 }
@@ -318,11 +353,7 @@ function createBridge(sluice: Sluice, material: T.Material) {
 /** Thin pancakes of ice that ride on the swell between the course and the floes beyond it. */
 function createDrift(track: Track, water: T.ShaderMaterial) {
   const spots: (Point & { size: number })[] = [];
-  let seed = 7;
-  const random = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
+  const random = seededRandom(7);
   const route = track.points.filter((_, i) => i % 4 === 0);
   for (let i = 0; i < 1400 && spots.length < 190; i++) {
     const from = route[Math.floor(random() * route.length)],
@@ -464,12 +495,8 @@ export function createGlacier(track: Track, water: T.ShaderMaterial) {
 
   // Chips and powder while it falls, then the splash.
   const PUFFS = 420,
-    seeds = new Float32Array(PUFFS * 4);
-  let seed = 23;
-  for (let i = 0; i < seeds.length; i++) {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    seeds[i] = seed / 4294967296;
-  }
+    random = seededRandom(23),
+    seeds = Float32Array.from({ length: PUFFS * 4 }, random);
   const quad = new T.PlaneGeometry(1, 1),
     cloud = new T.InstancedBufferGeometry();
   cloud.index = quad.index;

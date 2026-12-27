@@ -32,6 +32,7 @@ import { createCheckpointPost } from './checkpoint-model';
 import { addCourseGuidance } from './course-guidance';
 import { createDam } from './dam';
 import { createGlacier } from './ice';
+import { iceBlockSteps } from './ice-blocks';
 import { updateAurora } from './aurora';
 import { GateFloats, type Float } from './floats';
 export interface World {
@@ -340,6 +341,7 @@ export function* worldSteps(track: Track): Steps<World> {
   const lightning = showpieces.includes('lightning') ? createLightning() : undefined;
   const dam = showpieces.includes('dam') ? createDam(track) : undefined;
   const glacier = showpieces.includes('glacier') ? createGlacier(track, waterMaterial) : undefined;
+  if (glacier) glacier.group.add(yield* iceBlockSteps(track));
   const moving: T.Object3D[] = [dolphins, dragon, boat, spout, dam, glacier].flatMap(
     (piece) => piece?.group ?? [],
   );

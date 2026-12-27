@@ -61,12 +61,13 @@ test('color and rivals are remembered, and the craft wears the color', async ({ 
   await exposeAudio(page);
   await openGame(page);
   await page.locator('#open-setup').click();
+  await page.locator('#rider-color button').click();
   await page.locator('#rider-color [value="3"]').click();
   await page.locator('#difficulty [value="easy"]').click();
   await page.reload();
   await page.locator('#title-gate').click();
   await page.locator('#open-setup').click();
-  await expect(page.locator('#rider-color [value="3"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#rider-color button')).toHaveText('Violet');
   await expect(page.locator('#difficulty [value="easy"]')).toHaveAttribute('aria-checked', 'true');
   await page.locator('#start').click();
   const { player, difficulty } = await page.evaluate(() => {
