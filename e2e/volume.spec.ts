@@ -96,7 +96,7 @@ test('mobile pause controls fit and allow pointer adjustment', async ({ browser 
   await page.locator('#start').tap();
   await page.getByRole('button', { name: 'Pause', exact: true }).tap();
   const sounds = page.getByRole('slider', { name: 'SOUNDS' });
-  const bounds = (await sounds.boundingBox())!;
+  const bounds = (await page.locator('#sounds-volume ui-slider-track').boundingBox())!;
   await page.touchscreen.tap(bounds.x + bounds.width * 0.4, bounds.y + bounds.height / 2);
   expect(Number(await sounds.inputValue())).toBeGreaterThan(30);
   expect(Number(await sounds.inputValue())).toBeLessThan(50);

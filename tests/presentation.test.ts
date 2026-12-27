@@ -6,10 +6,12 @@ import { TRACKS } from '../src/game/tracks';
 import { createWaterMaterial, updateFlightShadows } from '../src/game/water-material';
 import { waterHeight } from '../src/game/water';
 
-it('lowers resolution only after sustained slow frames, down to a floor', () => {
+it('drops antialiasing, then resolution, only after sustained slow frames', () => {
   const resolution = new AdaptiveResolution(1.5);
   expect([30, 30, 60, 30, 30].some((fps) => resolution.sample(fps))).toBe(false);
   expect(resolution.sample(30)).toBe(true);
+  expect(resolution).toMatchObject({ samples: 0, value: 1.5 });
+  expect([30, 30, 30].map((fps) => resolution.sample(fps))).toEqual([false, false, true]);
   expect(resolution.value).toBeCloseTo(1.2);
   for (let i = 0; i < 40; i++) resolution.sample(20);
   expect(resolution.value).toBe(0.75);

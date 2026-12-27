@@ -210,7 +210,10 @@ export class Engine {
     // The context has no antialiasing of its own, because everything is drawn through this target.
     this.composer = new EffectComposer(
       this.renderer,
-      new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 }),
+      new T.WebGLRenderTarget(1, 1, {
+        type: T.HalfFloatType,
+        samples: this.resolution.samples,
+      }),
     );
     this.composer.setPixelRatio(this.resolution.value);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -773,15 +776,20 @@ export class Engine {
   }
   private frame = (now: number) => {
     this.onFrame(now);
-    const dt = Math.min((now - (this.previous || now)) / 1000, 0.1);
+    const elapsed = (now - (this.previous || now)) / 1000,
+      dt = Math.min(elapsed, 0.1);
     this.previous = now;
-    this.fpsElapsed += dt;
+    this.fpsElapsed += Math.min(elapsed, 1);
     this.frames++;
     if (this.fpsElapsed > 1) {
       this.fps = this.frames / this.fpsElapsed;
       this.frames = 0;
       this.fpsElapsed = 0;
-      if (this.state === 'racing' && !document.hidden && this.resolution.sample(this.fps)) {
+      if (!document.hidden && this.resolution.sample(this.fps)) {
+        for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+          target.samples = this.resolution.samples;
+          target.dispose();
+        }
         this.renderer.setPixelRatio(this.resolution.value);
         this.composer.setPixelRatio(this.resolution.value);
       }
