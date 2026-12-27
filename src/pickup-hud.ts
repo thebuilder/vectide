@@ -1,4 +1,5 @@
 import { ITEMS, ITEM_REVEAL_SECONDS } from './game/pickups';
+import { itemIcon } from './item-icons';
 import type { Racer } from './game/physics';
 
 const GLYPHS = '!<>-_\\/[]{}=+*^?#|';
@@ -46,7 +47,7 @@ export class PickupHud {
     if (held !== this.held) {
       this.frame = -1;
       this.held = held;
-      this.icon.textContent = item.icon;
+      this.icon.innerHTML = itemIcon(held);
       this.description.textContent = item.description;
       this.root.style.setProperty('--item-color', item.color);
       this.announcement.textContent = '';

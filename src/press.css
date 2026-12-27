@@ -1,0 +1,24 @@
+body .is-pressed.is-pressed {
+  animation: press-flash 240ms steps(1, end);
+}
+@keyframes press-flash {
+  0%,
+  50% {
+    background: #fff;
+    color: var(--void);
+  }
+  25%,
+  75% {
+    background: var(--void);
+    color: var(--phosphor);
+  }
+}
+/* Color swatches show the craft color, so they grow instead. */
+body .color-picker .is-pressed.is-pressed {
+  animation: press-swatch 240ms ease-out;
+}
+@keyframes press-swatch {
+  40% {
+    transform: scale(1.35);
+  }
+}

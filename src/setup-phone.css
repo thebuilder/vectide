@@ -1,0 +1,218 @@
+/* Race setup on phones. Everything fits on one screen, upright or sideways, so nothing scrolls. */
+@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
+  body:has(#race-setup.is-active) .menu-footer {
+    display: none;
+  }
+  #menu #race-setup {
+    padding: 0 0 max(16px, env(safe-area-inset-bottom));
+    overflow: hidden;
+  }
+  #race-setup .launch {
+    height: 100%;
+    margin-block: 0;
+    padding: 4px;
+  }
+  .setup-scroll {
+    padding: 0;
+    scrollbar-width: none;
+  }
+  #race-setup .setup-heading {
+    display: block;
+    margin: 0;
+  }
+  #race-setup .courses {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0;
+  }
+  /* The route is the picture. The name sits under it. */
+  #race-setup .courses ui-segmented-control-item {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+    padding: 10px;
+  }
+  #race-setup .courses ui-segmented-control-item[data-checked] {
+    background: color-mix(in srgb, var(--course-accent) 22%, #07171e);
+    box-shadow: inset 0 -4px var(--course-accent);
+  }
+  #race-setup .course-line {
+    order: -1;
+    position: static;
+    flex: 1;
+    width: 100%;
+    height: 0;
+    min-height: 0;
+  }
+  #race-setup .course-name {
+    font-size: 16px;
+    line-height: 1.05;
+    white-space: normal;
+  }
+  #race-setup .courses ui-segmented-control-item small {
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  #race-setup .setup-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 0;
+    padding: 10px 12px;
+  }
+  #race-setup .setup-option {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+  }
+  #race-setup .difficulty-toggle ui-segmented-control-item {
+    flex: 1;
+    min-height: 42px;
+    padding: 0 4px;
+    font-size: 15px;
+    font-style: italic;
+    font-weight: 900;
+  }
+  #race-setup .color-picker {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  #race-setup .color-picker ui-segmented-control-item {
+    min-width: 0;
+    height: 42px;
+  }
+  #race-setup .setup-option:has(.color-picker) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #race-setup .setup-option:has(.color-picker) > span {
+    display: none;
+  }
+  #race-setup .launch-row {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+  }
+  #race-setup .mode-switch ui-segmented-control-item {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    font-size: 16px;
+  }
+  #race-setup .mode-switch ui-segmented-control-item[data-checked] {
+    box-shadow: inset 0 -4px var(--phosphor);
+  }
+  #race-setup .mode-switch small {
+    margin-top: 3px;
+    font-size: 11px;
+  }
+  #race-setup #start {
+    width: 100%;
+    min-width: 0;
+    min-height: 62px;
+    font-size: 24px;
+  }
+}
+@media (max-width: 700px) {
+  #race-setup .launch {
+    gap: 12px;
+  }
+  .setup-scroll {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  #race-setup .setup-heading h2 {
+    font-size: clamp(26px, 8vw, 34px);
+  }
+  /* Tall phones give the spare height to the courses. */
+  #race-setup .courses {
+    flex: 1 1 128px;
+    min-height: 112px;
+    max-height: 230px;
+  }
+  #race-setup .setup-options {
+    flex: none;
+  }
+  .launch-row {
+    flex: none;
+  }
+}
+@media (max-width: 700px) and (max-height: 600px) {
+  #menu {
+    padding-top: 60px;
+  }
+  #race-setup .launch,
+  .setup-scroll {
+    gap: 8px;
+  }
+  #race-setup .setup-options {
+    gap: 4px;
+    padding-block: 6px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #menu {
+    padding-top: 60px;
+  }
+  #menu #race-setup.is-active {
+    overflow: visible;
+  }
+  /* The logo and the heading sit in the top row, so nothing may shade them. */
+  body:has(#menu:not([hidden])) .masthead {
+    background: none;
+    pointer-events: none;
+  }
+  body:has(#menu:not([hidden])) .masthead :is(button, a) {
+    pointer-events: auto;
+  }
+  #race-setup .launch {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas: 'heading heading' 'courses options' 'mode start';
+    gap: 10px 14px;
+  }
+  .setup-scroll,
+  #race-setup .launch-row {
+    display: contents;
+  }
+  /* The heading shares the top row with the back arrow. */
+  #race-setup .setup-heading {
+    grid-area: heading;
+    height: 0;
+  }
+  #race-setup .setup-heading h2 {
+    margin: -44px 0 0 64px;
+    font-size: 28px;
+  }
+  #race-setup .courses {
+    grid-area: courses;
+  }
+  #race-setup .setup-options {
+    grid-area: options;
+    align-content: space-evenly;
+    gap: 2px;
+    padding-block: 4px;
+  }
+  #race-setup .mode-switch {
+    grid-area: mode;
+  }
+  #race-setup #start {
+    grid-area: start;
+    min-height: 56px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #race-setup .course-line {
+    transform: none;
+  }
+}

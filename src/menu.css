@@ -85,7 +85,13 @@
   min-width: 0;
   position: relative;
   min-height: 52px;
-  background: #07171ed9;
+  background: linear-gradient(
+    -45deg,
+    transparent 9px,
+    var(--phosphor) 9px 10.5px,
+    #07171ee6 10.5px
+  );
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%);
   border: 1px solid var(--phosphor);
   color: var(--phosphor);
   font-family: 'Roboto', Arial, sans-serif;
@@ -127,30 +133,6 @@
   padding: 12px 16px;
   margin-bottom: 0;
   background: #07171ee8;
-}
-#help-dialog .help-objective {
-  color: #e5f7ed;
-  font-size: 15px;
-  line-height: 1.6;
-}
-#help-dialog summary {
-  padding: 14px 0;
-  color: #86fadd;
-  cursor: pointer;
-  min-height: 44px;
-}
-#help-dialog details {
-  border-block: 1px solid #86fadd44;
-  margin: 20px 0;
-}
-#help-dialog #close-help {
-  position: sticky;
-  bottom: 0;
-  width: 100%;
-}
-#help-title:focus-visible {
-  outline: 2px solid #86fadd;
-  outline-offset: 6px;
 }
 #race-setup .setup-heading {
   display: flex;
@@ -348,69 +330,13 @@
   #menu .menu-footer {
     padding: 12px 0 max(12px, env(safe-area-inset-bottom));
   }
-  #race-setup {
-    padding: 12px 0 20px;
-  }
-  #race-setup .launch {
-    padding: 4px;
-  }
-  #race-setup .setup-heading {
-    gap: 8px;
-    margin-bottom: 16px;
-  }
-  #race-setup .setup-heading h2 {
-    font-size: 36px;
-  }
-  #race-setup .courses ui-segmented-control-item {
-    min-height: 72px;
-    padding: 12px 74px 12px 16px;
-  }
-  #race-setup .courses ui-segmented-control-item small {
-    font-size: 11px;
-    margin-top: 5px;
-  }
-  #race-setup .setup-options {
-    gap: 8px;
-    padding: 12px;
-    margin: 8px 0 0;
-  }
-  #race-setup #start {
-    min-height: 52px;
-    min-width: 0;
-    width: 100%;
-  }
   #menu .primary {
     min-height: 60px;
     font-size: 20px;
     padding: 16px 20px;
   }
-  #race-setup .courses {
-    gap: 8px;
-  }
-  #race-setup .course-name {
-    font-size: 18px;
-  }
-  #race-setup .course-line {
-    display: block;
-    inset: 8px 9px auto auto;
-    width: 56px;
-    height: 52px;
-  }
-  #race-setup .mode-switch ui-segmented-control-item {
-    min-width: 0;
-    padding: 12px;
-    font-size: 16px;
-  }
-  #race-setup .mode-switch small {
-    font-size: 11px;
-  }
 }
 
-@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
-  #race-setup .setup-heading {
-    display: block;
-  }
-}
 @media (hover: hover) and (pointer: fine) {
   #menu .primary:hover::before {
     transform: translateX(0) skewX(0);
@@ -423,7 +349,7 @@
     border-color: var(--course-accent);
   }
   #menu .home-actions .multiplayer-launch button:hover {
-    background: #153c36;
+    background-color: #153c36;
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
@@ -436,42 +362,6 @@
   #menu .menu-footer {
     padding: 10px 0;
   }
-  #race-setup {
-    align-items: flex-start;
-  }
-  #race-setup {
-    padding: 8px 0;
-  }
-  #race-setup .mode-switch small {
-    white-space: nowrap;
-  }
-  #race-setup .launch {
-    height: 100%;
-    margin: 0 auto;
-  }
-  #race-setup .setup-heading {
-    margin-bottom: 14px;
-  }
-  #race-setup .setup-heading h2 {
-    font-size: 28px;
-  }
-  #race-setup .launch-row {
-    display: flex;
-    flex-direction: row;
-    gap: 12px;
-    align-items: stretch;
-  }
-  #race-setup #start {
-    padding: 12px 20px;
-    min-width: 200px;
-    min-height: 52px;
-  }
-  #race-setup .mode-switch ui-segmented-control-item {
-    min-height: 48px;
-    min-width: 0;
-    padding: 8px 12px;
-    font-size: 15px;
-  }
   #menu .primary {
     min-height: 52px;
     font-size: 18px;
@@ -481,42 +371,8 @@
     min-height: 44px;
     font-size: 16px;
   }
-  #race-setup .courses ui-segmented-control-item {
-    min-height: 56px;
-    padding: 9px 80px 9px 16px;
-  }
-  #race-setup .course-line {
-    width: 44px;
-    height: 40px;
-    top: 6px;
-  }
-  #race-setup .course-name {
-    font-size: 17px;
-  }
-  #race-setup .courses ui-segmented-control-item small {
-    margin-top: 5px;
-  }
 }
 
-@media (max-width: 700px) and (max-height: 900px) {
-  #race-setup .setup-options {
-    margin-top: 16px;
-    margin-bottom: 12px;
-  }
-  #race-setup .setup-heading {
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 10px;
-  }
-  #race-setup .courses ui-segmented-control-item {
-    min-height: 64px;
-    padding-block: 8px;
-  }
-  #race-setup .setup-heading h2 {
-    font-size: clamp(26px, 7.5vw, 34px);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   #menu .menu-screen {
     transition: none;
@@ -538,11 +394,6 @@
     stroke-dasharray: none;
     opacity: 0.7;
   }
-}
-
-#help-dialog details p {
-  font-size: 14px;
-  line-height: 1.6;
 }
 
 @media (max-width: 700px) {
@@ -570,13 +421,21 @@
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
+  /* The logo shares the top row with the sound button, as it does upright. */
+  #menu #menu-home.is-active {
+    overflow: visible;
+  }
   #menu #menu-home {
-    gap: 20px;
+    justify-content: space-between;
+    gap: 12px;
     padding-bottom: 4px;
   }
-  #menu-home .hero,
+  #menu-home .hero {
+    width: 250px;
+    margin-top: -44px;
+  }
   #menu .home-actions {
-    width: min(340px, 100%);
+    width: min(360px, 100%);
   }
 }
 /* The panel keeps room for focus rings while its contents stay on the shared edge. */
@@ -587,14 +446,21 @@
 #race-setup #setup-back {
   margin-left: -12px;
 }
-@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
-  #race-setup .setup-option:has(.color-picker) {
-    grid-template-columns: 1fr;
-  }
-  #race-setup .color-picker {
-    flex-wrap: nowrap;
-  }
-  #race-setup .color-picker ui-segmented-control-item {
-    min-width: 0;
-  }
+
+/* Dialog buttons match the menu, so every main action in the game looks the same. */
+dialog .primary {
+  min-height: 60px;
+  font-size: 21px;
+  font-style: italic;
+  font-weight: 900;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+}
+dialog .secondary {
+  min-height: 52px;
+  font-size: 17px;
+  font-style: italic;
+  font-weight: 900;
+}
+dialog button.quiet {
+  font-size: 15px;
 }

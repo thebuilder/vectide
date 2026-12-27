@@ -7,13 +7,13 @@ import { wakeFront, wakeWidth } from './water-pulses';
 import { createTorpedoCollider, segmentCircleHit, TORPEDO_DEPTH } from './projectile-collision';
 
 export const ITEMS = [
-  { name: 'EMPTY', icon: '◇', description: '', color: '#86fadd' },
-  { name: 'TORPEDO', icon: '↑', description: 'Fires straight ahead', color: '#ffbc57' },
-  { name: 'SEEKING TORPEDO', icon: '◎', description: 'Follows the rider ahead', color: '#ff5b82' },
-  { name: 'SEA MINE', icon: '✳', description: 'Drops behind you', color: '#ffbc57' },
-  { name: 'JET BOOST', icon: '»', description: 'Short burst of speed', color: '#86fadd' },
-  { name: 'WAKE BOOST', icon: '≋', description: 'Speed, with waves behind you', color: '#50c7ed' },
-  { name: 'WAKE EMITTER', icon: '≈', description: 'Sends a wave behind you', color: '#b890ff' },
+  { name: 'EMPTY', description: '', color: '#86fadd' },
+  { name: 'TORPEDO', description: 'Fires straight ahead', color: '#ffbc57' },
+  { name: 'SEEKING TORPEDO', description: 'Follows the rider ahead', color: '#ff5b82' },
+  { name: 'SEA MINE', description: 'Drops behind you', color: '#ffbc57' },
+  { name: 'JET BOOST', description: 'Short burst of speed', color: '#86fadd' },
+  { name: 'WAKE BOOST', description: 'Speed, with waves behind you', color: '#50c7ed' },
+  { name: 'WAKE EMITTER', description: 'Sends a wave behind you', color: '#b890ff' },
 ] as const;
 export const RESPAWN = 7;
 export const ITEM_REVEAL_SECONDS = 0.8;

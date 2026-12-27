@@ -20,8 +20,10 @@
     transform: translateY(8%) scale(0.97);
   }
 }
-#item-icon {
-  font-size: 32px;
+#item-icon svg {
+  display: block;
+  width: 34px;
+  height: 34px;
 }
 #item-name {
   display: block;
@@ -130,8 +132,10 @@
   position: absolute;
   right: 0;
   bottom: calc(100% + 10px);
-  width: 64px;
-  min-height: 44px;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  min-height: 66px;
   background: var(--phosphor);
   color: var(--void);
 }
@@ -149,8 +153,9 @@
   #item-name {
     font-size: 12px;
   }
-  #item-icon {
-    font-size: 24px;
+  #item-icon svg {
+    width: 28px;
+    height: 28px;
   }
   #item-description {
     display: none;
@@ -159,4 +164,9 @@
     margin-top: 6px;
     font-size: 11px;
   }
+}
+#touch-item-icon svg {
+  display: block;
+  width: 30px;
+  height: 30px;
 }

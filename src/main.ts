@@ -17,6 +17,7 @@ import '@fontsource/roboto/latin-400.css';
 import '@fontsource/roboto/latin-500.css';
 import '@fontsource/roboto/latin-700.css';
 import { Controls } from './controls';
+import { setupPress } from './press';
 import { TitleGate } from './title-gate';
 import { choice, onChoice, showChoice, toggle, toggleElement } from './choice';
 import { colorPicker } from './color-picker';
@@ -25,6 +26,7 @@ import './style.css';
 import './choice.css';
 import './multiplayer/style.css';
 import './menu.css';
+import './setup-phone.css';
 import './title-gate.css';
 import './focus.css';
 import './checkpoint-guide.css';
@@ -44,7 +46,7 @@ app.innerHTML = `
   <section id="menu-home" class="menu-screen is-active" aria-label="Main menu">
   <div class="hero"><h1><img src="/logo.svg" width="570" height="99" alt="Vectide"/></h1></div>
   <div class="home-actions"><p class="title-prompt" aria-hidden="true" data-keyboard="PRESS ANY KEY" data-touch="TAP TO START" data-gamepad="PRESS ANY BUTTON">PRESS ANY KEY</p><button id="open-setup" class="primary">RACE <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button>
-    <div class="multiplayer-launch"><button id="host-online">HOST ONLINE</button><button id="join-online">JOIN ONLINE</button></div>
+    <div class="multiplayer-launch"><button id="learn" hidden>LEARN TO RIDE</button><button id="help">CONTROLS</button><button id="host-online">HOST ONLINE</button><button id="join-online">JOIN ONLINE</button></div>
   </div></section>
   <section id="race-setup" class="menu-screen" aria-label="Race setup" inert>
   <div class="launch"><div class="setup-scroll"><div class="setup-heading"><button id="setup-back" class="quiet" aria-label="Back to main menu" title="Back to main menu"><svg width="34" height="28" viewBox="0 0 34 28" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M29 14H6M16 4 6 14l10 10"/></svg></button><h2>Choose a course</h2></div>
@@ -68,12 +70,12 @@ app.innerHTML = `
     ])}<button id="start" class="primary"><span id="start-label">START RACE</span><svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button></div>
   </div></section>
   </div>
-  <footer class="menu-footer"><a class="creator-credit" href="https://thebuilder.dk/" target="_blank" rel="noopener noreferrer">by thebuilder.dk</a><button id="help" class="quiet">Controls</button></footer>
+  <footer class="menu-footer"><a class="creator-credit" href="https://thebuilder.dk/" target="_blank" rel="noopener noreferrer">by thebuilder.dk</a></footer>
 </main>
 <section id="hud" hidden aria-label="Race information">
   <div class="race-top"><strong id="position">1<span>/ 6</span></strong><div class="lap-info"><span class="label">Lap <b id="lap">1 / 3</b></span><strong id="timer">00:00.000</strong></div></div>
   <div id="checkpoint" class="checkpoint" role="img" aria-label="Next gate"><span id="direction" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 7-7 7 7M5 20l7-7 7 7"/></svg></span></div>
-  <div id="item-hud" hidden><span id="item-icon" aria-hidden="true">◇</span><div><strong id="item-name" aria-hidden="true"></strong><span id="item-announcement" class="sr-only" role="status"></span><small id="item-description">Ride through a pickup</small><span id="item-use"><span class="item-use-label"><kbd data-keyboard="Q" data-gamepad="LB" data-touch="USE button">Q</kbd> Use</span></span></div></div>
+  <div id="item-hud" hidden><span id="item-icon" aria-hidden="true"></span><div><strong id="item-name" aria-hidden="true"></strong><span id="item-announcement" class="sr-only" role="status"></span><small id="item-description">Ride through a pickup</small><span id="item-use"><span class="item-use-label"><kbd data-keyboard="Q" data-gamepad="LB" data-touch="USE button">Q</kbd> Use</span></span></div></div>
   <div id="notice" class="notice" role="status"></div>
   <div class="race-bottom"><div class="map-wrap"><canvas id="map" width="220" height="190" aria-label="Course map"></canvas></div><div class="speed"><em id="tow" aria-hidden="true">Slipstream</em><strong id="speed">0</strong><span>km/h</span><div class="speed-bar"><i id="speed-fill"></i></div></div></div>
   <div id="online-race-status" hidden></div>
@@ -81,7 +83,7 @@ app.innerHTML = `
 </section>
 <div id="touch-controls" aria-label="Touch driving controls">
  <div class="touch-navigation"><button data-touch-key="reset" hidden>RESET</button><div class="touch-stick-wrap"><button data-touch-key="stick" class="touch-stick" aria-label="Slide to steer and lean" aria-describedby="stick-help"><span class="stick-axis" aria-hidden="true"></span><span class="stick-thumb" aria-hidden="true"></span></button><span id="stick-help">STEER / LEAN</span></div></div>
- <div class="touch-actions"><button data-touch-key="item" hidden aria-label="Use item">USE</button><div><button data-touch-key="brake">BRAKE</button><button data-touch-key="flip">STUNT</button></div></div>
+ <div class="touch-actions"><button data-touch-key="item" hidden aria-label="Use item"><span id="touch-item-icon"></span>USE</button><div><button data-touch-key="brake">BRAKE</button><button data-touch-key="flip">STUNT</button></div></div>
 </div>
 <div id="stunt-hud" aria-hidden="true" hidden></div>
 <div id="threat" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="m4 15 8-8 8 8"/></svg></div>
@@ -143,6 +145,7 @@ const title = new TitleGate(
   },
 );
 const controls = new Controls(engine, title);
+setupPress((confirm) => engine.audio.tone(confirm ? 990 : 660, confirm ? 0.12 : 0.05));
 const pickupsToggle = toggleElement('pickups-toggle');
 pickupsToggle.addEventListener('checkedchange', (event) => {
   engine.pickupsEnabled = event.detail.value;
