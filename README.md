@@ -141,7 +141,7 @@ outward and travels backwards. Explosions
 raise expanding waves. Each crest shoves a craft once while its hull is in water contact;
 airborne riders and craft supported by ramps receive no weapon shove. Vertical lift comes
 from buoyancy against the displaced water, with no extra launch impulse or height snap.
-The same water field drives the ocean mesh, hull buoyancy, camera clearance and spray.
+The same water field drives the ocean mesh, hull buoyancy, camera clearance and spray. The craft are sit-down racers: a V hull with hard chines, a saddle the rider stands over and drops onto in hard landings, and a jet nozzle that turns with the bars. The drawn hull follows the collision outline.
 
 First place receives mostly wake emitters and some mines, never boosts or torpedoes.
 The trailing third receives torpedoes and boosts only. Middle positions get a mix.

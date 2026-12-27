@@ -1,6 +1,6 @@
 import type { Racer } from './physics';
 import type { Point } from './tracks';
-// Horizontal hull outline, matching the loft stations in jets.ts.
+// Horizontal hull outline. The ribs in hull.ts follow it, so contacts match what is drawn.
 const HULL = [
   [-0.58, -1.9],
   [-0.73, -1.55],
