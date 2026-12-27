@@ -119,6 +119,19 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
         return mix(mix(ga,gb,u.x),mix(gc,gd,u.x),u.y)
              + 6.*f*(1.-f)*(vec2(b-a,c-a)+(a-b-c+d)*u.yx);
       }
+      // Distance to the nearest wall between scattered cells, as in a raft of bubbles.
+      float cellWall(vec2 p) {
+        vec2 cell=floor(p),f=fract(p);
+        float near=8.,next=8.;
+        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+          vec2 offset=vec2(x,y);
+          vec2 away=offset+.5+.42*gradient(cell+offset)-f;
+          float d=dot(away,away);
+          next=min(next,max(near,d));
+          near=min(near,d);
+        }
+        return sqrt(next)-sqrt(near);
+      }
       void main() {
         vec3 facet=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
         if(facet.y<0.) facet=-facet;
@@ -134,6 +147,9 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
         float resolved=1.-smoothstep(.15,.85,length(fwidth(p)));
         slope=(slope*vec2(.055,.037)+detail*turn*.038*resolved)*turn;
         slope*=1.-smoothstep(35.,160.,distanceToCamera);
+        // The finest ripples are only worth drawing where a pixel can hold them.
+        float close=1.-smoothstep(.05,.3,length(fwidth(p)));
+        if(close>0.) slope+=rippleSlope(p*vec2(7.4,5.2)+vec2(.9,-.6)*uTime+detail*.35)*.042*close*turn;
         float facetWeight=.13+.87*max(1.-smoothstep(3.,21.,vShore),smoothstep(.05,.4,abs(vPulse)));
         vec3 swell=mix(vec3(-vSlope.x,1.,-vSlope.y),facet,facetWeight);
         vec3 normal=normalize(swell-vec3(slope.x,0.,slope.y));
@@ -146,6 +162,9 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
         vec3 reflection=mix(horizon*.62,vec3(.018,.056,.117),smoothstep(.015,.38,ray.y));
         color=mix(color,reflection,.15+.58*fresnel);
         color+=vec3(.025,.092,.098)*smoothstep(.06,.17,slope.y+.48*slope.x)*(.4+.6*crest);
+        // Low sun shines through the thin upper part of waves standing between it and the camera.
+        float through=pow(max(0.,dot(-viewDir.xz,normalize(sunDir.xz))),3.)*smoothstep(.5,1.05,crest);
+        color+=mix(vec3(.01,.13,.115),sunTint*.12,.3)*through*(1.-fresnel);
         float light=clamp(dot(ray,sunDir),0.,1.);
         float specular=smoothstep(.991,.999,light);
         color+=sunTint*(.28*pow(light,38.)+1.12*specular)*(.3+.7*fresnel);
@@ -159,19 +178,29 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
         float breaker=pow(max(0.,sin(vShore*.52+uTime*2.1)),6.);
         float wash=(1.-smoothstep(.6,3.5,vShore))*.35;
         float foamGrain=noise(vWorld.xz*2.8+vec2(uTime*.16,0.))*.55+noise(vWorld.xz*7.7)*.45;
-        float surf=shoreBand*(breaker*.85+wash)*smoothstep(.43,.65,foamGrain);
+        float bubbles=cellWall(p*vec2(1.5,1.9)+foamGrain*1.6);
+        float torn=.3+.7*(1.-smoothstep(.12,.5,bubbles-.25*breaker));
+        float surf=shoreBand*(breaker*.85+wash)*smoothstep(.43,.65,foamGrain)*torn;
         color=mix(color,vec3(.36,.64,.56),min(.85,surf));
         }
-        // Wind lanes: long thin foam lines across the swell. They give the eye something to
-        // track over open water, which otherwise looks the same at any speed.
-        if(distanceToCamera<120.){
-          vec2 lane=turn*vWorld.xz;
-          float drift=noise(lane*.05+3.7);
-          float line=noise(vec2(lane.x*.07+drift*2.,lane.y*2.3+drift*7.));
-          float broken=noise(lane*vec2(.9,2.6)+vec2(uTime*.25,0.));
-          float windward=smoothstep(.72,.93,line+.2*(broken-.5)+.05*crest)*smoothstep(.36,.68,broken)
-                       *(1.-smoothstep(.12,.5,length(fwidth(lane))));
-          color+=vec3(.055,.115,.12)*windward*(1.-smoothstep(45.,120.,distanceToCamera));
+        // Drifting foam left behind by breaking crests. It gathers in loose windrows, holds
+        // together as a web of bubbles in the middle and thins to threads at the edges.
+        if(distanceToCamera<140.){
+          vec2 lane=p+vec2(uTime*.22,uTime*.05);
+          float gather=noise(lane*vec2(.022,.055)+7.3)*.62+noise(lane*vec2(.075,.15)+2.1)*.38;
+          float density=smoothstep(.47,.8,gather+.12*(crest-.5));
+          if(density>0.){
+            vec2 web=lane*vec2(1.05,1.5)+vec2(noise(lane*.7),noise(lane*.7+19.))*2.2
+                    +vec2(noise(lane*2.9+5.),noise(lane*2.9+31.))*.75;
+            float tear=noise(lane*1.7+4.)*.6+noise(lane*4.6)*.4;
+            float hold=density*smoothstep(.36,.74,tear+density*.2);
+            float lace=1.-smoothstep(hold*.2,.03+hold*.5,cellWall(web)+.1*(ripples-.5));
+            float grain=(.5+.5*noise(lane*9.))*smoothstep(0.,.35,hold);
+            // Threads narrower than a pixel become an even tint instead of shimmering.
+            float fine=1.-smoothstep(.25,1.1,length(fwidth(web)));
+            float cover=mix(density*.3,lace*grain,fine)*smoothstep(0.,.5,density)*(1.-smoothstep(70.,140.,distanceToCamera));
+            color=mix(color,vec3(.21,.43,.44)+sunTint*.05,cover*.56);
+          }
         }
         color=mix(color,seaHaze(horizon,distanceToCamera),1.-exp(-distanceToCamera*.0008));
         // Music gently catches the existing sun glints and breaking foam, leaving the sea's color steady.
