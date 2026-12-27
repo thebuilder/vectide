@@ -136,7 +136,10 @@ for (const viewport of [
     };
     await press('Right');
     await expect(page.locator('#course [value="1"]')).toBeFocused();
-    await press('Right');
+    // Two by two: down, then back to the left.
+    await press('Down');
+    await expect(page.locator('#course [value="3"]')).toBeFocused();
+    await press('Left');
     await expect(page.locator('#course [value="2"]')).toBeFocused();
     const difficulty = page.locator('#difficulty [value="normal"]'),
       pickups = page.locator('#pickups-toggle'),
