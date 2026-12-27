@@ -2,20 +2,23 @@ import { fitGateToShore, gatePointClear } from './course-layout';
 import { angle, clamp, racePosition, rampSurface, type Racer } from './physics';
 import type { Track } from './tracks';
 import { waterHeight, type WaterProfile } from './water';
+import { spin } from './deflection';
 import { wakeFront, wakeWidth } from './water-pulses';
 import { createTorpedoCollider, segmentCircleHit, TORPEDO_DEPTH } from './projectile-collision';
 
 export const ITEMS = [
-  { name: 'EMPTY', icon: '◇', description: 'Ride through a pickup', color: '#86fadd' },
-  { name: 'TORPEDO', icon: '↑', description: 'Fire straight ahead', color: '#ffbc57' },
-  { name: 'SEEKING TORPEDO', icon: '◎', description: 'Tracks a racer ahead', color: '#ff5b82' },
-  { name: 'SEA MINE', icon: '✳', description: 'Drop behind your craft', color: '#ffbc57' },
-  { name: 'JET BOOST', icon: '»', description: 'A short burst of speed', color: '#86fadd' },
-  { name: 'WAKE BOOST', icon: '≋', description: 'Surge ahead and shed waves', color: '#50c7ed' },
-  { name: 'WAKE EMITTER', icon: '≈', description: 'Send a wave behind you', color: '#b890ff' },
+  { name: 'EMPTY', description: '', color: '#86fadd' },
+  { name: 'TORPEDO', description: 'Fires straight ahead', color: '#ffbc57' },
+  { name: 'SEEKING TORPEDO', description: 'Follows the rider ahead', color: '#ff5b82' },
+  { name: 'SEA MINE', description: 'Drops behind you', color: '#ffbc57' },
+  { name: 'JET BOOST', description: 'Short burst of speed', color: '#86fadd' },
+  { name: 'WAKE BOOST', description: 'Speed, with waves behind you', color: '#50c7ed' },
+  { name: 'WAKE EMITTER', description: 'Sends a wave behind you', color: '#b890ff' },
+  { name: 'SHIELD', description: 'Takes the next hit for you', color: '#8ec5ff' },
 ] as const;
 export const RESPAWN = 7;
 export const ITEM_REVEAL_SECONDS = 0.8;
+export const SHIELD_SECONDS = 8;
 export const MINE_TOSS_SECONDS = 0.55;
 export const MAX_EFFECTS = 32;
 export interface Pickup {
@@ -42,13 +45,16 @@ export interface PickupState {
 
 export function pickupRows(track: Track): Pickup[] {
   if (track.practiceRadius) return [];
+  // The riding school has a row on the start straight and one after the ramp.
+  const school = track.id === 'school';
   // Item rows belong to the route, independently of how many checkpoints it needs.
-  const lanes = track.id === 'palms' ? 5 : 3;
-  const fractions =
-    track.id === 'palms'
+  const lanes = school || track.id === 'palms' ? 5 : 3;
+  const fractions = school
+    ? [0.1, 0.72]
+    : track.id === 'palms'
       ? [0.125, 0.25, 0.4, 0.595, 0.92]
       : track.id === 'storm'
-        ? [0.235, 0.405, 0.565, 0.725, 0.925]
+        ? [0.235, 0.405, 0.565, 0.725, 0.955]
         : [0.13, 0.3, 0.5, 0.71, 0.96];
   return fractions.flatMap((fraction, row) => {
     const pointIndex = Math.round(fraction * track.points.length),
@@ -100,22 +106,27 @@ export function pickupRows(track: Track): Pickup[] {
 export function rollItem(position: number, count: number, random = Math.random): number {
   const weights =
     position === 1
-      ? [0, 0, 3, 0, 0, 7]
+      ? [0, 0, 3, 0, 0, 5, 4]
       : position > Math.floor((count * 2) / 3)
-        ? [2, 3, 0, 3, 4, 0]
-        : [3, 2, 2, 3, 2, 3];
+        ? [2, 3, 0, 3, 4, 0, 0]
+        : [3, 2, 2, 3, 2, 3, 3];
   let roll = random() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < weights.length; i++) if ((roll -= weights[i]) < 0) return i + 1;
-  return 6;
+  // Rounding can leave a sliver of the roll. Give it to the last item this rider can get.
+  return position === 1 ? 7 : position > Math.floor((count * 2) / 3) ? 5 : 7;
 }
-/** Mines float on the displaced surface; torpedoes hold a shallow, level course. */
+/**
+ * Mines float on the displaced surface. Torpedoes run just under the natural swell, so they stay
+ * visible and can reach a hull on a crest, but pass beneath the steeper waves raised by weapons.
+ */
 export function projectileHeight(
   effect: ItemEffect,
   time: number,
   surface: WaterProfile,
   age = effect.age,
 ): number {
-  if (effect.kind !== 3) return TORPEDO_DEPTH;
+  if (effect.kind !== 3)
+    return waterHeight(effect.x, effect.z, time, { ...surface, pulses: undefined }) + TORPEDO_DEPTH;
   const sea = waterHeight(effect.x, effect.z, time, surface) + 0.7;
   if (!effect.launch || age >= MINE_TOSS_SECONDS) return sea;
   const progress = clamp(age / MINE_TOSS_SECONDS, 0, 1);
@@ -159,6 +170,10 @@ export class Pickups {
       r.boostPower = item === 4 ? 1.65 : 2.8;
       return;
     }
+    if (item === 7) {
+      r.shield = SHIELD_SECONDS;
+      return;
+    }
     const back = item === 3 || item === 6;
     const effect = this.add(
       item === 6 ? 5 : item,
@@ -184,6 +199,7 @@ export class Pickups {
   step(dt: number, time: number, racers: Racer[]) {
     this.waterTime = time;
     if (!this.enabled) return;
+    for (const r of racers) r.shield = Math.max(0, r.shield - dt);
     const active = racers.filter(canUseItem);
     this.state.cooldowns = this.state.cooldowns.map((t) => Math.max(0, t - dt));
     this.boxes.forEach((box, index) => {
@@ -249,6 +265,7 @@ export class Pickups {
     if (e.kind === 3 && e.age < 0.65) return;
     const from = { x: oldX, z: oldZ };
     let contact = e.kind === 3 ? null : this.torpedoContact(from, e);
+    let victim: Racer | undefined;
     for (const r of racers) {
       if (
         (r.id === e.owner && e.kind !== 3) ||
@@ -256,7 +273,10 @@ export class Pickups {
       )
         continue;
       const hit = segmentCircleHit(from, e, r, e.kind === 3 ? 3.5 : 1.3);
-      if (hit !== null) contact = Math.min(contact ?? 1, hit);
+      if (hit !== null && (contact === null || hit <= contact)) {
+        contact = hit;
+        victim = r;
+      }
     }
     if (
       e.kind === 3 &&
@@ -265,20 +285,34 @@ export class Pickups {
     )
       contact = Math.min(contact ?? 1, 1);
     if (contact !== null) {
+      const blocked = !!victim && victim.shield > 0;
+      if (blocked) victim!.shield = 0;
+      else if (victim) this.strike(victim, e);
       e.x = oldX + (e.x - oldX) * contact;
       e.z = oldZ + (e.z - oldZ) * contact;
       e.kind = 4;
       delete e.launch;
       e.age = 0;
-      e.hit = 0;
+      // The shield also takes the blast that follows, or it would be spent for nothing.
+      e.hit = blocked ? 1 << victim!.id : 0;
     }
+  }
+  /** A direct hit costs about half the rider's speed and knocks the stern round. */
+  private strike(r: Racer, e: ItemEffect) {
+    r.vx *= 0.5;
+    r.vz *= 0.5;
+    r.boost = 0;
+    const side = (e.x - r.x) * Math.cos(r.yaw) - (e.z - r.z) * Math.sin(r.yaw);
+    spin(r, side > 0 ? -1.9 : 1.9);
+    r.rollVelocity += side > 0 ? -2 : 2;
+    r.body.impact = Math.max(r.body.impact, 9);
   }
   private wave(e: ItemEffect, racers: Racer[]) {
     for (const r of racers) {
       if (e.hit & (1 << r.id) || (e.kind === 5 && r.id === e.owner)) continue;
       // The initial wake shove and travelling explosion shockwave require hull contact.
       // Buoyancy owns vertical lift; neither can kick an airborne or ramp-supported rider.
-      if (r.wet === 0 || r.onRamp) continue;
+      if (r.wet === 0 || r.onRamp || r.shield > 0) continue;
       const dx = r.x - e.x,
         dz = r.z - e.z;
       const d = Math.hypot(dx, dz);
@@ -294,8 +328,16 @@ export class Pickups {
       const power = e.kind === 4 ? 1 - d / 30 : 0.75;
       const nx = e.kind === 4 ? dx / (d || 1) : Math.sin(e.yaw);
       const nz = e.kind === 4 ? dz / (d || 1) : Math.cos(e.yaw);
+      const before = Math.hypot(r.vx, r.vz);
       r.vx += nx * 12 * power;
       r.vz += nz * 12 * power;
+      if (e.kind === 4) {
+        // A blast throws a moving craft off line. It must not push the rider in front along the course.
+        const after = Math.hypot(r.vx, r.vz);
+        const keep = Math.min(1, Math.max(before, 8) / after);
+        r.vx *= keep;
+        r.vz *= keep;
+      }
       r.rollVelocity += clamp(side || nx, -1, 1) * power;
     }
   }

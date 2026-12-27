@@ -1,5 +1,5 @@
 import { pulseHeight, type WaterPulse } from './water-pulses';
-import { coastalHeight, shoreDistance, type ShoreField } from './shore';
+import { coastalHeight, shoreDistance, shoreWall, type ShoreField } from './shore';
 // Fixed world-space grid. Physics interpolates the same two triangles as the GPU mesh.
 export const CELL = 4;
 export const WAVES = [
@@ -62,7 +62,11 @@ export function vertexHeight(x: number, z: number, t: number, surface: Surface):
   const height = (h * shelter + swell) * amplitude + Math.max(-2, Math.min(5, disturbance));
   return typeof surface === 'number'
     ? height
-    : coastalHeight(height, shoreDistance(x, z, surface.shore), t, amplitude);
+    : coastalHeight(height, shoreDistance(x, z, surface.shore), t, amplitude, {
+        x,
+        z,
+        wall: shoreWall(x, z, surface.shore),
+      });
 }
 export function waterHeight(x: number, z: number, t: number, surface: Surface): number {
   const gx = Math.floor(x / CELL) * CELL,

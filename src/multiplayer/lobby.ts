@@ -1,7 +1,8 @@
 import { createRacer } from '../game/physics';
 import type { Track } from '../game/tracks';
 import { waterHeight } from '../game/water';
-import { COLORS, type Member } from './protocol';
+import { COLORS } from '../game/colors';
+import type { Member } from './protocol';
 
 /** A compact raft of five craft per row keeps the whole room visible on a phone. */
 export function createLobbyRacers(track: Track, members: Member[]) {

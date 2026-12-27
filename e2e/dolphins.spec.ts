@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 
 for (const { name, track, viewport } of [
   { name: 'Palm desktop', track: 0, viewport: { width: 1280, height: 800 } },
-  { name: 'Harbor desktop', track: 1, viewport: { width: 1280, height: 800 } },
   { name: 'Palm phone', track: 0, viewport: { width: 844, height: 390 } },
 ])
   test(`${name} dolphins approach and make readable breaches beside the rider`, async ({
@@ -22,10 +22,10 @@ for (const { name, track, viewport } of [
         body: (await response.text()) + '\nwindow.__testEngine = engine;',
       });
     });
-    await page.goto('/');
+    await openGame(page);
     await page.locator('#open-setup').click();
-    await page.locator(`[data-track="${track}"]`).click();
-    await page.getByRole('button', { name: /TIME TRIAL/ }).click();
+    await page.locator(`#course [value="${track}"]`).click();
+    await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
     await page.locator('#start').click();
     await page.waitForFunction(() => (window as any).__vectide?.state === 'racing');
     await page.evaluate(async () => {

@@ -35,7 +35,7 @@ it.each(TRACKS)('leaves the navigation line clear of authored shores on $name', 
       ).toBeNull();
   }
 });
-it.each(TRACKS.filter((track) => track.ramps.length > 0))(
+it.each(TRACKS.filter((track) => track.ramps.length > 1))(
   'can chain both ramps and settle between them on $name',
   (track) => {
     const first = track.ramps[0],

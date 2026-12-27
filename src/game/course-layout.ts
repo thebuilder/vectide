@@ -261,7 +261,8 @@ export const COURSE_LAYOUTS = {
       zone('South basin', 166.5, 167.4, 1, 0, 157.5, 72, 0.9, 0),
       zone('West basin', -31.5, 90, 0, 1, 126, 90, 0.85, 0),
     ],
-    rampCenters: [],
+    // Inside the bend, 11 m off the racing line. It costs about a second, less with a clean landing boost.
+    rampCenters: [[-44, 102, -0.5, -0.866, 16, 7, 10]],
   },
   storm: {
     turnSigns: [
@@ -316,7 +317,8 @@ export const COURSE_LAYOUTS = {
       zone('West wave train', -50, 70, 1, 0.45, 108, 66, 0.1, 1.4, 29, 5),
       zone('Departure lee', -112, -16, 0, 1, 180, 65, 0.9, 0),
     ],
-    rampCenters: [],
+    // Inside the home sweep, with calm water beside it for anyone who rides past.
+    rampCenters: [[4, -102, -0.848, 0.53, 16, 7, 10]],
   },
 } satisfies Record<
   string,
@@ -325,6 +327,7 @@ export const COURSE_LAYOUTS = {
     checkpoints: { name: string; at: number[]; width: number; facePrevious?: boolean }[];
     land: Landform[];
     zones: WaveZone[];
+    /** x, z, then optional heading x and z, length, height and width. */
     rampCenters: number[][];
     turnSigns: CourseTurnSign[];
   }

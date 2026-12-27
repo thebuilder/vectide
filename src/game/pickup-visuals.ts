@@ -1,6 +1,47 @@
 import * as T from 'three';
 import { MINE_TOSS_SECONDS, projectileHeight, type ItemEffect, type Pickups } from './pickups';
 import { waterHeight } from './water';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BLAST_SECONDS, createBlastGeometry, createBlastMaterial } from './blast';
+
+/** Slim body, blunt nose and four tail fins. The nose points along +Z. */
+function torpedoGeometry() {
+  const body = new T.CylinderGeometry(0.34, 0.26, 2.5, 9).toNonIndexed();
+  const nose = new T.SphereGeometry(0.34, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed();
+  nose.scale(1, 1.7, 1).translate(0, 1.25, 0);
+  const fins = [0, 1].map((n) =>
+    new T.BoxGeometry(1.25, 0.55, 0.07)
+      .toNonIndexed()
+      .translate(0, -1.1, 0)
+      .rotateY(n * (Math.PI / 2) + Math.PI / 4),
+  );
+  return mergeGeometries([body, nose, ...fins]).rotateX(Math.PI / 2);
+}
+
+/** A studded contact mine, readable as a hazard from any side. */
+function mineGeometry() {
+  const up = new T.Vector3(0, 1, 0);
+  const vertices = new T.IcosahedronGeometry(1, 0).getAttribute('position');
+  const seen = new Map<string, T.Vector3>();
+  for (let i = 0; i < vertices.count; i++) {
+    const v = new T.Vector3().fromBufferAttribute(vertices, i);
+    seen.set(
+      v
+        .toArray()
+        .map((n) => n.toFixed(2))
+        .join(),
+      v,
+    );
+  }
+  const studs = [...seen.values()].map((v) => {
+    const turn = new T.Quaternion().setFromUnitVectors(up, v.normalize());
+    return new T.CylinderGeometry(0.06, 0.13, 0.4, 5)
+      .toNonIndexed()
+      .applyQuaternion(turn)
+      .translate(v.x * 0.92, v.y * 0.92, v.z * 0.92);
+  });
+  return mergeGeometries([new T.IcosahedronGeometry(0.8, 1), ...studs]);
+}
 
 /** Shared meshes and a bounded effect pool keep item rendering independent of simulation. */
 export class PickupVisuals {
@@ -13,8 +54,9 @@ export class PickupVisuals {
   private source?: Pickups;
   private cube = new T.BoxGeometry(1.65, 1.65, 1.65);
   private cage = new T.OctahedronGeometry(1.65);
-  private sphere = new T.IcosahedronGeometry(0.8, 0);
-  private torpedo = new T.ConeGeometry(0.55, 3.5, 5).rotateX(Math.PI / 2);
+  private mine = mineGeometry();
+  private blast = createBlastGeometry();
+  private torpedo = torpedoGeometry();
   private mint = new T.MeshBasicMaterial({ color: '#86fadd', wireframe: true });
   private weapon = new T.MeshStandardMaterial({
     color: '#781326',
@@ -29,6 +71,8 @@ export class PickupVisuals {
   private up = new T.Vector3(0, 1, 0);
   private normal = new T.Vector3();
   onExplosion: (x: number, y: number, z: number) => void = () => {};
+  /** Called every frame for each running torpedo, to lay its foam trail. */
+  onRun: (x: number, z: number, yaw: number) => void = () => {};
   onSplash: (x: number, y: number, z: number, strength: number) => void = () => {};
   private dark = new T.MeshBasicMaterial({ color: '#ffffff' });
   private texture: T.CanvasTexture;
@@ -145,18 +189,15 @@ export class PickupVisuals {
     group.userData.kind = e.kind;
     if (e.kind <= 2) group.add(new T.Mesh(this.torpedo, this.weapon));
     else if (e.kind === 3) {
-      group.add(new T.Mesh(this.sphere, this.weapon));
+      group.add(new T.Mesh(this.mine, this.weapon));
       const cage = new T.Mesh(this.cage, this.mineBeacon);
       cage.scale.setScalar(0.75);
       group.add(cage);
     } else if (e.kind === 4) {
-      const material = new T.MeshBasicMaterial({
-        color: new T.Color(3, 0.8, 0.35),
-        transparent: true,
-        depthWrite: false,
-      });
+      const material = createBlastMaterial();
+      material.uniforms.uSeed.value = (e.id * 2.399) % 6.283;
       group.userData.material = material;
-      group.add(new T.Mesh(this.sphere, material));
+      group.add(new T.Mesh(this.blast, material));
     }
     return group;
   }
@@ -165,12 +206,26 @@ export class PickupVisuals {
     if (e.kind === 5) return;
     if (e.kind === 4) {
       group.position.set(e.x, waterHeight(e.x, e.z, time, items.surface) + 0.5, e.z);
-      (group.userData.material as T.MeshBasicMaterial).opacity = Math.max(0, 1 - age / 0.25);
-      group.scale.setScalar(0.5 + age * 8);
+      const progress = Math.min(1, age / BLAST_SECONDS);
+      (group.userData.material as T.ShaderMaterial).uniforms.uAge.value = progress;
+      group.visible = progress < 1;
+      group.scale.setScalar(3.4);
       return;
     }
     group.position.set(e.x, projectileHeight(e, time, items.surface, age), e.z);
     group.rotation.set(0, e.yaw, 0);
+    if (e.kind <= 2) {
+      // Follow the swell nose first, and spin slowly like a running screw.
+      const ahead = (offset: number) =>
+        projectileHeight(
+          { ...e, x: e.x + Math.sin(e.yaw) * offset, z: e.z + Math.cos(e.yaw) * offset },
+          time,
+          items.surface,
+          age,
+        );
+      group.rotation.set(-Math.atan2(ahead(2) - ahead(-2), 4), e.yaw, age * 5, 'YXZ');
+      this.onRun(e.x, e.z, e.yaw);
+    }
     if (e.kind === 3) {
       const sample = (x: number, z: number) => waterHeight(x, z, time, items.surface);
       this.normal
@@ -210,7 +265,8 @@ export class PickupVisuals {
     [
       this.cube,
       this.cage,
-      this.sphere,
+      this.mine,
+      this.blast,
       this.torpedo,
       this.mint,
       this.weapon,

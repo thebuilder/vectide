@@ -45,9 +45,9 @@ describe('race pickups', () => {
   it('respects front and back exclusions while keeping random rewards', () => {
     const choices = (rank: number) =>
       new Set(Array.from({ length: 100 }, (_, i) => rollItem(rank, 6, () => i / 100)));
-    expect(choices(1)).toEqual(new Set([3, 6]));
+    expect(choices(1)).toEqual(new Set([3, 6, 7]));
     expect(choices(6)).toEqual(new Set([1, 2, 4, 5]));
-    expect(choices(3).size).toBe(6);
+    expect(choices(3).size).toBe(7);
     for (let i = 0; i < 100; i++) expect([1, 2, 4, 5]).toContain(rollItem(2, 2, () => i / 100));
   });
   it('collects one item, leaves neighboring boxes and respawns after seven seconds', () => {
@@ -208,7 +208,7 @@ it('awards leader items for every roll, including tied HUD leaders and solo race
       Object.assign(collector, box, { y: waterHeight(box.x, box.z, 0, track) + 1 });
       expect(racePosition(collector, racers, track)).toBe(1);
       items.step(1 / 120, 0, racers);
-      expect([3, 6]).toContain(collector.item);
+      expect([3, 6, 7]).toContain(collector.item);
     }
   }
 });
@@ -229,7 +229,7 @@ it('uses position at collection and preserves held rewards when the racer takes 
   expect(r.item).toBe(5);
 });
 
-it('mines ride the displaced sea while torpedoes keep their depth through crests', () => {
+it('mines ride the displaced sea while torpedoes follow the swell and pass under weapon crests', () => {
   const { items } = setup();
   const mine = { id: 1, kind: 3, owner: 0, x: -100, z: -150, yaw: 0, age: 1, hit: 0 };
   items.state.effects = [{ ...mine, id: 2, kind: 5, z: -160, age: 0.5 }];
@@ -241,7 +241,9 @@ it('mines ride the displaced sea while torpedoes keep their depth through crests
     heights.push(height);
     expect(height - waterHeight(mine.x, mine.z, time, items.surface)).toBeCloseTo(0.7);
     for (const kind of [1, 2])
-      expect(projectileHeight({ ...mine, kind }, time, items.surface)).toBe(-0.35);
+      expect(projectileHeight({ ...mine, kind }, time, items.surface)).toBeCloseTo(
+        waterHeight(mine.x, mine.z, time, track) - 0.35,
+      );
   }
   expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(1);
 });

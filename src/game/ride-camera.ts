@@ -1,6 +1,27 @@
 import type { Racer } from './physics';
 import { landingStrength } from './rider-load';
 
+/** A short positional kick for blasts and hard hits. The horizon stays level. */
+export class CameraShake {
+  private strength = 0;
+  private time = 0;
+  readonly offset = { x: 0, y: 0 };
+  hit(strength: number) {
+    this.strength = Math.min(1, Math.max(this.strength, strength));
+  }
+  update(dt: number, reducedMotion: boolean) {
+    this.strength = reducedMotion ? 0 : this.strength * Math.exp(-dt * 6.5);
+    this.time += dt;
+    const reach = this.strength ** 2 * 0.42;
+    this.offset.x = Math.sin(this.time * 71) * reach;
+    this.offset.y = Math.sin(this.time * 57 + 1.3) * reach * 0.8;
+    return this.offset;
+  }
+  clear() {
+    this.strength = 0;
+  }
+}
+
 /** Small contact compression and a settled three-quarter finish view. No horizon roll. */
 export class RideCamera {
   private wet = 1;

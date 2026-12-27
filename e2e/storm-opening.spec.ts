@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 
 test('Storm shows the first gate from the grid and admits a straight launch before the turn', async ({
   page,
@@ -11,9 +12,9 @@ test('Storm shows the first gate from the grid and admits a straight launch befo
       body: (await response.text()) + '\nwindow.__testEngine = engine;',
     });
   });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
-  await page.locator('[data-track="2"]').click();
+  await page.locator('#course [value="2"]').click();
   await page.locator('#start').click();
   await page.waitForFunction(() => (window as any).__vectide?.state === 'racing');
   const opening = await page.evaluate(async () => {

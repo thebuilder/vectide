@@ -48,6 +48,49 @@ export function loft(sections: Section[], sides = 10, axis: 'y' | 'z' = 'y'): T.
   geometry.computeVertexNormals();
   return geometry;
 }
+export interface Rib {
+  at: number;
+  /** One side of the cross-section, as x and y pairs. The other side is its mirror image. */
+  half: [number, number][];
+}
+/** Skins mirrored cross-sections from stern to bow. Every rib needs the same number of points. */
+export function shell(ribs: Rib[]): T.BufferGeometry {
+  const rows = ribs.map(({ at, half }) => [
+    ...half.map(([x, y]) => new T.Vector3(x, y, at)),
+    ...half.map(([x, y]) => new T.Vector3(-x, y, at)).reverse(),
+  ]);
+  const vertices: number[] = [];
+  const face = (a: T.Vector3, b: T.Vector3, c: T.Vector3) => {
+    // Points that meet on the center line make empty faces with no normal.
+    if (b.clone().sub(a).cross(c.clone().sub(a)).lengthSq() > 1e-12)
+      for (const p of [a, b, c]) vertices.push(p.x, p.y, p.z);
+  };
+  const count = rows[0].length;
+  for (let row = 0; row < rows.length - 1; row++)
+    for (let i = 0; i < count; i++) {
+      const j = (i + 1) % count,
+        [a, b, c, d] = [rows[row][i], rows[row][j], rows[row + 1][i], rows[row + 1][j]];
+      face(a, b, c);
+      face(b, d, c);
+    }
+  // Close each end across the craft, which suits hollow sections as well as solid ones.
+  const half = count / 2;
+  for (const row of [rows[0], rows[rows.length - 1]])
+    for (let i = 0; i < half - 1; i++) {
+      const [a, b, c, d] = [row[i], row[i + 1], row[count - 1 - i], row[count - 2 - i]];
+      if (row === rows[0]) {
+        face(a, c, b);
+        face(b, c, d);
+      } else {
+        face(a, b, c);
+        face(b, d, c);
+      }
+    }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
 export function panel(
   parent: T.Object3D,
   size: [number, number, number],

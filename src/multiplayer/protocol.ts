@@ -1,30 +1,22 @@
-import { ITEM_REVEAL_SECONDS, MAX_EFFECTS, type PickupState } from '../game/pickups';
+import { COLORS } from '../game/colors';
+import {
+  ITEM_REVEAL_SECONDS,
+  SHIELD_SECONDS,
+  MAX_EFFECTS,
+  type PickupState,
+} from '../game/pickups';
 import { createRacer, type Input, type Racer } from '../game/physics';
 import { TRACKS } from '../game/tracks';
 
 export const MAX_RACERS = 12;
 // Course geometry and handling must match on host and predicting clients.
-export const VERSION = 30;
+export const VERSION = 33;
 // Discovery must survive protocol updates so the join handshake can explain mismatches.
 // Keep the deployed v13 address for compatibility; do not bump this with VERSION.
 export const ROOM_PREFIX = 'vectide-v13-';
 export const STEP = 1 / 120;
 export const SEND_EVERY = 6;
 export const NEUTRAL: Input = { throttle: 0, steer: 0, brake: 1, lean: 0, trick: 0 };
-export const COLORS = [
-  '#86fadd',
-  '#ff5b82',
-  '#ffbc57',
-  '#b890ff',
-  '#8dbdf5',
-  '#ffffff',
-  '#d5ef64',
-  '#fa92da',
-  '#50c7ed',
-  '#ffa078',
-  '#49c99a',
-  '#e3bcf5',
-];
 export interface Member {
   slot: number;
   name: string;
@@ -95,12 +87,13 @@ export function validCommands(value: unknown): value is Command[] {
         integer(c.seq, 1, 1e9) &&
         typeof c.reset === 'boolean' &&
         record(c.input) &&
-        Object.keys(c.input).length <= 6 &&
+        Object.keys(c.input).length <= 7 &&
         finite(c.input.throttle, 0, 1) &&
         finite(c.input.brake, 0, 1) &&
         finite(c.input.steer, -1, 1) &&
         finite(c.input.lean, -1, 1) &&
         integer(c.input.trick ?? 0, 0, 1) &&
+        finite(c.input.launch ?? 0, 0, 1) &&
         (c.input.use === undefined || typeof c.input.use === 'boolean'),
     )
   );
@@ -221,14 +214,17 @@ export function validSnapshot(value: unknown): value is RaceSnapshot {
       (r) =>
         matches(r, racerTemplate) &&
         integer(r.id, 0, MAX_RACERS - 1) &&
-        integer(r.item, 0, 6) &&
+        integer(r.item, 0, 7) &&
         finite(r.itemReadyIn, 0, ITEM_REVEAL_SECONDS) &&
         finite(r.boost, 0, 4) &&
         finite(r.boostPower, 1, 2.8) &&
+        finite(r.tow, 0, 1) &&
+        finite(r.shield, 0, SHIELD_SECONDS) &&
         integer(r.nextGate, 0, maxGateIndex) &&
         integer(r.lap, 0, 4) &&
         integer(r.passed, 0, 100) &&
         ['riding', 'falling', 'swimming', 'remounting'].includes(r.recovery.phase) &&
+        finite(r.yawVelocity, -10, 10) &&
         finite(r.air.dive, 0, 1) &&
         finite(r.air.pitchVelocity, -10, 10) &&
         finite(r.air.yawVelocity, -10, 10),

@@ -37,7 +37,9 @@ export class StuntHud {
     const wipeoutTime = Math.max(0, STUNT_MESSAGE_SECONDS - (time - this.wipeoutAt));
     const wipeout = wipeoutTime > 0;
     const landed =
-      air.messageTime > 0 && air.message.endsWith(' LANDED') && player.recovery.phase === 'riding';
+      air.messageTime > 0 &&
+      / (LANDED|START)$/.test(air.message) &&
+      player.recovery.phase === 'riding';
     if (!wipeout && !landed) {
       this.animation?.cancel();
       this.animation = undefined;
@@ -46,7 +48,7 @@ export class StuntHud {
       this.announcement.textContent = '';
       return;
     }
-    const event = wipeout ? `wipeout:${this.crashes}` : `landing:${air.landings}`;
+    const event = wipeout ? `wipeout:${this.crashes}` : `${air.message}:${air.landings}`;
     const message = wipeout ? 'WIPEOUT' : air.message.replace(/ LANDED$/, '');
     const messageTime = wipeout ? wipeoutTime : air.messageTime;
     const fresh = this.event !== event;

@@ -1,4 +1,26 @@
 import type { Engine } from './game/engine';
+import type { TitleGate } from './title-gate';
+
+function scrollPanel(element: HTMLElement) {
+  let panel = element.parentElement;
+  while (
+    panel &&
+    !(
+      panel.scrollHeight > panel.clientHeight &&
+      /auto|scroll/.test(getComputedStyle(panel).overflowY)
+    )
+  )
+    panel = panel.parentElement;
+  return panel;
+}
+function inView(element: HTMLElement, from: HTMLElement) {
+  const panel = scrollPanel(element);
+  if (!panel || panel.contains(from)) return true;
+  const { top, height } = element.getBoundingClientRect(),
+    bounds = panel.getBoundingClientRect(),
+    middle = top + height / 2;
+  return middle > bounds.top && middle < bounds.bottom;
+}
 
 /** Menu actions use press edges; held directions repeat after a deliberate delay. */
 export class Controls {
@@ -6,7 +28,10 @@ export class Controls {
   private direction = '';
   private repeatAt = 0;
   private device: 'keyboard' | 'gamepad' | 'touch' | undefined;
-  constructor(private engine: Engine) {
+  constructor(
+    private engine: Engine,
+    private title: TitleGate,
+  ) {
     window.addEventListener('keydown', this.key, true);
     window.addEventListener('gamepaddisconnected', () =>
       this.setDevice(matchMedia('(pointer:coarse)').matches ? 'touch' : 'keyboard'),
@@ -43,22 +68,26 @@ export class Controls {
     const root = this.dialog ?? document;
     return Array.from(
       root.querySelectorAll<HTMLElement>(
-        'button,summary,a[href],input:not([type=hidden]),select,textarea',
+        'button,summary,a[href],input:not([type=hidden]),select,textarea,ui-segmented-control-item,ui-switch',
       ),
     ).filter(
       (element) =>
         !element.closest('[hidden],[inert]') &&
-        !element.matches(':disabled') &&
+        !element.matches(':disabled,[data-disabled]') &&
         element.getClientRects().length > 0 &&
         getComputedStyle(element).visibility !== 'hidden' &&
-        Number(getComputedStyle(element).opacity) > 0.1,
+        // The input inside a slider thumb is always transparent.
+        (element.matches('ui-slider-thumb input') ||
+          Number(getComputedStyle(element).opacity) > 0.1),
     );
   }
   private move(dx: number, dy: number) {
     const targets = this.targets();
     const current = document.activeElement as HTMLElement;
     if (!targets.includes(current)) {
-      (targets.find((e) => e.matches('#open-setup,.course.selected')) ?? targets[0])?.focus();
+      (
+        targets.find((e) => e.matches('#open-setup,.courses [data-checked]')) ?? targets[0]
+      )?.focus();
       return;
     }
     if (dx && current instanceof HTMLInputElement && current.type === 'range') {
@@ -69,7 +98,8 @@ export class Controls {
     }
     const from = current.getBoundingClientRect();
     const candidates = targets
-      .filter((element) => element !== current)
+      // Options scrolled out of a panel still have a position, but nobody can see them there.
+      .filter((element) => element !== current && (!dx || inView(element, current)))
       .map((element) => {
         const rect = element.getBoundingClientRect();
         const gap =
@@ -91,24 +121,25 @@ export class Controls {
       // Horizontal movement stays in the row. Vertical movement may enter a staggered row.
       .filter(({ gap, overlap }) => gap >= -2 && (!dx || overlap > 2));
     // Finish navigating a scroll panel before moving to its fixed surrounding actions.
-    let panel = current.parentElement;
-    while (
-      panel &&
-      !(
-        panel.scrollHeight > panel.clientHeight &&
-        /auto|scroll/.test(getComputedStyle(panel).overflowY)
-      )
-    ) {
-      panel = panel.parentElement;
-    }
+    const panel = scrollPanel(current);
     const inside = panel ? candidates.filter(({ element }) => panel.contains(element)) : [];
     const rowCandidates = inside.length ? inside : candidates;
-    const nearest = Math.min(...rowCandidates.map(({ gap }) => gap));
+    // A control straight above or below beats one off to the side that is closer by less than a row.
+    const gaps = (list: typeof candidates) => Math.min(...list.map(({ gap }) => gap));
+    const closest = gaps(rowCandidates),
+      inLine = gaps(rowCandidates.filter(({ overlap }) => overlap > 0)),
+      nearest = inLine <= closest + 32 ? inLine : closest;
     const next = rowCandidates
       // Controls in one row can differ slightly in height and padding.
       .filter(({ gap }) => gap <= nearest + 12)
-      .sort((a, b) => Number(b.overlap > 0) - Number(a.overlap > 0) || a.side - b.side)[0];
-    next?.element.focus();
+      .sort((a, b) => Number(b.overlap > 0) - Number(a.overlap > 0) || a.side - b.side)[0]?.element;
+    // Moving up or down into another group lands on its selected option.
+    const group = next?.closest('ui-segmented-control');
+    const selected =
+      dy && group && !group.contains(current)
+        ? targets.find((element) => element.matches('[data-checked]') && group.contains(element))
+        : undefined;
+    (selected ?? next)?.focus();
   }
 
   private activate() {
@@ -122,6 +153,7 @@ export class Controls {
     const dialog = this.dialog;
     if (dialog?.id === 'pause-dialog') this.engine.pause();
     else if (dialog?.id === 'results') document.getElementById('result-exit')?.click();
+    else if (dialog?.id === 'school-done') document.getElementById('school-race')?.click();
     else if (this.engine.state === 'lobby') document.getElementById('leave-room')?.click();
     else if (dialog?.id === 'online-dialog') document.getElementById('cancel-online')?.click();
     else if (!dialog && this.engine.state === 'menu') {
@@ -131,6 +163,11 @@ export class Controls {
   }
   private key = (event: KeyboardEvent) => {
     this.setDevice('keyboard');
+    if (this.title.key(event)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     if (event.code === 'Escape' && this.dialog?.id === 'help-dialog') {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -188,6 +225,11 @@ export class Controls {
     const edge = (i: number) => pressed[i] && !this.buttons[i];
     if (pressed.some((p, i) => p && !this.buttons[i]) || pad.axes.some((a) => Math.abs(a) > 0.25))
       this.setDevice('gamepad');
+    if (this.title.waiting) {
+      if (pressed.some((_, i) => edge(i))) this.title.enter();
+      this.buttons = pressed;
+      return;
+    }
     if (edge(9) && this.dialog?.id === 'help-dialog') this.back();
     else if (edge(9) && ['racing', 'freeride', 'countdown', 'paused'].includes(this.engine.state))
       this.engine.pause();

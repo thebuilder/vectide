@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openGame } from './open';
 
 for (const device of ['keyboard', 'gamepad', 'touch'] as const)
   test.describe(device, () => {
@@ -28,7 +29,7 @@ for (const device of ['keyboard', 'gamepad', 'touch'] as const)
             body: (await response.text()) + '\nwindow.__testEngine = engine;',
           });
         });
-        await page.goto('/');
+        await openGame(page);
         if (device === 'touch') {
           await page.locator('#open-setup').tap();
           await page.locator('#start').tap();

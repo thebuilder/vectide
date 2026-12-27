@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 test('plays each fixed course soundtrack, analyses their spectrum, and mutes cleanly', async ({
   page,
 }) => {
   test.setTimeout(60000);
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
-  await page.locator('#sound').click();
   const audio = () =>
     page.evaluate(
       () =>
@@ -26,7 +26,7 @@ test('plays each fixed course soundtrack, analyses their spectrum, and mutes cle
   await expect.poll(async () => (await audio()).playing).toBe(true);
   expect((await audio()).song).toBe('Before the First Credit');
   for (let i = 0; i < 3; i++) {
-    await page.locator(`[data-track="${i}"]`).click();
+    await page.locator(`#course [value="${i}"]`).click();
     expect((await audio()).song).toBe('Before the First Credit');
     await page.locator('#start').click();
     await expect

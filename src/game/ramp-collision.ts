@@ -1,5 +1,6 @@
 import type { Racer } from './physics';
 import type { Track } from './tracks';
+import { deflect } from './deflection';
 /** Swept hull-width tests against the wedge's side and rear faces. The low nose stays open. */
 export function collideRampWalls(
   r: Racer,
@@ -39,6 +40,7 @@ export function collideRampWalls(
       if (speed < 0) {
         r.vx -= speed * 1.18 * exit.nx;
         r.vz -= speed * 1.18 * exit.nz;
+        deflect(r, -exit.nx, -exit.nz, -speed);
       }
       hit = true;
       continue;
@@ -74,6 +76,7 @@ export function collideRampWalls(
       if (velocity < 0) {
         r.vx -= velocity * 1.18 * nx;
         r.vz -= velocity * 1.18 * nz;
+        deflect(r, -nx, -nz, -velocity);
       }
       hit = true;
       break;

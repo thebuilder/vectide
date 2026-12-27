@@ -1,0 +1,10 @@
+import type { Page } from '@playwright/test';
+
+/** Opens the game and passes the title, as a player would. This also turns sound on. */
+export async function openGame(page: Page) {
+  await page.goto('/');
+  const gate = page.locator('#title-gate');
+  // A mouse click on a phone would switch the game to keyboard hints.
+  if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) await gate.tap();
+  else await gate.click();
+}

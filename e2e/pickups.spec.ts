@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openGame } from './open';
 import type { Snapshot } from '../src/game/engine';
 import type { Pickup, PickupState } from '../src/game/pickups';
 type Diagnostics = Snapshot & { pickups: PickupState & { enabled: boolean; boxes: Pickup[] } };
@@ -43,21 +44,23 @@ async function autopilot(page: Page) {
 }
 test('pickups toggle persists and time trials always exclude items', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
-  await expect(page.locator('#pickups-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#pickups-toggle')).toHaveAttribute('aria-checked', 'true');
   await page.locator('#pickups-toggle').click();
   await page.locator('#start').click();
+  await expect(page.locator('#menu')).toBeHidden();
   expect((await state(page)).pickups.enabled).toBe(false);
   expect((await state(page)).pickups.boxes).toHaveLength(0);
   await expect(page.locator('#item-hud')).toBeHidden();
   await page.keyboard.press('Escape');
   await page.locator('#exit').click();
-  await expect(page.locator('#pickups-toggle')).toHaveText('OFF');
+  await expect(page.locator('#pickups-toggle')).toHaveAttribute('aria-checked', 'false');
   await page.locator('#pickups-toggle').click();
-  await page.locator('[data-mode="trial"]').click();
+  await page.locator('#mode [value="trial"]').click();
   await expect(page.locator('#pickups-toggle')).toBeDisabled();
   await page.locator('#start').click();
+  await expect(page.locator('#menu')).toBeHidden();
   expect((await state(page)).pickups.enabled).toBe(false);
 });
 test('riding through a crate awards an item, Q uses it, and restart clears items', async ({
@@ -67,9 +70,10 @@ test('riding through a crate awards an item, Q uses it, and restart clears items
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
+  await expect(page.locator('#menu')).toBeHidden();
   expect((await state(page)).pickups.boxes).toHaveLength(25);
   await expect(page.locator('#item-hud')).toBeHidden();
   await autopilot(page);
@@ -84,22 +88,23 @@ test('riding through a crate awards an item, Q uses it, and restart clears items
     )
     .toBeLessThan(70);
   await page.screenshot({ path: 'artifacts/pickups-approach.png' });
+  // Holding the key while the crate opens must not fire the item once it is ready.
+  await page.keyboard.down('q');
   await page.waitForFunction(
     () => (window as unknown as { __vectide: Diagnostics }).__vectide.player.item > 0,
     undefined,
     { timeout: 60000 },
   );
   await expect(page.locator('#item-hud')).toHaveAttribute('data-ready', 'false');
-  await expect(page.locator('#item-use')).toBeHidden();
   const revealHeight = await page.locator('#item-hud').evaluate((el) => el.clientHeight);
-  await page.keyboard.down('q');
   await page.screenshot({ path: 'artifacts/pickups-revealing.png' });
   await expect(page.locator('#item-hud')).toHaveAttribute('data-ready', 'true');
   expect((await state(page)).player.item).toBeGreaterThan(0);
   await page.keyboard.up('q');
   await expect(page.locator('#item-announcement')).toContainText('ready');
   expect(await page.locator('#item-hud').evaluate((el) => el.clientHeight)).toBe(revealHeight);
-  await expect(page.locator('#item-use .item-use-glitch')).toHaveCount(2);
+  // The autopilot steers with a gamepad, so the slot names that button.
+  await expect(page.locator('#item-use')).toHaveText('LB');
   await page.screenshot({ path: 'artifacts/pickups-held.png' });
   const held = (await state(page)).player.item;
   await expect(page.locator('#item-name')).not.toHaveText('EMPTY');
@@ -115,6 +120,7 @@ test('riding through a crate awards an item, Q uses it, and restart clears items
   ).toBe(true);
   await page.keyboard.press('Escape');
   await page.locator('#restart').click();
+  await expect(page.locator('#pause-dialog')).toBeHidden();
   expect((await state(page)).player.item).toBe(0);
   expect((await state(page)).pickups.effects).toHaveLength(0);
   expect((await state(page)).pickups.cooldowns.every((t) => t === 0)).toBe(true);
@@ -130,7 +136,7 @@ test('touch pickup control is reachable and uses an acquired item', async ({ bro
   });
   const page = await context.newPage();
   try {
-    await page.goto('/');
+    await openGame(page);
     await page.locator('#open-setup').tap();
     await page.screenshot({ path: 'artifacts/pickups-setup-mobile.png' });
     await page.locator('#start').tap();
@@ -141,8 +147,15 @@ test('touch pickup control is reachable and uses an acquired item', async ({ bro
     await page.evaluate(() =>
       Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [] }),
     );
-    await page.locator('[data-touch-key="item"]').tap();
+    // The button is the whole item display on touch, so the panel must not repeat it.
+    const button = page.locator('[data-touch-key="item"]');
+    await expect(page.locator('#item-hud')).toBeHidden();
+    await expect(button).toBeEnabled();
+    await expect(button.locator('.item-name')).not.toBeEmpty();
+    await expect(button).toHaveAccessibleName(/^Use \w/);
+    await button.tap();
     await expect.poll(async () => (await state(page)).player.item).toBe(0);
+    await expect(button).toBeHidden();
     await page.screenshot({ path: 'artifacts/pickups-mobile.png' });
   } finally {
     await context.close();

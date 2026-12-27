@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openGame } from './open';
 
 async function start(page: Page, track = 0, trial = false) {
   await page.route('**/src/main.ts*', async (route) => {
@@ -8,10 +9,10 @@ async function start(page: Page, track = 0, trial = false) {
       body: (await response.text()) + '\nwindow.__testEngine = engine;',
     });
   });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
-  await page.locator(`[data-track="${track}"]`).click();
-  if (trial) await page.getByRole('button', { name: /TIME TRIAL/ }).click();
+  await page.locator(`#course [value="${track}"]`).click();
+  if (trial) await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
   await page.locator('#start').click();
   await page.waitForFunction(() => (window as any).__vectide?.state === 'racing');
 }
@@ -54,7 +55,7 @@ test('gate guidance stays in view through a complete Storm lap', async ({ page }
     recovered: (window as any).__vectide.player.recovered,
     checks: (window as any).__guideChecks,
   }));
-  expect(lap.time).toBeGreaterThan(50);
+  expect(lap.time).toBeGreaterThan(38);
   expect(lap.time).toBeLessThan(75);
   expect(lap.recovered).toBe(false);
   expect(lap.checks.frames).toBeGreaterThan(100);

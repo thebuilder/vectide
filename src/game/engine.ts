@@ -1,11 +1,17 @@
 import { PHYSICS_STEP, RacerPresentation } from './racer-presentation';
-import { RideCamera } from './ride-camera';
+import { CameraShake, RideCamera } from './ride-camera';
+import { AdaptiveResolution } from './resolution';
+import { SpeedPass } from './speed-pass';
+import { Rain } from './rain';
+import { incomingThreat, type Threat } from './threat';
 import { Wake } from './wake';
 import { PickupVisuals } from './pickup-visuals';
 import { Pickups } from './pickups';
+import { aiUsesItem } from './ai-items';
 import { NetworkRace } from '../multiplayer/race';
 import { createLobbyRacers, lobbyCamera } from '../multiplayer/lobby';
 import { NEUTRAL, type Member } from '../multiplayer/protocol';
+import { fieldColor } from './colors';
 import { cancelTrickSetup } from './aerial';
 import * as T from 'three';
 import { ScanIntro } from './intro';
@@ -13,7 +19,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { checkpointDistance, TRACKS, type Track } from './tracks';
+import { checkpointDistance, nearestPoint, TRACKS, type Track } from './tracks';
 import {
   aiInput,
   advanceFinishLap,
@@ -32,12 +38,21 @@ import {
 } from './physics';
 import { createWorld, type World } from './visuals';
 import { VoxelSpray } from './spray';
+import { launch, LaunchTimer, rivalLaunch } from './launch';
+import { stepTows } from './slipstream';
+import { AirStream } from './air-stream';
+import { Shields } from './shields';
+import { guardBloom } from './finite';
+import { School, SCHOOL } from './school';
+import { GhostCraft, GhostRecorder, type Ghost } from './ghost';
 import { createJet, animateJet, inspectJet } from './jets';
 import { dark } from './geometry';
 import { waterHeight } from './water';
 import { RaceAudio } from './audio';
 import { ItemSoundEvents } from './item-sound-events';
-export type Mode = 'race' | 'trial';
+
+const EXPOSURE = 1.05;
+export type Mode = 'race' | 'trial' | 'school';
 export type State = 'menu' | 'lobby' | 'freeride' | 'countdown' | 'racing' | 'paused' | 'finished';
 export interface Snapshot {
   state: State;
@@ -51,6 +66,9 @@ export interface Snapshot {
   speed: number;
   missed: boolean;
   fps: number;
+  /** Seconds behind the ghost at the last gate, shown for a moment. */
+  gap?: number;
+  ghost?: Racer;
 }
 export class Engine {
   readonly renderer: T.WebGLRenderer;
@@ -61,6 +79,28 @@ export class Engine {
   private world: World;
   private jets: T.Group[] = [];
   private rideCamera = new RideCamera();
+  private shake = new CameraShake();
+  private speedPass = new SpeedPass();
+  private rain = new Rain();
+  private airStream = new AirStream();
+  private shields = new Shields();
+  /** The lap to ride against in a time trial. Set it before `start`. */
+  ghost?: Ghost;
+  recorder?: GhostRecorder;
+  private ghostCraft?: GhostCraft;
+  private gap = { seconds: 0, until: 0 };
+  /** The riding school, while one is running. It can slow time down. */
+  school?: School;
+  private slow = 1;
+  private resolution = new AdaptiveResolution(Math.min(devicePixelRatio, 1.5));
+  private threatClock = 0;
+  private struck = 0;
+  private knockClock = 0;
+  private landings = 0;
+  private launched = false;
+  private crash = 0;
+  /** The torpedo currently heading for the local rider, if any. */
+  threat?: Threat;
   private presentation = new RacerPresentation();
   private wake = new Wake();
   private spray = new VoxelSpray();
@@ -90,6 +130,7 @@ export class Engine {
   time = 0;
   private visualTime = 0;
   private countdown = 3;
+  private startTimer = new LaunchTimer();
   network?: NetworkRace;
   onlineMenuOpen = false;
   private lobby?: { members: Member[]; slot: number };
@@ -146,15 +187,18 @@ export class Engine {
   onFinish: (s: Snapshot) => void = () => {};
   onPause: () => void = () => {};
   onLeavePractice: () => void = () => {};
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    private riderColor = 0,
+  ) {
     this.renderer = new T.WebGLRenderer({
       canvas,
       antialias: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    this.renderer.setPixelRatio(this.resolution.value);
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = EXPOSURE;
     this.renderer.info.autoReset = false;
     this.scene.add(new T.HemisphereLight(0xb5cce5, 0x237b78, 1.25));
     const sun = new T.DirectionalLight(0xffad86, 2.8);
@@ -164,21 +208,51 @@ export class Engine {
     const fill = new T.DirectionalLight(0x82c8e6, 0.9);
     fill.position.set(-500, 250, -350);
     this.scene.add(fill);
-    this.world = createWorld(this.track);
-    this.scene.add(this.world.group, this.spray.object, this.wake.object, this.pickupVisuals.group);
+    this.world = this.buildWorld();
+    this.scene.add(
+      this.world.group,
+      this.spray.object,
+      this.wake.object,
+      this.pickupVisuals.group,
+      this.rain.object,
+      this.airStream.object,
+      this.shields.group,
+    );
     this.spray.onLanding = (id, strength) => {
       if (id === this.player.id) this.audio.landing(strength);
     };
     this.pickupVisuals.onSplash = (x, y, z, strength) => this.spray.burst(x, y, z, strength);
     this.pickupVisuals.onExplosion = (x, y, z) => {
       this.spray.burst(x, y, z);
-      if (this.state !== 'paused')
-        this.audio.explosion(Math.hypot(this.player.x - x, this.player.z - z));
+      this.spray.column(x, y, z);
+      const distance = Math.hypot(this.player.x - x, this.player.z - z);
+      this.shake.hit(1 - distance / 45);
+      if (this.state !== 'paused') this.audio.explosion(distance);
     };
-    this.composer = new EffectComposer(this.renderer);
+    this.shields.onPop = (r) => {
+      this.spray.burst(r.x, r.y, r.z, 0.5);
+      if (r.id === this.player.id) this.shake.hit(0.35);
+      if (this.state !== 'paused')
+        this.audio.shieldBreak(Math.hypot(this.player.x - r.x, this.player.z - r.z));
+    };
+    this.pickupVisuals.onRun = (x, z, yaw) => {
+      if (this.state !== 'paused')
+        this.spray.foamTrail(x, z, Math.sin(yaw) * 30, Math.cos(yaw) * 30);
+    };
+    // The context has no antialiasing of its own, because everything is drawn through this target.
+    this.composer = new EffectComposer(
+      this.renderer,
+      new T.WebGLRenderTarget(1, 1, {
+        type: T.HalfFloatType,
+        samples: this.resolution.samples,
+      }),
+    );
+    this.composer.setPixelRatio(this.resolution.value);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new T.Vector2(1, 1), 0.28, 0.25, 1.1);
+    guardBloom(this.bloom);
     this.composer.addPass(this.bloom);
+    this.composer.addPass(this.speedPass);
     this.composer.addPass(new OutputPass());
     this.resetRacers();
     this.replayIntro();
@@ -265,13 +339,27 @@ export class Engine {
   private visibility = () => {
     if (document.hidden) this.blur();
   };
+  private clearGhost() {
+    this.recorder = undefined;
+    this.gap.until = 0;
+    if (!this.ghostCraft) return;
+    this.scene.remove(this.ghostCraft.object);
+    this.ghostCraft.dispose();
+    this.ghostCraft = undefined;
+  }
   private gridSlot(id: number): number {
     return !this.network && !this.lobby && this.mode === 'race' ? (id + 5) % 6 : id;
   }
   private resetRacers(menu = this.state === 'menu') {
+    this.clearGhost();
+    this.shields.clear();
     this.spray.clear();
     this.wake.clear();
     this.rideCamera.clear();
+    this.shake.clear();
+    this.landings = 0;
+    this.crash = 0;
+    this.struck = 0;
     this.presentation.clear();
     this.jets.forEach((j) => {
       this.scene.remove(j);
@@ -291,8 +379,10 @@ export class Engine {
       this.network?.racers ??
       (this.lobby
         ? createLobbyRacers(this.track, this.lobby.members)
-        : Array.from({ length: this.mode === 'race' ? 6 : 1 }, (_, i) =>
-            createRacer(this.track, i, this.gridSlot(i)),
+        : Array.from({ length: { race: 6, trial: 1, school: 2 }[this.mode] }, (_, i) =>
+            Object.assign(createRacer(this.track, i, this.gridSlot(i)), {
+              color: fieldColor(i, this.riderColor),
+            }),
           ));
     this.jets = this.racers.map((r) => {
       const jet = createJet(r.color, r.id + 1);
@@ -314,16 +404,58 @@ export class Engine {
     this.camTarget.set(p.x, p.y + 1, p.z);
     this.cameraAnchor.set(p.x, p.y, p.z);
   }
+  /** Bring the craft into the gap in the setup panel, so the chosen color is in view. */
+  showCraft = false;
+  private craftShift = 0;
+  private frameMenu(dt: number) {
+    const roomy = innerWidth >= 1000 && innerHeight >= 640;
+    const target = Number(this.showCraft && roomy);
+    this.craftShift += this.reducedMotion.matches
+      ? target - this.craftShift
+      : (target - this.craftShift) * (1 - Math.exp(-dt * 5));
+    if (this.craftShift < 0.002) {
+      if (this.camera.view?.enabled) this.camera.clearViewOffset();
+      return;
+    }
+    this.camera.setViewOffset(
+      innerWidth,
+      innerHeight,
+      innerWidth * 0.2 * this.craftShift,
+      innerHeight * -0.28 * this.craftShift,
+      innerWidth,
+      innerHeight,
+    );
+  }
+  setRiderColor(color: number) {
+    if (color === this.riderColor) return;
+    this.riderColor = color;
+    if (this.state !== 'menu') return;
+    this.intro?.finish();
+    this.resetRacers();
+  }
   selectTrack(index: number) {
     this.audio.selectCourse(index);
     this.loadTrack(TRACKS[index]);
+  }
+  private buildWorld() {
+    const world = createWorld(this.track);
+    if (world.dolphins)
+      world.dolphins.onSound = (sound, x, z) => {
+        if (this.state !== 'menu')
+          this.audio.dolphin(sound, Math.hypot(this.player.x - x, this.player.z - z));
+      };
+    if (world.lightning)
+      world.lightning.onThunder = (distance) => {
+        if (this.state !== 'menu') this.audio.thunder(distance);
+      };
+    return world;
   }
   private loadTrack(track: Track) {
     this.intro?.finish();
     this.scene.remove(this.world.group);
     this.world.dispose();
     this.track = track;
-    this.world = createWorld(this.track);
+    this.world = this.buildWorld();
     this.scene.add(this.world.group);
     this.time = 0;
     this.visualTime = 0;
@@ -406,17 +538,88 @@ export class Engine {
     this.onlineMenuOpen = false;
     this.start('race');
   }
+  startSchool() {
+    if (this.track !== SCHOOL) this.loadTrack(SCHOOL);
+    this.start('school');
+    const school = (this.school = new School());
+    this.schoolLesson = '';
+    this.placeCoach(this.track.points.length / 2);
+    school.onDone = () => this.audio.pickup();
+    school.onGrid = () => {
+      this.resetRacers(false);
+      this.placeCoach(this.track.points.length / 2);
+      this.items = new Pickups(this.track, false);
+      this.countdown = 3;
+      this.time = 0;
+      this.startTimer.reset();
+      this.state = 'countdown';
+      this.audio.countdownCue();
+    };
+  }
+  /** Hands the craft to the autopilot while the last screen is up. */
+  endSchool() {
+    this.player.finished = true;
+    this.state = 'finished';
+    this.audio.finish();
+  }
+  /** Sets the instructor down on the route, already moving, some meters ahead of the rider. */
+  private placeCoach(ahead: number) {
+    const [r, coach] = this.racers,
+      { points, gates } = this.track,
+      index = (nearestPoint(this.track, r) + ahead) % points.length,
+      at = points[index],
+      next = points[(index + 1) % points.length];
+    Object.assign(coach, {
+      x: at.x,
+      z: at.z,
+      y: waterHeight(at.x, at.z, this.visualTime, this.track) + restingHeight,
+      yaw: Math.atan2(next.x - at.x, next.z - at.z),
+      vx: (next.x - at.x) * 18,
+      vz: (next.z - at.z) * 18,
+      nextGate: Math.max(
+        0,
+        gates.findIndex((g) => g.routeIndex! > index),
+      ),
+    });
+  }
+  /** Brings the instructor in ahead of the rider, or hands out crates, as each lesson needs. */
+  private stepSchool(school: School, input: Input, held: number, dt: number) {
+    const [r, coach] = this.racers,
+      lesson = school.lesson;
+    // Every crate holds a seeking torpedo, which is hard to miss with.
+    if (r.item) r.item = 2;
+    // Holding one already keeps the instructor from taking the crates first.
+    coach.item = 2;
+    school.step(r, input, dt, { used: held > 0 && r.item === 0 });
+    if (school.lesson === lesson && this.schoolLesson === lesson) return;
+    this.schoolLesson = school.lesson;
+    if (school.lesson === 'tow') {
+      this.placeCoach(45);
+      this.spray.burst(coach.x, coach.y, coach.z, 0.6);
+    }
+    if (school.lesson === 'item') this.items = new Pickups(this.track, true);
+  }
+  private schoolLesson = '';
   start(mode: Mode) {
     this.camera.clearViewOffset();
     this.intro?.finish();
-    this.audio.selectCourse(TRACKS.indexOf(this.track));
+    this.school = undefined;
+    this.audio.selectCourse(Math.max(0, TRACKS.indexOf(this.track)));
     this.audio.setScene('race');
     this.mode = mode;
     this.time = 0;
     this.visualTime = 0;
     this.accumulator = 0;
     this.countdown = 3;
+    this.startTimer.reset();
     this.resetRacers(false);
+    if (mode === 'trial') {
+      this.recorder = new GhostRecorder();
+      if (this.ghost) {
+        this.ghostCraft = new GhostCraft(this.ghost, this.track);
+        this.scene.add(this.ghostCraft.object);
+      }
+    }
     this.items =
       this.network?.items ?? new Pickups(this.track, this.pickupsEnabled && mode === 'race');
     this.keys.clear();
@@ -493,6 +696,7 @@ export class Engine {
     this.presentation.clear();
     this.audio.setScene('title');
     this.state = 'menu';
+    this.school = undefined;
     this.items = new Pickups(this.track, false);
     if (this.network || this.lobby) {
       this.network = undefined;
@@ -587,6 +791,8 @@ export class Engine {
       speed: Math.hypot(p.vx, p.vz) * 3.6,
       missed: !this.track.practiceRadius && (p.x - g.x) * g.tx + (p.z - g.z) * g.tz > 12,
       fps: this.fps,
+      gap: this.time < this.gap.until ? this.gap.seconds : undefined,
+      ghost: this.ghostCraft?.object.visible ? this.ghostCraft.racer : undefined,
     };
   }
   private tick(dt: number) {
@@ -598,8 +804,10 @@ export class Engine {
       this.visualTime = this.network.tick / 120;
       this.countdown = this.network.countdown;
       if (this.track.practiceRadius) return;
-      if (this.network.running && Math.ceil(this.countdown) !== before)
+      if (this.network.running && Math.ceil(this.countdown) !== before) {
         this.audio.countdownCue(this.countdown <= 0);
+        this.hudElapsed = 1;
+      }
       if (this.player.finished && this.state !== 'finished') {
         this.state = 'finished';
         this.onFinish(this.snapshot());
@@ -610,8 +818,18 @@ export class Engine {
     if (this.state === 'countdown') {
       const before = Math.ceil(this.countdown);
       this.countdown -= dt;
-      if (Math.ceil(this.countdown) !== before) this.audio.countdownCue(this.countdown <= 0);
-      if (this.countdown <= 0) this.state = 'racing';
+      // The step that crosses zero can already return the strength of a press made just before it.
+      const early = this.startTimer.step(this.input(), -this.countdown);
+      if (early) launch(this.player, early);
+      if (Math.ceil(this.countdown) !== before) {
+        this.audio.countdownCue(this.countdown <= 0);
+        // Show the new number on the same frame as its beep. Riders time their start by both.
+        this.hudElapsed = 1;
+      }
+      if (this.countdown <= 0) {
+        this.state = 'racing';
+        for (const r of this.racers) if (r.id > 0) launch(r, rivalLaunch(this.difficulty));
+      }
       return;
     }
     if (this.state !== 'racing' && this.state !== 'finished') return;
@@ -619,24 +837,55 @@ export class Engine {
     this.visualTime += dt;
     const input = this.input();
     this.itemRequested = false;
+    const strength = this.startTimer.step(input, this.time);
+    if (strength) launch(this.player, strength);
+    stepTows(this.racers, dt);
     for (const r of this.racers) {
       const before = { x: r.x, z: r.z };
-      const power = r.id === 0 ? 1 : catchupPower(r, this.player, this.track);
+      const power = r.id === 0 || this.school ? 1 : catchupPower(r, this.player, this.track);
       const control =
         r.id === 0 && !r.finished
           ? input
-          : aiInput(r, this.track, this.racers, this.difficulty, power);
+          : this.school
+            ? this.school.coachInput(r, this.player)
+            : aiInput(r, this.track, this.racers, this.difficulty, power);
+      const held = r.item;
       this.items.use(
         r,
-        r.id === 0 ? !!control.use : this.time % 3 < dt && Math.hypot(r.vx, r.vz) > 5,
+        r.id === 0
+          ? !!control.use
+          : !this.school &&
+              aiUsesItem(
+                r,
+                this.racers,
+                this.time,
+                dt,
+                r.item === 7 && !!incomingThreat(this.items, r),
+              ),
       );
       stepRacer(r, control, this.track, this.visualTime, dt, power, this.items.surface);
       advanceFinishLap(r, before, this.track);
       if (
-        updateProgress(r, before, this.track, this.time, this.mode === 'race' ? 3 : 1) &&
+        updateProgress(
+          r,
+          before,
+          this.track,
+          this.time,
+          { race: 3, trial: 1, school: Infinity }[this.mode],
+        ) &&
         r.id === 0
-      )
+      ) {
         this.audio.tone(r.nextGate === 1 ? 880 : 660, 0.08);
+        const seconds = this.ghostCraft?.gap(r.passed - 1, this.time);
+        if (seconds !== undefined) this.gap = { seconds, until: this.time + 2.5 };
+        this.recorder?.split(this.time);
+      }
+      if (r.id === 0 && !r.finished) this.recorder?.sample(r, this.time);
+      if (r.id === 0 && this.school) {
+        this.stepSchool(this.school, input, held, dt);
+        // A new countdown replaces every craft, so the rest of this step has nobody to move.
+        if (this.state !== 'racing') return;
+      }
       if (
         r.id > 0 &&
         !r.finished &&
@@ -658,16 +907,68 @@ export class Engine {
       this.onFinish(this.snapshot());
     }
   }
+  private kick = new T.Vector3();
+  /** Screen and sound responses to what just happened to the local rider. */
+  private feedback(p: Racer, dt: number) {
+    const live = this.state === 'racing' || this.state === 'freeride';
+    const step = this.state === 'paused' ? 0 : dt;
+    const reduced = this.reducedMotion.matches;
+    if (live && p.air.landings > this.landings && p.boost > 0) this.audio.stunt(p.boost);
+    if (live && p.launched && !this.launched) this.audio.stunt(p.boost);
+    this.launched = p.launched;
+    this.airStream.update(p, live && !p.finished && !reduced ? p.tow : 0, step);
+    // Water landings grade their own impact. Any other jolt is the hull meeting something solid.
+    this.knockClock -= step;
+    const jolt = p.body.impact - this.struck;
+    this.struck = p.body.impact;
+    if (live && jolt > 1 && p.air.landings === this.landings && this.knockClock <= 0) {
+      this.knockClock = 0.16;
+      this.audio.knock(Math.min(1, jolt / 9));
+    }
+    this.audio.ambience(this.track.id === 'storm' && this.state !== 'paused' ? 1 : 0);
+    this.landings = p.air.landings;
+    if (live && p.recovery.crashes > this.crash) this.shake.hit(0.8);
+    this.crash = p.recovery.crashes;
+    const offset = this.shake.update(step, reduced);
+    this.kick.set(1, 0, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(offset.x);
+    this.kick.y += offset.y;
+    this.camera.position.add(this.kick);
+    this.speedPass.update(live ? Math.hypot(p.vx, p.vz) : 0, step, reduced);
+    this.rain.object.visible = this.track.id === 'storm' && !reduced;
+    if (this.rain.object.visible) this.rain.update(this.camera.position, this.visualTime, step);
+    this.threat = live ? incomingThreat(this.network?.items ?? this.items, p) : undefined;
+    this.threatClock = this.threat ? this.threatClock - step : 0;
+    if (this.threat && this.threatClock <= 0) {
+      // The beeps close up as the torpedo does.
+      this.threatClock = 0.12 + this.threat.distance / 160;
+      this.audio.threat();
+    }
+  }
   private frame = (now: number) => {
     this.onFrame(now);
-    const dt = Math.min((now - (this.previous || now)) / 1000, 0.1);
+    const elapsed = (now - (this.previous || now)) / 1000,
+      real = Math.min(elapsed, 0.1);
+    const running = this.state === 'racing';
+    if (running) this.school?.tick(real);
+    const pace = running ? (this.school?.pace ?? 1) : 1;
+    this.slow += (pace - this.slow) * (1 - Math.exp(-real * 9));
+    if (!this.school) this.slow = 1;
+    const dt = real * this.slow;
     this.previous = now;
-    this.fpsElapsed += dt;
+    this.fpsElapsed += Math.min(elapsed, 1);
     this.frames++;
     if (this.fpsElapsed > 1) {
       this.fps = this.frames / this.fpsElapsed;
       this.frames = 0;
       this.fpsElapsed = 0;
+      if (!document.hidden && this.resolution.sample(this.fps)) {
+        for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+          target.samples = this.resolution.samples;
+          target.dispose();
+        }
+        this.renderer.setPixelRatio(this.resolution.value);
+        this.composer.setPixelRatio(this.resolution.value);
+      }
     }
     if (
       !this.network &&
@@ -734,6 +1035,8 @@ export class Engine {
       music,
       rendered,
     );
+    // A strike lights everything for a moment, not only the sky behind it.
+    this.renderer.toneMappingExposure = EXPOSURE * (1 + 0.3 * this.world.flash());
     this.wake.reactToMusic(bands, dt, !this.reducedMotion.matches);
     this.pickupVisuals.update(
       this.network?.items ?? this.items,
@@ -771,6 +1074,17 @@ export class Engine {
             : undefined;
       animateJet(jet, r, this.state === 'paused' ? 0 : dt, throttle);
     });
+    this.ghostCraft?.update(
+      renderTime - (this.visualTime - this.time),
+      this.state === 'paused' ? 0 : dt,
+      p,
+    );
+    this.shields.update(
+      rendered,
+      renderTime,
+      this.state === 'paused' ? 0 : dt,
+      this.reducedMotion.matches,
+    );
     if (this.state === 'menu') {
       // Look across the islands toward the sunset instead of the empty outer sea.
       const portrait = this.camera.aspect < 1;
@@ -778,7 +1092,7 @@ export class Engine {
         (portrait ? 1.4 : 1.72) +
         (this.reducedMotion.matches ? 0 : Math.sin(renderTime * 0.1) * 0.06);
       // Leave the menu's left column clear. Portrait looks farther ahead from above,
-      // placing the rider in the open water below the buttons while retaining the sunset.
+      // placing the rider on the open water between the logo and the buttons, under the sunset.
       const offset = portrait ? 2.6 : this.camera.aspect * 3.2;
       const x = p.x + Math.cos(a) * offset,
         z = p.z - Math.sin(a) * offset,
@@ -786,11 +1100,16 @@ export class Engine {
         lead = portrait ? 36 : 0;
       const desired = new T.Vector3(
         x - Math.sin(a) * distance,
-        p.y + (portrait ? 16 : 4),
+        p.y + (portrait ? 9 : 4),
         z - Math.cos(a) * distance,
       );
       this.camera.position.lerp(desired, this.reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 2));
-      this.camTarget.set(x + Math.sin(a) * lead, p.y + 1, z + Math.cos(a) * lead);
+      this.camTarget.set(
+        x + Math.sin(a) * lead,
+        p.y + (portrait ? -3.3 : 1),
+        z + Math.cos(a) * lead,
+      );
+      this.frameMenu(dt);
     } else if (this.state !== 'lobby') {
       const framing = this.rideCamera.update(
           this.state === 'paused' ? 0 : dt,
@@ -821,6 +1140,7 @@ export class Engine {
     }
     this.cameraAnchor.set(p.x, p.y, p.z);
     this.camera.lookAt(this.camTarget);
+    this.feedback(p, dt);
     this.world.gates.forEach((gate) => {
       const marker = gate.getObjectByName('next')!;
       marker.rotation.y = Math.atan2(
@@ -837,13 +1157,17 @@ export class Engine {
       p.finished ? 0.65 : control.throttle * (1 - control.brake),
       ['racing', 'finished', 'freeride'].includes(this.state) && p.recovery.phase === 'riding',
       p.onRamp ? 0 : p.wet,
-      p.boost > 0 ? p.boostPower - 1 : 0,
+      p.boost > 0 ? p.boostPower - 1 : p.tow * 0.4,
     );
     this.intro?.update(dt);
     this.renderer.info.reset();
     this.composer.render();
+    // The kick is for this frame only. Leaving it in place would feed it back into the chase view.
+    this.camera.position.x -= this.kick.x;
+    this.camera.position.y -= this.kick.y;
+    this.camera.position.z -= this.kick.z;
     this.onRender();
-    this.hudElapsed += dt;
+    this.hudElapsed += real;
     if (this.hudElapsed > 0.08) {
       this.hudElapsed = 0;
       this.onUpdate(this.snapshot());
@@ -862,6 +1186,12 @@ export class Engine {
     document.removeEventListener('visibilitychange', this.visibility);
     this.world.dispose();
     this.pickupVisuals.dispose();
+    this.speedPass.dispose();
+    this.clearGhost();
+    this.shields.dispose();
+    this.airStream.dispose();
+    this.rain.object.geometry.dispose();
+    this.rain.object.material.dispose();
     this.audio.dispose();
     this.composer.dispose();
     this.renderer.dispose();

@@ -1,66 +1,157 @@
-.pickup-toggle {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  color: var(--ink-muted);
-  font-size: 11px;
+/* One held item. The tile fills with the item's color while the crate opens. */
+.item-slot {
+  --item-color: var(--phosphor);
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.9);
+  }
 }
-.pickup-toggle[aria-pressed='true'] {
-  color: var(--phosphor);
-  border-color: var(--phosphor);
+.item-tile svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
-.pickup-toggle:disabled {
-  cursor: default;
+.item-name {
+  font-style: italic;
+  font-weight: 900;
 }
-#pickups-toggle {
-  width: 54px;
+.item-slot[data-ready='true']:not(.spent) {
+  animation: item-ready 260ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-#pickups-toggle:disabled {
-  width: auto;
-  opacity: 0.5;
+@keyframes item-ready {
+  from {
+    filter: brightness(2);
+    transform: scale(1.06);
+  }
 }
-#room-pickups {
-  margin-left: auto;
-  flex-shrink: 0;
+/* Fired: flash white, then get out of the way. */
+.item-slot.spent {
+  pointer-events: none;
+  animation: item-spent 220ms ease-out both;
 }
-#room-pickups + #leave-room {
-  margin-left: 0;
+@keyframes item-spent {
+  30% {
+    filter: brightness(3);
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.92);
+  }
 }
+
 #item-hud {
   position: absolute;
   top: 0;
   right: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 210px;
-  padding: 12px 16px;
-  border: 1px solid var(--item-color, var(--line));
+  gap: 14px;
+  padding-right: 14px;
+  color: #e9f6f1;
   background: var(--panel);
-  color: var(--item-color, var(--phosphor));
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  transition:
-    opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
-  @starting-style {
-    opacity: 0;
-    transform: translateY(8%) scale(0.97);
-  }
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
 }
-#item-icon {
-  font: 700 32px/1 monospace;
+#item-hud[hidden] {
+  display: none;
+}
+#item-hud .item-tile {
+  width: 62px;
+  height: 62px;
+  padding: 12px;
+  color: var(--item-color);
+  background: linear-gradient(
+    0deg,
+    var(--item-color) calc(var(--fill, 0) * 100%),
+    color-mix(in srgb, var(--item-color) 22%, transparent) calc(var(--fill, 0) * 100%)
+  );
+}
+#item-hud[data-ready='true'] .item-tile {
+  color: var(--void);
 }
 #item-name {
   display: block;
-  font-size: 12px;
-  letter-spacing: 1px;
-  font-family: monospace;
-  min-width: 16ch;
-  height: 16px;
-  line-height: 16px;
+  min-width: 9ch;
+  font-size: 19px;
+  line-height: 22px;
   white-space: nowrap;
+}
+#item-description {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+#item-use {
+  min-width: 30px;
+  padding: 0 8px;
+  border: 0;
+  font:
+    700 16px/30px 'Roboto',
+    sans-serif;
+  text-align: center;
+  color: var(--void);
+  background: var(--phosphor);
+}
+#item-hud[data-ready='false'] #item-use {
+  opacity: 0.3;
+}
+/* On touch the USE button shows the item, right where the thumb is. */
+body[data-input='touch'] #item-hud {
+  display: none;
+}
+#touch-controls [data-touch-key='item'] {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: grid;
+  grid-template: 34px 14px / 54px 1fr;
+  align-content: center;
+  width: 100%;
+  min-height: 58px;
+  height: 58px;
+  padding: 0;
+  text-align: left;
+  color: #e9f6f1;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--item-color) 45%, #0b2025) calc(var(--fill, 0) * 100%),
+    #0b2025e6 calc(var(--fill, 0) * 100%)
+  );
+  border-color: var(--item-color);
+}
+#touch-controls [data-touch-key='item'][hidden] {
+  display: none;
+}
+#touch-controls [data-touch-key='item'][data-ready='true'] {
+  color: var(--void);
+  background: var(--item-color);
+}
+[data-touch-key='item'] .item-tile {
+  width: 30px;
+  height: 30px;
+  place-self: center;
+}
+[data-touch-key='item'] b {
+  grid-area: 2 / 1;
+  place-self: center;
+  font-size: 13px;
+  line-height: 14px;
+}
+[data-touch-key='item'] .item-name {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  overflow: hidden;
+  padding-right: 6px;
+  font-size: 15px;
+  line-height: 17px;
 }
 #item-announcement {
   position: absolute;
@@ -71,129 +162,33 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-#item-description {
-  display: block;
-  margin-top: 6px;
-  font-size: 10px;
-  color: var(--ink-muted);
-  height: 14px;
-  line-height: 14px;
-  white-space: nowrap;
-}
-#item-use {
-  position: relative;
-  height: 18px;
-  line-height: 18px;
-  display: block;
-  margin-top: 10px;
-  font-size: 9px;
-  opacity: 1;
-  transition: opacity 160ms ease;
-}
-.item-use-label,
-.item-use-glitch {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 100%;
-  white-space: nowrap;
-}
-.item-use-glitch {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-}
-.item-use-glitch.signal {
-  color: #ff5b82;
-  --glitch-shift: 3px;
-}
-.item-use-glitch.azure {
-  color: #50c7ed;
-  --glitch-shift: -3px;
-}
-#item-hud[data-ready='true'] .item-use-glitch {
-  animation: item-use-glitch 240ms steps(1) both;
-}
-@keyframes item-use-glitch {
-  0%,
-  40% {
-    opacity: 0.85;
-    clip-path: inset(10% 0 55%);
-    transform: translateX(var(--glitch-shift));
-  }
-  20%,
-  65% {
-    opacity: 0.7;
-    clip-path: inset(55% 0 5%);
-    transform: translateX(calc(-1 * var(--glitch-shift)));
-  }
-  80%,
-  100% {
-    opacity: 0;
-    transform: none;
-  }
-}
-#item-hud[data-ready='false'] #item-use {
-  opacity: 0;
-  visibility: hidden;
-}
-#item-hud[data-ready='false'] #item-description {
-  opacity: 0.5;
-}
-@media (prefers-reduced-motion: reduce) {
-  #item-hud {
-    transition-property: opacity;
-    @starting-style {
-      transform: none;
-    }
-  }
-  #item-hud[data-ready='true'] .item-use-glitch {
-    animation: none;
-  }
-}
-#item-use kbd {
-  border: 1px solid var(--line);
-  padding: 2px 4px;
-  line-height: 12px;
-}
-#touch-controls [data-touch-key='item'] {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
-  width: 64px;
-  min-height: 44px;
-  background: var(--phosphor);
-  color: var(--void);
-}
-#touch-controls [data-touch-key='item']:disabled {
-  opacity: 0.4;
-}
 @media (max-width: 700px) {
-  #room-pickups {
-    font-size: 9px;
-    padding: 8px;
-    max-width: 72px;
-  }
   #item-hud {
     top: 76px;
-    min-width: 0;
-    max-width: 178px;
-    padding: 8px;
-    gap: 8px;
+    gap: 10px;
+    padding-right: 10px;
+  }
+  #item-hud .item-tile {
+    width: 46px;
+    height: 46px;
+    padding: 9px;
   }
   #item-name {
-    font-size: 10px;
-    letter-spacing: 0;
-  }
-  #item-icon {
-    font-size: 24px;
+    font-size: 15px;
+    line-height: 18px;
   }
   #item-description {
     display: none;
   }
-  #item-use {
-    margin-top: 6px;
-    font-size: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .item-slot,
+  .item-slot[data-ready='true']:not(.spent),
+  .item-slot.spent {
+    animation: none;
+    transform: none;
+    @starting-style {
+      transform: none;
+    }
   }
 }

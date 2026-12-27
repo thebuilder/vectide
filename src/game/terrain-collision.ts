@@ -1,6 +1,7 @@
 import type { Racer } from './physics';
 import type { Track } from './tracks';
 import { hullPoints, polygonContact } from './hull-contact';
+import { deflect } from './deflection';
 /** The same convex shore outline is used by terrain rendering and hull collision. */
 export function collideTerrain(r: Racer, track: Track): void {
   for (const land of track.land) {
@@ -16,6 +17,7 @@ export function collideTerrain(r: Racer, track: Track): void {
       r.vx -= into * 1.25 * contact.x;
       r.vz -= into * 1.25 * contact.z;
       r.body.impact = Math.max(r.body.impact, Math.min(12, into * 0.5));
+      deflect(r, contact.x, contact.z, into);
     }
   }
 }

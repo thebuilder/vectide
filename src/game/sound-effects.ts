@@ -1,6 +1,8 @@
+import type { SampleBank, SampleName } from './samples';
+
 const CUE_GAIN = 2.5;
 
-/** Short synthesized cues share one noise buffer and the sounds volume bus. */
+/** Short cues share the sounds volume bus. Recordings are layered in once they have loaded. */
 export class SoundEffects {
   readonly noise: AudioBuffer;
   private explosionNoise?: AudioBuffer;
@@ -8,6 +10,7 @@ export class SoundEffects {
   constructor(
     private context: BaseAudioContext,
     private destination: AudioNode,
+    private recordings?: SampleBank,
   ) {
     this.noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
     const samples = this.noise.getChannelData(0);
@@ -23,35 +26,105 @@ export class SoundEffects {
   }
   landing(strength: number) {
     if (strength < 0.12) return;
+    // Heavier entries sound lower as well as louder.
+    if (this.sample('landing', 0.5 * strength ** 0.8, 1.22 - strength * 0.34)) return;
     // A short hull slap under the longer wash of displaced water.
     this.note(112, 42, 0.17, 0.085 * strength);
     this.rush(680, 150, 0.24, 0.28 * strength);
     this.rush(3400, 850, 0.32 + strength * 0.55, 0.14 * strength, 0.095);
   }
+  /** Boost paid out by a landed trick. Pitch rises with its length. */
+  stunt(seconds: number) {
+    if (!this.sample('boost', 0.34, 1.05 + seconds * 0.12))
+      this.rush(500, 1500 + seconds * 500, 0.3 + seconds * 0.12, 0.16);
+    this.note(392, 392 * (1.25 + seconds * 0.2), 0.2, 0.05, 0.02, 'triangle');
+  }
+  threat() {
+    this.note(1240, 1180, 0.07, 0.05, 0, 'triangle');
+  }
   useItem(item: number) {
     switch (item) {
       case 1:
       case 2:
-        this.rush(450, 1600, 0.28, 0.18);
+        // Both torpedoes share a launch. The note above it tells the homing one apart.
+        if (!this.sample('torpedo', 0.34)) this.rush(450, 1600, 0.28, 0.18);
         this.note(item === 2 ? 740 : 220, 110, 0.22, 0.07);
         break;
       case 3:
+        if (this.sample('mine', 0.4)) break;
         this.rush(700, 160, 0.3, 0.14);
         this.note(170, 55, 0.3, 0.09);
         break;
       case 4:
+        if (this.sample('boost', 0.38, 1.12)) break;
         this.rush(350, 1900, 0.5, 0.23);
         this.note(120, 340, 0.28, 0.055);
         break;
       case 5:
+        if (this.sample('boost', 0.44, 0.88)) break;
         this.rush(220, 1400, 0.65, 0.26);
         this.note(95, 220, 0.4, 0.065);
         break;
       case 6:
+        if (this.sample('wave', 0.46)) break;
         this.rush(950, 180, 0.55, 0.22);
         this.note(260, 65, 0.5, 0.08);
         break;
+      case 7:
+        // Two rising notes a fifth apart, so it reads as protection and not as an attack.
+        this.note(330, 660, 0.4, 0.06, 0, 'triangle');
+        this.note(495, 990, 0.45, 0.045, 0.05, 'triangle');
+        this.rush(1200, 3200, 0.35, 0.06);
+        break;
     }
+  }
+  /** A shield breaking takes the note it started with back down. */
+  shieldBreak(distance: number) {
+    const near = Math.max(0, 1 - distance / 70) ** 2;
+    if (near < 0.02) return;
+    this.note(990, 330, 0.3, 0.07 * near, 0, 'triangle');
+    this.rush(3600, 500, 0.35, 0.16 * near);
+  }
+  /** Hull against a dock, a pylon or another craft. */
+  knock(strength: number) {
+    const level = 0.12 + 0.38 * strength;
+    if (this.sample('knock', level, 1.15 - strength * 0.25)) return;
+    this.note(150, 60, 0.14, 0.1 * level);
+    this.rush(900, 240, 0.12, 0.2 * level);
+  }
+  /** Dolphins only have recordings, and stay silent without them. */
+  dolphin(sound: 'dolphin' | 'breach', distance: number) {
+    const near = Math.max(0, 1 - distance / 45);
+    this.sample(
+      sound,
+      (sound === 'breach' ? 0.3 : 0.16) * near * near,
+      0.94 + Math.random() * 0.12,
+    );
+  }
+  /** Distance rolls the crack off and leaves the rumble. */
+  thunder(distance: number) {
+    const near = Math.max(0, 1 - distance / 900);
+    this.sample('thunder', 0.12 + 0.34 * near * near, 0.72 + 0.26 * near);
+  }
+  /** Returns false while a recording is unavailable, so the caller can synthesize the cue. */
+  private sample(name: SampleName, level: number, rate = 1) {
+    const buffer = this.recordings?.get(name);
+    if (!buffer) return false;
+    if (this.effects.size >= 24 || level < 0.004) return true;
+    const source = this.context.createBufferSource();
+    const gain = this.context.createGain();
+    this.effects.add(gain);
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    gain.gain.value = level;
+    source.connect(gain).connect(this.destination);
+    source.start();
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+      this.effects.delete(gain);
+    };
+    return true;
   }
   private note(
     from: number,
@@ -108,6 +181,9 @@ export class SoundEffects {
   }
   explosion(distance = 0) {
     if (distance >= 140 || this.effects.size >= 8) return;
+    const near = Math.pow(1 - distance / 140, 2);
+    // Distance also dulls the crack, which the lower playback rate stands in for.
+    if (this.sample('blast', near * 0.62, 0.86 + near * 0.16)) return;
     const context = this.context,
       t = context.currentTime;
     if (!this.explosionNoise) {
@@ -120,7 +196,7 @@ export class SoundEffects {
       for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
     }
     const output = context.createGain();
-    output.gain.value = Math.pow(1 - distance / 140, 2) * 0.65;
+    output.gain.value = near * 0.65;
     output.connect(this.destination);
     this.effects.add(output);
     const noise = context.createBufferSource(),

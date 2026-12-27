@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 
 test('pause sliders independently control audio and remember the mix', async ({ page }) => {
   await page.route('**/src/main.ts*', async (route) => {
@@ -8,7 +9,7 @@ test('pause sliders independently control audio and remember the mix', async ({ 
       body: (await response.text()) + '\nwindow.__testAudio = engine.audio;',
     });
   });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
   const pause = page.getByRole('button', { name: 'Pause', exact: true });
@@ -24,7 +25,7 @@ test('pause sliders independently control audio and remember the mix', async ({ 
   await music.focus();
   await page.keyboard.press('End');
   await expect(sounds).toHaveAttribute('aria-valuetext', '0%');
-  await expect(page.locator('#music-volume-value')).toHaveText('100%');
+  await expect(page.locator('#music-volume ui-slider-value')).toHaveText('100%');
   await page.evaluate(() => {
     const audio = (window as any).__testAudio;
     const analyser = audio.context.createAnalyser();
@@ -75,6 +76,7 @@ test('pause sliders independently control audio and remember the mix', async ({ 
   await page.keyboard.press('Home');
   await page.keyboard.press('ArrowRight');
   await page.reload();
+  await page.locator('#title-gate').click();
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
   await pause.click();
@@ -89,12 +91,12 @@ test('mobile pause controls fit and allow pointer adjustment', async ({ browser 
     hasTouch: true,
   });
   const page = await context.newPage();
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').tap();
   await page.locator('#start').tap();
   await page.getByRole('button', { name: 'Pause', exact: true }).tap();
   const sounds = page.getByRole('slider', { name: 'SOUNDS' });
-  const bounds = (await sounds.boundingBox())!;
+  const bounds = (await page.locator('#sounds-volume ui-slider-track').boundingBox())!;
   await page.touchscreen.tap(bounds.x + bounds.width * 0.4, bounds.y + bounds.height / 2);
   expect(Number(await sounds.inputValue())).toBeGreaterThan(30);
   expect(Number(await sounds.inputValue())).toBeLessThan(50);

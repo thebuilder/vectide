@@ -1,27 +1,59 @@
+import { choice, onChoice, showChoice } from './choice';
+import './ride-help.css';
+
+/** One control: the key or button it lives on for each device, and what it does. */
+const control = (
+  name: string,
+  keyboard: string,
+  touch: string,
+  gamepad: string,
+  action: string,
+  note = '',
+) =>
+  `<div class="control control-${name}"><dt data-keyboard="${keyboard}" data-touch="${touch}" data-gamepad="${gamepad}">${keyboard}</dt><dd>${action}${note && `<small>${note}</small>`}</dd></div>`;
+
+const move = (title: string, drawing: string, text: string) =>
+  `<li><svg viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">${drawing}</svg><h3>${title}</h3><p>${text}</p></li>`;
+
+const CRAFT = '<path fill="currentColor" stroke="none" d="m0-7 4.5 5V7h-9V-2z"/>';
+const craft = (x: number, y: number, turn: number) =>
+  `<g transform="translate(${x} ${y}) rotate(${turn})">${CRAFT}</g>`;
+const SEA =
+  '<path class="move-sea" d="M0 34c5 0 5-3 10.7-3s5.6 3 10.6 3 5.7-3 10.7-3 5.6 3 10.7 3 5.6-3 10.6-3 5.7 3 10.7 3"/>';
+
 export const rideHelp = `
 <dialog id="help-dialog" aria-labelledby="help-title">
-  <h2 id="help-title" tabindex="-1" autofocus>Ride the water.</h2>
-  <p class="help-objective">Pass between both glowing buoys, in order. Follow the amber chevrons. The screen-edge guide points you back when a gate is out of view.</p>
-  <h3 data-keyboard="KEYBOARD" data-touch="TOUCH CONTROLS" data-gamepad="GAMEPAD">KEYBOARD</h3>
-  <dl>
-    <dt data-keyboard="W / ↑" data-touch="AUTOMATIC" data-gamepad="RT">W / ↑</dt><dd>Throttle</dd>
-    <dt data-keyboard="A D / ← →" data-touch="SLIDE STICK" data-gamepad="LEFT STICK">A D / ← →</dt><dd>Steer and carve</dd>
-    <dt data-keyboard="S / SPACE" data-touch="BRAKE" data-gamepad="LT">S / SPACE</dt><dd>Hold while steering to drift; straighten to brake</dd>
-    <dt data-keyboard="R" data-touch="RESET" data-gamepad="X">R</dt><dd>Return to your last checkpoint</dd>
-  </dl>
-  <p data-keyboard="Hold the throttle. Hold Space while steering to drift, then release to grip and accelerate out. Missed a gate? Turn back or reset. Reset runs do not set a local best." data-touch="Throttle is automatic. Slide the stick to steer; hold BRAKE while steering to drift, or straighten to stop. RESET appears when you miss a gate or get stuck." data-gamepad="Hold the right trigger and ease into turns. Hold the left trigger while steering to drift; straighten to brake. X returns you to the last checkpoint.">Hold the throttle and ease into turns.</p>
-  <details><summary>Jumps, weight shifts and pickups</summary>
-    <dl>
-      <dt data-keyboard="SHIFT / C" data-touch="STICK ↓ / ↑" data-gamepad="STICK ↓ / ↑">SHIFT / C</dt><dd>Lean back to lift the bow; forward to stay low and carve tighter</dd>
-      <dt data-keyboard="HOLD E" data-touch="HOLD STUNT" data-gamepad="HOLD RB">HOLD E</dt><dd>Enable flips and spins. Hold before takeoff, then release and choose your rotation.</dd>
-      <dt data-keyboard="SHIFT / C" data-touch="STICK ↓ / ↑" data-gamepad="STICK ↓ / ↑">SHIFT / C</dt><dd>After release: lean back / forward to flip.</dd>
-      <dt data-keyboard="A / D" data-touch="STICK ← / →" data-gamepad="STICK ← / →">A / D</dt><dd>After release: steer left / right to spin.</dd>
-      <dt data-keyboard="Q" data-touch="USE" data-gamepad="LB">Q</dt><dd>Use your held pickup</dd>
-    </dl>
-    <p>Pull back near a wave crest to launch higher. In ordinary flight, leaning back briefly extends airtime at the cost of speed; leaning forward brings you down sooner. Release to settle, and match the next wave's slope for a smooth landing. Too far forward makes a shallow dive; too far back lands stern first and bounces.</p>
-    <p>Waves and ramps launch the craft automatically. The stunt button enables rotations; it does not add a jump. During a stunt, hold a direction to keep rotating. Release it near upright to settle; the opposite direction brakes the rotation. Extra airtime allows multiple turns.</p>
-    <p>Stunts are optional. Land close to upright: imperfect flips lose speed, and spins keep their landing direction. Inverted or steep, hard landings can throw you off; your rider will swim back and remount.</p>
-  </details>
+  <header><h2 id="help-title" tabindex="-1" autofocus>Controls</h2>${choice(
+    'help-page',
+    'Show',
+    'help-pages',
+    [
+      { value: 'controls', html: 'Buttons' },
+      { value: 'moves', html: 'Moves' },
+    ],
+  )}</header>
+  <div class="help-body">
+    <section id="help-controls">
+      <dl>
+        ${control('throttle', 'W', 'AUTOMATIC', 'RT', 'Throttle')}
+        ${control('steer', 'A D', 'STICK', 'LEFT STICK', 'Steer')}
+        ${control('brake', 'S', 'BRAKE', 'LT', 'Brake', 'Hold in a turn to drift')}
+        ${control('lean', 'SHIFT C', 'STICK', 'LEFT STICK', 'Lean', 'Back and forward')}
+        ${control('stunt', 'E', 'STUNT', 'RB', 'Stunt', 'Hold before a jump')}
+        ${control('item', 'Q', 'USE', 'LB', 'Use a pickup')}
+        ${control('reset', 'R', 'RESET', 'X', 'Back to the last gate')}
+      </dl>
+      <p class="help-objective">Ride between each pair of glowing buoys, in order. The amber chevrons point to the next one.</p>
+    </section>
+    <ul id="help-moves" hidden>
+      ${move('Start boost', `<path d="M8 36V6m48 30V6M8 9h48" stroke-dasharray="6 4"/>${craft(32, 24, 0)}`, 'Open the throttle right on GO. On a phone, hold BRAKE and let go on GO.')}
+      ${move('Drift', `<path d="M8 36C8 14 24 8 58 8" stroke-dasharray="4 4"/>${craft(19, 17, 75)}`, 'Hold the brake while you steer. The tail swings out and you turn tighter.')}
+      ${move('Slipstream', `${craft(48, 20, 90)}<path d="M38 15H20m18 5H20m18 5H20" stroke-dasharray="7 3"/>${craft(10, 20, 90)}`, 'Follow close behind a rival. After a second their wake pulls you past top speed.')}
+      ${move('Big air', `${SEA}<path d="M10 28C20 6 44 6 54 28" stroke-dasharray="4 4"/>${craft(32, 12, 90)}`, 'Lean back just before a crest or ramp to jump higher. Match the slope you land on.')}
+      ${move('Flip and spin', `${SEA}<path d="M32 4a11 11 0 1 1-10 6m0 0-1-6m1 6 6-1"/>${craft(32, 15, 135)}`, 'Hold stunt, let go in the air, then lean to flip or steer to spin. Let go of the stick to level out.')}
+      ${move('Landing boost', `${SEA}<path d="M4 6 22 24"/>${craft(32, 26, 90)}<path d="m46 20 6 6-6 6m8-12 6 6-6 6"/>`, 'Land a flip or full spin facing forward for a boost. More turns make it longer. Upside down throws you off.')}
+    </ul>
+  </div>
   <button id="close-help" class="primary">GOT IT</button>
 </dialog>`;
 
@@ -29,13 +61,19 @@ export function setupRideHelp() {
   const dialog = document.getElementById('help-dialog') as HTMLDialogElement;
   const heading = document.getElementById('help-title')!;
   let origin: HTMLElement | undefined;
+  const show = (page: string) => {
+    document.getElementById('help-controls')!.hidden = page !== 'controls';
+    document.getElementById('help-moves')!.hidden = page !== 'moves';
+    dialog.querySelector('.help-body')!.scrollTop = 0;
+  };
+  onChoice('help-page', show);
   for (const id of ['help', 'pause-help']) {
     const button = document.getElementById(id)!;
     button.onclick = () => {
       origin = button;
-      dialog.querySelector('details')!.open = false;
+      showChoice('help-page', 'controls');
+      show('controls');
       dialog.showModal();
-      dialog.scrollTop = 0;
       heading.focus({ preventScroll: true });
     };
   }

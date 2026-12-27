@@ -60,7 +60,7 @@ const definitions = [
     subtitle: 'The golden hour',
     description:
       'Carve around palm islands, ride the reef swell, and link two jumps above a sheltered lagoon.',
-    sea: 'ROLLING',
+    sea: 'Rolling waves',
     accent: '#86fadd',
     sky: '#080a20',
     horizon: '#812b48',
@@ -73,7 +73,7 @@ const definitions = [
     subtitle: 'Between the iron giants',
     description:
       'Thread the docks, cross the harbor swell, and carve through sheltered basins beneath violet city lights.',
-    sea: 'CHOPPY',
+    sea: 'Short chop',
     accent: '#b890ff',
     sky: '#07081d',
     horizon: '#402465',
@@ -86,7 +86,7 @@ const definitions = [
     subtitle: 'Out past the breakwater',
     description:
       'Run counterclockwise through the west wave train, weave across open water, and sweep home through heavy swell.',
-    sea: 'ROUGH',
+    sea: 'Storm swell',
     accent: '#ffbc57',
     sky: '#080f20',
     horizon: '#344c67',
@@ -175,17 +175,18 @@ export const TRACKS: Track[] = definitions.map((d) => {
       routeIndex,
     };
   });
-  const ramps: Ramp[] = layout.rampCenters.map(([x, z, tx = -1, tz = 0]) => {
-    const early = d.id === 'palms' && tz === -1;
+  const ramps: Ramp[] = layout.rampCenters.map(([x, z, tx = -1, tz = 0, ...size]) => {
+    const early = d.id === 'palms' && tz === -1,
+      heading = Math.hypot(tx, tz);
     const ramp = {
       x,
       z,
-      tx,
-      tz,
-      width: early ? 9 : 12,
-      length: d.id === 'palms' && !early ? 16 : 20,
+      tx: tx / heading,
+      tz: tz / heading,
+      width: size[2] ?? (early ? 9 : 12),
+      length: size[0] ?? (early ? 20 : 16),
       baseHeight: -4.2,
-      height: d.id === 'palms' && !early ? 7.2 : 7,
+      height: size[1] ?? (early ? 7 : 7.2),
     };
     const rampIndex = points.reduce(
       (best, p, i) =>
@@ -218,7 +219,7 @@ export const TRACKS: Track[] = definitions.map((d) => {
     land: layout.land,
     turnSigns: layout.turnSigns,
     landmark,
-    dolphin: at(d.id === 'harbor' ? 0.2 : 0.22),
+    dolphin: at(0.22),
     obstacles: landmarkObstacles(d.id, landmark),
     length: curve.getLength(),
   };

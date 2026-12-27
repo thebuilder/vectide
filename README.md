@@ -1,6 +1,6 @@
 # Vectide
 
-A desktop and mobile water racer built with Three.js, TypeScript, and Vite. Race five AI riders over three laps, or ride a one-lap time trial. The interface uses the Afterglow palette and square terminal controls.
+A desktop and mobile water racer built with Three.js, TypeScript, and Vite. Race five AI riders over three laps, ride a cup across all courses, or ride a one-lap time trial.
 
 ## Run
 
@@ -9,7 +9,11 @@ pnpm install
 pnpm dev
 ```
 
-Open the local address printed by Vite. Enable hardware acceleration in your browser. Keyboard, standard gamepad, and multitouch driving are supported. On phones, throttle is automatic. Slide the virtual stick left/right to steer and up/down to lean forward/back. Hold BRAKE to cut throttle and slow down. Hold JUMP to prepare a stunt, then release as a wave or ramp launches you. Pull the stick back/forward to flip, or sideways to spin. Hold to keep rotating; release near upright to settle. RESET appears after a missed gate, when far off course, or after getting stuck for two seconds. The pause icon is at the top right. Its menu has separate Sounds and Music sliders, with remembered levels and a curved volume response for quieter low settings. Music defaults to 60%, with headroom for pickup and item cues; the engine has its own quieter mix. Hit the Water opens course, mode and difficulty selection in the same screen. Back returns to the title while retaining selections. Compact screens scroll course options while keeping Start Race visible. Controls are available from pause; help opens at its heading with current-device basics first. First-race tips advance after successful acceleration, gate steering and braking, and remember progress separately for keyboard, gamepad and touch. Optional jump guidance waits until a nearby ramp.
+Open the local address printed by Vite. Enable hardware acceleration in your browser.
+
+The title waits for any key, tap or gamepad button. Browsers only allow sound after a press, so music starts there. Mute with the speaker button, and the game stays muted next time. Pick a course, how hard the rivals ride, pickups, and your craft color on the setup screen. Color and rivals are remembered, and an online room starts with the same color if nobody there uses it.
+
+On phones the throttle is automatic. Slide the stick left and right to steer, up and down to lean. Hold BRAKE to slow down. Hold STUNT before a takeoff and let go in the air to flip or spin with the stick. RESET appears after a missed gate or when you are stuck. The pause menu has separate volumes for sounds and music.
 
 ```sh
 pnpm check
@@ -42,7 +46,7 @@ Pass between both buoys at each gate, in order and in the forward direction. Cam
 
 ## Multiplayer
 
-Choose **Host** or **Join** on the title screen. Share the eight-character room
+Choose **Host online** or **Join online** on the title screen. Share the eight-character room
 code and let 1–11 friends join. Copy shares a `https://vectide.thebuilder.dk/?join=CODE` invitation that joins the room automatically. Guests can set their name in the lobby. The lobby shows the racers lined up on the water;
 everyone can change their name and craft color before starting. The host chooses the course and starts the three-lap
 race. Everyone loads before the countdown. Rooms close to new racers once loading
@@ -130,27 +134,43 @@ one item at a time; a collected crate returns after seven seconds. Time trials a
 lobby free ride have no items. Best laps with pickups use a separate local record.
 
 Q, gamepad LB or the touch USE button activates the held item. Straight and seeking
-torpedoes require near-direct hull contact to explode. Sea mines toss and grow from
+torpedoes follow the swell just under the surface and require near-direct hull contact to explode. A direct hit halves the victim's speed, cancels any boost and spins the craft; blast waves push nearby craft but cannot raise their speed. A red marker at the screen edge points to a torpedo on course for you. Rivals aim: they hold an item until a target is in range, or use it after ten seconds. Sea mines toss and grow from
 the stern, splash down, then arm. Jet boost gives a short speed increase; wake boost is stronger
 and leaves waves behind. Wake emitter builds a wave at the stern that spreads
-outward and travels backwards. Explosions
+outward and travels backwards. A shield surrounds the craft for eight seconds. It takes one
+torpedo or mine, breaks, and lets wakes and blast waves pass while it lasts. Rivals save theirs
+until a torpedo is on its way. Explosions
 raise expanding waves. Each crest shoves a craft once while its hull is in water contact;
 airborne riders and craft supported by ramps receive no weapon shove. Vertical lift comes
 from buoyancy against the displaced water, with no extra launch impulse or height snap.
-The same water field drives the ocean mesh, hull buoyancy, camera clearance and spray.
+The same water field drives the ocean mesh, hull buoyancy, camera clearance and spray. The craft are sit-down racers: a V hull with hard chines, a saddle the rider stands over and drops onto in hard landings, and a jet nozzle that turns with the bars. The drawn hull follows the collision outline.
 
-First place receives mostly wake emitters and some mines, never boosts or torpedoes.
+First place receives wake emitters, shields and some mines, never boosts or torpedoes.
 The trailing third receives torpedoes and boosts only. Middle positions get a mix.
 The host owns collection, random rewards, item use and hits in multiplayer; guests
 send only input and receive bounded item snapshots alongside the race state.
 
+## Riding school
+
+LEARN TO RIDE on the main menu teaches seven moves on a calm oval: steering, drifting, jumping, a backflip, slipstream, pickups and the start boost. Time slows while a new step is read, and again at the moment a move has to happen. A step repeats until it works, and each one can be skipped. The steps are in `src/game/school.ts` and their wording for keyboard, touch and gamepad is in `src/school-hud.ts`.
+
+## Cup
+
+A cup is one race on each course with the same rivals. Places pay 10, 8, 6, 4, 2 and 1 points, and a tie goes to whoever finished higher in the last race. Leaving partway through ends the cup.
+
+## Time trial ghost
+
+Your fastest clean lap on each course is stored in the browser, ten poses a second, and rides along as an outline of light the next time. It touches nothing and fades when it overlaps your craft. The gap to it appears under the timer at every gate. A reset during the run means it is not saved.
+
 ## Courses
 
-- **Palm Circuit**: rolling swells, palm islands, a coastal arch, and a direct return to the checkered finish.
-- **Port Afterdark**: choppy water, narrow docks, cranes, and a container carrier.
-- **Storm Signal**: heavy swell, offshore turbines, angular mountains, and a signal platform.
+- **Palm Circuit**: rolling swells, palm islands, a coastal arch, and a direct return to the checkered finish. A pod of dolphins jumps beside you once a lap.
+- **Port Afterdark**: choppy water, narrow docks, cranes, and a container carrier. Drones fly over the harbor in formation as a dragon of light. It circles against the race at your own pace, so you meet it at the same places each lap, and a pulse runs down its body on the beat.
+- **Storm Signal**: heavy swell, offshore turbines, angular mountains, and a signal platform. A waterspout drifts along the seaward side of the course ahead of you. Lightning strikes every 7 to 15 seconds, and the thunder follows at the speed of sound.
 
-Palm and Storm each have five named checkpoints, including the finish. Port has seven, with inner-basin and southwest-basin gates that prevent the broad diagonal shortcuts. They guard route choices instead of dividing every straight into equal sections. Islands, reefs and breakwaters block the main cuts, while gate angles follow the water route, with Port’s basin gates facing the incoming leg. Ranking and AI recovery account for the longer sections. Storm's start line faces its first checkpoint across an open launch straight. Palm sweeps toward a reef-entry gate before meeting the main wave train, then settles on calm water before passing the exit gate. Its nearby headlands leave room to line up for the waves. It has a pair of linked optional ramps plus a smaller opening ramp, and turns directly toward the finish after the jump straight. Port has no ramps: its dock passages and sheltered basins lead into a direct final approach. Storm runs counterclockwise, with a west wave train, an open-water weave, and broad sweeps through the east-channel swell instead of ramps. Its western reef and shore leave open checkpoint approaches, the weave checkpoint sits before the turn, and the signal platform sits farther offshore. Each buoy follows its own local wave height. Eight-meter masts, bright pink/cyan pennants and larger overhead arrows keep the next opening readable above the swell. Palm's early bends have wider gates and shore clearance for weapon knockback; the eastern channel puts a sustained wave train across the racing line. Normal AI laps take roughly 45–50 seconds, with a three-lap race lasting about two and a half minutes. Race traffic and waves change lap times. Easy, Normal, and Expert change opponent pace; player handling stays consistent. Normal uses full throttle on open water and firmer braking in tight turns, while Expert carries more pace on calm courses and manages rough-water turns more conservatively. Flat-water cruising speed is approximately 95 km/h.
+The showpieces never touch the racing water, and rivals ignore them. With reduced motion there are no lightning flashes, and the dragon and the waterspout hold their shape.
+
+Palm and Storm each have five named checkpoints, including the finish. Port has seven, with inner-basin and southwest-basin gates that prevent the broad diagonal shortcuts. They guard route choices instead of dividing every straight into equal sections. Islands, reefs and breakwaters block the main cuts, while gate angles follow the water route, with Port’s basin gates facing the incoming leg. Ranking and AI recovery account for the longer sections. Storm's start line faces its first checkpoint across an open launch straight. Palm sweeps toward a reef-entry gate before meeting the main wave train, then settles on calm water before passing the exit gate. Its nearby headlands leave room to line up for the waves. It has a pair of linked optional ramps plus a smaller opening ramp, and turns directly toward the finish after the jump straight. Port has one ramp inside the west basin bend, 7 m off the racing line, and its dock passages lead into a direct final approach. Storm runs counterclockwise, with a west wave train, an open-water weave, and broad sweeps through the east-channel swell. Its one ramp stands inside the home sweep, 10 m off the racing line. Both ramps give about 1.8 seconds, enough for a flip. Taking one costs up to a second or so, and rivals ride past them. Its western reef and shore leave open checkpoint approaches, the weave checkpoint sits before the turn, and the signal platform sits farther offshore. Each buoy follows its own local wave height. Eight-meter masts, bright pink/cyan pennants and larger overhead arrows keep the next opening readable above the swell. Palm's early bends have wider gates and shore clearance for weapon knockback; the eastern channel puts a sustained wave train across the racing line. Normal AI laps take roughly 45–50 seconds, with a three-lap race lasting about two and a half minutes. Race traffic and waves change lap times. Easy, Normal, and Expert change opponent pace; player handling stays consistent. Normal uses full throttle on open water and firmer braking in tight turns, while Expert carries more pace on calm courses and manages rough-water turns more conservatively. Flat-water cruising speed is approximately 95 km/h.
 
 After finishing, AI keeps the craft riding while results appear with a brief headline scramble and panel sweep. Reduced motion uses a fade. The board lists every racer by position and adds their recorded time as they finish; disconnected racers appear last. Finishers cannot collide with racers still competing.
 
@@ -160,6 +180,10 @@ After finishing, AI keeps the craft riding while results appear with a brief hea
 
 `src/game/physics.ts` advances at 120 fixed steps per second. Four hull contact points apply buoyancy and damping relative to the moving surface. Their force differences drive pitch and roll. Thrust, quadratic drag, lateral resistance, and steering depend on water contact. The hull starts at its resting waterline and rises by up to 12 cm as it planes. Contact shading and broken foam follow the local water height along each side. Full throttle reaches 82 km/h in two seconds on flat water and 95 percent of cruising speed in just over three. Powered turns add lateral grip so the craft follows the bow. Lifting or braking releases that grip for slides. Brief throttle releases preserve momentum; braking still slows the craft firmly, and prolonged coasting settles to a stop. Water-entry losses use impact speed relative to the moving wave face and hull alignment. Following a descending face adds bounded drive while in contact; airborne throttle adds no speed. Engine pitch and volume respond to loss of water contact. The rendered wave slopes also apply a gentle downhill horizontal force and yaw influence while the hull is in the water; cross-swells require small steering corrections. Closed wedge ramps extend their slope four meters below the surface and use rigid deck contact, hold the keel above their surface, and supply slope-based takeoff velocity. Ramp contact does not emit water spray. Swept side and rear wall collisions bounce riders away below deck height, while airborne riders can clear those faces. Airborne craft follow gravity without engine thrust.
 
+`src/game/slipstream.ts` gives a craft within 24 m of a rival, and inside that rival's wake, a tow that removes up to 26 percent of its drag. Top speed rises from 95 to 111 km/h. The tow builds in 0.8 s and fades over 1.1 s, which is what makes a pass possible, and it does not add to a boost. It is measured against the average of the two headings, so it holds through bends. Rivals get it as well, and experts steer for it. Online, the host computes it.
+
+`src/game/launch.ts` times the start. Opening the throttle between 0.4 s before GO and 0.3 s after earns 0.6 to 1.6 s of boost, with full marks inside a tenth of a second. A perfect start is worth about 16 m. Only the first press in the last second counts. Each online rider's start is timed on their own machine and sent to the host once.
+
 Above 7 m/s of upward speed, the ramp lip progressively softens the launch so boosted riders can still link the Palm jumps. On ordinary jumps the bow follows the climb and levels for landing. Pull back for a longer arc, lean forward for a shorter dive, or bank to prepare a turn. Release before splashdown to level out. A fast, flat landing absorbs part of the downward speed and carries more forward momentum. The impact calculation accounts for pitch and bank relative to the local wave face.
 
 This is an arcade model inspired by Wave Race's feel, not a reconstruction of Nintendo's source or a full fluid solver. The tuning keeps turns responsive while making rough water, landings, and loss of contact affect control.
@@ -168,13 +192,17 @@ Racers use equal-mass contact impulses and positional separation. Scenery collis
 
 ## Rendering
 
-The world, riders, and jet skis are procedural geometry. Static scenery is batched by material. The detailed water grid follows the rider in whole grid cells; a distant water plane fills the horizon. Two scales of wind ripples bend the sky and sun reflections across the moving wave slopes. The finer ripples fade at a distance to reduce shimmer. These lighting effects leave hull contact unchanged. Each hull carries its rider’s team colors and number on both sides. A ribbed saddle, swept tail lights and metal pump rings define the stern. Animated chevrons follow the ramp decks. Instanced water droplets spray from the hull, fan out during turns, and burst on landings before settling into foam. Bloom, faceted lighting, wire edges, and a striped sun establish the visual style without downloaded textures or model services.
+The world, riders, and jet skis are procedural geometry. Static scenery is batched by material. The detailed water grid follows the rider in whole grid cells; a distant water plane fills the horizon. Two scales of wind ripples bend the sky and sun reflections across the moving wave slopes. The finer ripples fade at a distance to reduce shimmer. A third, finer scale appears close to the camera. Foam drifts in loose patches that hold together as a web of bubbles and thin to threads at the edges, and low sun shines through the tops of waves between it and the camera. These lighting effects leave hull contact unchanged. Each hull carries its rider’s team colors and number on both sides. A ribbed saddle, swept tail lights and metal pump rings define the stern. Animated chevrons follow the ramp decks. Instanced water droplets spray from the hull, fan out during turns, and burst on landings before settling into foam. Bloom, faceted lighting, wire edges, and a striped sun establish the visual style without downloaded textures or model services.
 
 The rider has articulated knees and elbows, a numbered racing vest, a striped full-face helmet with a tinted visor, gloves, and boots. Suit panels are batched per joint so they move with the limbs. Hull acceleration and landing impacts drive leg compression; steering moves the hips and torso into the turn. Shift explicitly shifts the hips back and leans the torso rearward while keeping limb contacts attached. The torso counteracts hull pitch to keep the stance upright. Contact constraints keep the torso within limb reach before two-bone inverse kinematics places each joint. Stable bone frames prevent shin guards from twisting when a leg crosses vertical. Hands follow the steering grips. The boots pivot on the balls of the feet, lifting the heels under compression. The shin tracks the moving ankle. Deep wet carves extend the inside foot toward the water, while rider loading changes hull balance. Hard landings can bury the hull before buoyancy recovers it.
 
-Load a trick by holding E or gamepad RB on the approach, then release near takeoff. After releasing, Shift/C or vertical stick movement controls flip rotation; A/D or horizontal stick movement controls spin rotation. Holds build angular velocity and can continue through multiple turns. Releasing direction damps momentum, with a small assist within 25 degrees of alignment; the opposite direction brakes and then reverses rotation. A neutral prepared jump has no automatic trick. W stays throttle in the air. Releases up to 300 ms before takeoff are buffered; earlier releases cancel. Holding visibly crouches the rider. Landing is judged by hull attitude relative to the water or ramp and the impact speed, rather than a stunt completion cutoff. An imperfect upright flip loses some speed; an unfinished spin keeps its actual heading and world momentum, so it skids into the new direction. The rotated hull supplies the contact samples during a stunt. Inverted or steep, hard entries throw the rider off; the rider falls, swims back beside the craft, and climbs aboard. Landing a completed flip adds 10 percent to horizontal speed, capped at 2 m/s, once per landing. Checkpoints cannot advance while detached. Ordinary jumps remain forgiving. A forward-lean entry briefly pierces the water with less impact damping; drag slows the submerged craft and full buoyancy returns it to the surface. Flat-water leaning cannot sustain a dive.
+Load a trick by holding E or gamepad RB on the approach, then release near takeoff. After releasing, Shift/C or vertical stick movement controls flip rotation; A/D or horizontal stick movement controls spin rotation. Holds build angular velocity and can continue through multiple turns. Releasing direction damps momentum, with a small assist within 25 degrees of alignment; the opposite direction brakes and then reverses rotation. A neutral prepared jump has no automatic trick. W stays throttle in the air. Releases up to 300 ms before takeoff are buffered; earlier releases cancel. Holding visibly crouches the rider. Landing is judged by hull attitude relative to the water or ramp and the impact speed, rather than a stunt completion cutoff. An imperfect upright flip loses some speed; an unfinished spin keeps its actual heading and world momentum, so it skids into the new direction. The rotated hull supplies the contact samples during a stunt. Inverted or steep, hard entries throw the rider off; the rider falls, swims back beside the craft, and climbs aboard. A completed flip or full 360 spin starts an engine boost of 1.6x power: 0.6 seconds for one turn, 1.5 for two, up to 2.4. Tilt at touchdown and a heading away from the direction of travel shorten it, and a half spin earns nothing. If a pickup boost of equal or greater power is running, half the stunt time is added to it. On Normal and Expert, rivals backflip off some ramps. Checkpoints cannot advance while detached. Ordinary jumps remain forgiving. A forward-lean entry briefly pierces the water with less impact damping; drag slows the submerged craft and full buoyancy returns it to the surface. Flat-water leaning cannot sustain a dive.
 
-The chase camera moves closer and widens its field of view with speed, keeping the rider framed as more nearby water passes through view. On longer jumps the camera rises and pulls back slightly to show the landing. Reduced motion keeps the lens and distance fixed. Local races interpolate craft position, orientation and rider load between the two latest 120 Hz physics steps. The camera, water and contact effects use that same presentation time, so uneven display timing does not repeat a pose and then jump ahead. Pausing holds the presentation state and resets discard its history. The game pauses when focus is lost or the page is hidden. The course menu shows a single floating craft with course markers hidden. Multiplayer lobbies show the joined racers lined up on the water. Palm beaches rise through sand, clusters of rocks and broad-leaf plants into a canopy of palms. The trees follow the shoreline with roots placed on the terrain. On Storm, stepped cliffs and boulders surround the turbine bases. A shared shoreline distance field tapers the rendered waves and buoyancy near land; small breakers travel toward the coast and dissolve into broken foam. Offshore swell remains unchanged. Sparse island clusters and varied tower silhouettes break up repeated scenery. On Palm and Port, a three-dolphin pod breaches near the first third of the course when approached, then dives away, once per lap. Their bodies arch through each jump and flex as they swim away. Storm has a distant cargo boat cruising beyond the offshore ridge with navigation lights and a small wake. The menu and HUD are semantic HTML over the WebGL canvas.
+Glancing contact with docks, rocks, ramps and other craft turns the bow along the surface, so holding the throttle leads out of a wall instead of into it.
+
+The scene renders with 4x multisampling at up to the device's pixel ratio. If the frame rate stays under 48 for three seconds, multisampling is turned off. If that is not enough, resolution drops in 20 percent steps to a floor of 0.75. Both stay that way for the visit. Above about 90 km/h the screen edges blur slightly; reduced motion turns off this blur, camera shake and Storm's rain. A pixel that fails to compute is dropped before the bloom, which would otherwise spread it into a black shape. Airborne craft cast a shadow on the water, and an armed stunt adds a faint ring at the touchdown point.
+
+The chase camera moves closer and widens its field of view with speed, keeping the rider framed as more nearby water passes through view. On longer jumps the camera rises and pulls back slightly to show the landing. Reduced motion keeps the lens and distance fixed. Local races interpolate craft position, orientation and rider load between the two latest 120 Hz physics steps. The camera, water and contact effects use that same presentation time, so uneven display timing does not repeat a pose and then jump ahead. Pausing holds the presentation state and resets discard its history. The game pauses when focus is lost or the page is hidden. The course menu shows a single floating craft with course markers hidden. Multiplayer lobbies show the joined racers lined up on the water. Palm beaches rise through sand, clusters of rocks and broad-leaf plants into a canopy of palms. The trees follow the shoreline with roots placed on the terrain. On Storm, stepped cliffs and boulders surround the turbine bases. A shared shoreline distance field tapers the rendered waves and buoyancy near land; the same field knows docks from beaches. On beaches the crests bend, arrive in sets, break along separate stretches and end in a wash that runs up the sand and slides back. Along dock walls the water slops in place and collects loose foam. Offshore swell remains unchanged. Sparse island clusters and varied tower silhouettes break up repeated scenery. On Palm and Port, a three-dolphin pod breaches near the first third of the course when approached, then dives away, once per lap. Their bodies arch through each jump and flex as they swim away. Storm has a distant cargo boat cruising beyond the offshore ridge with navigation lights and a small wake. The menu and HUD are semantic HTML over the WebGL canvas.
 
 ## Verification
 
@@ -197,3 +225,31 @@ The approved promotional artwork is served at `public/og.png`. Its dark teal wat
 ## Web Analytics
 
 Vercel Web Analytics initializes once from the app entry point. Enable Web Analytics for the Vercel project, then deploy this change to collect page views. Local Vite development uses the SDK's development mode.
+
+## Sounds
+
+The effects in `public/sounds` were generated with ElevenLabs, then trimmed, leveled and made to loop. They load after the first press. Until one has loaded, or if it fails, its synthesized version plays. The pickup chime is always synthesized. `e2e/recorded-audio.spec.ts` keeps the recordings within the levels the synthesized mix had.
+
+| File          | ElevenLabs generation  |
+| ------------- | ---------------------- |
+| `engine.mp3`  | `BbzHA6Q4AzDiTDZBiMe0` |
+| `wash.mp3`    | `HKvlHyi09FnyhYrcyaLd` |
+| `storm.mp3`   | `TKFUuVrej923mEuzAcGf` |
+| `blast.mp3`   | `5sxK45ojoORGAmpeIzzI` |
+| `landing.mp3` | `POderK7OGvvGKYOm5DBv` |
+| `torpedo.mp3` | `3mychrSEQqc0gZrBlxZn` |
+| `mine.mp3`    | `XhJt6L0Um81vVAsThAzh` |
+| `boost.mp3`   | `Wsmeb6atCTHpSMgf4rGA` |
+| `wave.mp3`    | `76xE7Yvk83630IyMmiR8` |
+| `dolphin.mp3` | `kmDwOruDOcjoGWdAdgpy` |
+| `knock.mp3`   | `eBVCNsuJJq8BL9PGxBf7` |
+| `breach.mp3`  | `jB9T5B9oVIGQ1on4jLLU` |
+| `thunder.mp3` | `YeZYnnB2Cilr8wi2tEDC` |
+
+## Interface
+
+The pickers, switches and volume sliders use [UI SDK](https://ui-sdk.dev) web components (`src/choice.ts`, `src/volume-slider.ts`), which give each group one Tab stop and radio or switch semantics. The styling is our own. It is a beta, so the version is pinned. Dialogs are native elements: the UI SDK dialog would add 41 KB gzipped without a visible difference.
+
+## Next courses
+
+`tasks/course-plans.md` reviews the three courses and plans three more, with maps to scale and numbers from simulated races.

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 
 test('33 percent is a quiet music level in the actual playback graph', async ({ page }) => {
   await page.route('**/src/main.ts*', async (route) => {
@@ -8,8 +9,7 @@ test('33 percent is a quiet music level in the actual playback graph', async ({ 
       body: (await response.text()) + '\nwindow.__testAudio = engine.audio;',
     });
   });
-  await page.goto('/');
-  await page.locator('#sound').click();
+  await openGame(page);
   const levels = await page.evaluate(async () => {
     const audio = (window as any).__testAudio;
     audio.music.pause();
@@ -44,7 +44,7 @@ test('33 percent is a quiet music level in the actual playback graph', async ({ 
 test('motor is quieter than the old buzz and every item produces a bounded cue', async ({
   page,
 }) => {
-  await page.goto('/');
+  await openGame(page);
   const audio = await page.evaluate(async () => {
     const enginePath = '/src/game/engine-audio.ts',
       effectsPath = '/src/game/sound-effects.ts';
@@ -123,7 +123,7 @@ test('real pickup use triggers sound and boosts lengthen the visible stern exhau
       body: (await response.text()) + '\nwindow.__testEngine = engine;',
     });
   });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
   await page.waitForFunction(() => (window as any).__testEngine.state === 'racing');
@@ -209,6 +209,7 @@ test('real pickup use triggers sound and boosts lengthen the visible stern exhau
   await expect.poll(async () => (await plume()).visible).toBe(false);
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await page.locator('#restart').click();
+  await expect(page.locator('#pause-dialog')).toBeHidden();
   expect(await page.evaluate(() => (window as any).__audioCalls)).toEqual(['pickup', item]);
   expect(errors).toEqual([]);
 });
@@ -223,8 +224,7 @@ test('foreground cues remain audible against each course soundtrack at the defau
       body: (await response.text()) + '\nwindow.__testAudio = engine.audio;',
     });
   });
-  await page.goto('/');
-  await page.locator('#sound').click();
+  await openGame(page);
   const mix = await page.evaluate(async () => {
     const audio = (window as any).__testAudio;
     audio.music.pause();
@@ -270,7 +270,7 @@ test('foreground cues remain audible against each course soundtrack at the defau
 test('water entry stays quiet over chop and gives a hard landing a longer wash', async ({
   page,
 }) => {
-  await page.goto('/');
+  await openGame(page);
   const [chop, soft, hard] = await page.evaluate(async () => {
     const path = '/src/game/sound-effects.ts';
     const { SoundEffects } = await import(path);
@@ -298,7 +298,7 @@ test('water entry stays quiet over chop and gives a hard landing a longer wash',
 });
 
 test('finish sting renders with a bounded peak and decays to silence', async ({ page }) => {
-  await page.goto('/');
+  await openGame(page);
   const cue = await page.evaluate(async () => {
     const path = '/src/game/sound-effects.ts',
       { SoundEffects } = await import(path);

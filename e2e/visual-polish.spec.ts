@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 
 for (const track of [0, 1, 2]) {
   test(`water contact, visual capture and frame pacing on course ${track}`, async ({ page }) => {
@@ -16,9 +17,9 @@ for (const track of [0, 1, 2]) {
       });
     });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
+    await openGame(page);
     await page.locator('#open-setup').click();
-    await page.locator(`[data-track="${track}"]`).click();
+    await page.locator(`#course [value="${track}"]`).click();
     await page.locator('#start').click();
     await page.waitForFunction(() => (window as any).__vectide?.state === 'racing');
     await page.evaluate(async () => {

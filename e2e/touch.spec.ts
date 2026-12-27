@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 import type { Snapshot } from '../src/game/engine';
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 test('mobile auto throttle yields to brake and the stunt button loads and cancels safely', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('body')).toHaveAttribute('data-input', 'touch');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.locator('#open-setup').tap();
@@ -74,7 +75,7 @@ test('mobile auto throttle yields to brake and the stunt button loads and cancel
 });
 
 test('touch reset is contextual and ordinary stops do not reveal it', async ({ page }) => {
-  await page.goto('/');
+  await openGame(page);
   const result = await page.evaluate(async () => {
     // Exercise the real touch UI policy with deterministic race situations.
     // @ts-expect-error Vite serves the source module to the browser.
@@ -171,7 +172,7 @@ test('thumbstick slides continuously in both axes and clears on interruption', a
       body: (await response.text()) + '\nwindow.__testEngine = engine;',
     });
   });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').tap();
   const back = await page.locator('#setup-back').boundingBox();
   expect(back!.x).toBeLessThan(24);

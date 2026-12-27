@@ -19,6 +19,7 @@ export function createSky(track: Track) {
         disc: { value: new T.Color(storm ? '#c1eaff' : sunset ? '#ffce67' : '#ffa6ed') },
         bass: { value: 0 },
         time: { value: 0 },
+        flash: { value: new T.Vector4(1, 0, 0, 0) },
       },
       vertexShader: `
         varying vec3 vRay;
@@ -30,6 +31,7 @@ export function createSky(track: Track) {
         varying vec3 vRay;
         uniform vec3 top, bottom, sunDir, corona, disc;
         uniform float bass, time;
+        uniform vec4 flash;
         float hash(vec2 p) {
           vec3 q = fract(p.xyx * vec3(.1031,.1030,.0973));
           q += dot(q,q.yzx+33.33);
@@ -52,6 +54,9 @@ export function createSky(track: Track) {
           float veil = smoothstep(.02,.13,h)*(1.-smoothstep(.26,.65,h));
           color *= 1.-.44*smoothstep(.50,.68,cloud)*veil;
           color += corona*veil*.065*(1.-smoothstep(.0,.055,abs(cloud-.54)));
+          // Lightning lights the cloud from inside, brightest around the strike.
+          float bolt = max(0.,dot(ray,normalize(flash.xyz+vec3(0.,.001,0.))));
+          color += vec3(.42,.55,.75)*flash.w*(.05+1.05*pow(bolt,22.))*(.12+1.25*cloud*cloud)*smoothstep(-.02,.1,h);
           // A striped solar disc with a bright limb and an atmospheric halo.
           float radius = .084 + .002*bass;
           float y = (ray.y-sunDir.y)/radius;

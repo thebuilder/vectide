@@ -184,7 +184,7 @@
         vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
         fragmentShader: `uniform vec2 uSample; uniform float uTime; uniform float uAmplitude;
       ${waterGLSL(demo.track)} ${pulseGLSL} ${shoreGLSL}
-      void main(){float h=coastalHeight(heightAt(uSample)*uAmplitude+pulseHeightAt(uSample),shoreDistanceAt(uSample));
+      void main(){float h=coastalHeight(heightAt(uSample)*uAmplitude+pulseHeightAt(uSample),shoreAt(uSample),uSample);
         vec3 encoded=fract((h+16.)/32.*vec3(1.,255.,65025.));
         encoded-=encoded.yzz*vec3(1./255.,1./255.,0.);
         gl_FragColor=vec4(encoded,1.);}`,

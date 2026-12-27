@@ -1,0 +1,46 @@
+ui-segmented-control-item {
+  display: block;
+  cursor: pointer;
+}
+ui-segmented-control-item[data-disabled] {
+  cursor: default;
+}
+.switch {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  border: 1px solid var(--ink-muted);
+  background: var(--void);
+  cursor: pointer;
+}
+/* Fingers get the full 44px, the drawing stays small. */
+.switch::before {
+  content: '';
+  position: absolute;
+  inset: -9px -4px;
+}
+.switch ui-switch-thumb {
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: 18px;
+  background: var(--ink-muted);
+  transition: transform 120ms ease-out;
+}
+.switch[data-checked] {
+  border-color: var(--phosphor);
+}
+.switch[data-checked] ui-switch-thumb {
+  background: var(--phosphor);
+  transform: translateX(20px);
+}
+.switch[data-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+.difficulty-toggle ui-segmented-control-item,
+.color-picker ui-segmented-control-item {
+  display: grid;
+  place-items: center;
+}

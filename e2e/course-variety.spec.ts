@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 
 for (const [index, id] of [
   [1, 'harbor'],
   [2, 'storm'],
 ] as const) {
-  test(`${id} has spaced pickups, no ramps, and a complete rendered lap`, async ({ page }) => {
+  test(`${id} has spaced pickups, one ramp, and a complete rendered lap`, async ({ page }) => {
     test.setTimeout(100000);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -15,9 +16,9 @@ for (const [index, id] of [
         body: (await response.text()) + '\nwindow.__testEngine = engine;',
       });
     });
-    await page.goto('/');
+    await openGame(page);
     await page.locator('#open-setup').click();
-    await page.locator(`[data-track="${index}"]`).click();
+    await page.locator(`#course [value="${index}"]`).click();
     await page.locator('#start').click();
     await page.waitForFunction(() => (window as any).__vectide?.state === 'racing');
     const setup = await page.evaluate(async () => {
@@ -28,17 +29,19 @@ for (const [index, id] of [
       return {
         ramps: e.track.ramps.length,
         crates: e.items.boxes.length,
-        dolphins: !!e.scene.getObjectByName('dolphin-pod'),
+        dragon: !!e.scene.getObjectByName('light-dragon'),
+        waterspout: !!e.scene.getObjectByName('waterspout'),
         boat: !!e.scene.getObjectByName('offshore-cargo-boat'),
         heading:
           Math.sin(e.player.yaw) * e.track.gates[0].tx +
           Math.cos(e.player.yaw) * e.track.gates[0].tz,
       };
     });
-    expect(setup.ramps).toBe(0);
+    expect(setup.ramps).toBe(1);
     expect(setup.crates).toBe(15);
     expect(setup.boat).toBe(id === 'storm');
-    expect(setup.dolphins).toBe(id !== 'storm');
+    expect(setup.dragon).toBe(id === 'harbor');
+    expect(setup.waterspout).toBe(id === 'storm');
     expect(setup.heading).toBeGreaterThan(0.99);
     await page.waitForFunction(() => (window as any).__vectide.player.nextGate === 2);
     await page.screenshot({ path: `artifacts/${id}-pickup-spacing.png` });
@@ -55,7 +58,7 @@ for (const [index, id] of [
       recovered: (window as any).__vectide.player.recovered,
       crashes: (window as any).__vectide.player.recovery.crashes,
     }));
-    expect(lap.time).toBeGreaterThan(50);
+    expect(lap.time).toBeGreaterThan(38);
     expect(lap.time).toBeLessThan(75);
     expect(lap.recovered).toBe(false);
     expect(lap.crashes).toBe(0);

@@ -4,6 +4,9 @@ import { calculateHandling } from './handling';
 import { createAerialState, stepAerial, landAerial, type AerialState } from './aerial';
 import { createRecoveryState, stepRecovery, type RecoveryState } from './recovery';
 import { hullPoints, polygonContact } from './hull-contact';
+import { deflect, spin } from './deflection';
+import { TOW_RELIEF, towFrom } from './slipstream';
+import { aiStunt } from './ai-stunts';
 import { collideTerrain } from './terrain-collision';
 import { createRiderLoad, stepRiderLoad, type RiderLoad } from './rider-load';
 import { collideRampWalls } from './ramp-collision';
@@ -16,6 +19,8 @@ export interface Input {
   lean: number;
   trick?: number;
   use?: boolean;
+  /** Strength of a timed start, sent once on the step it is earned. */
+  launch?: number;
 }
 export interface Racer {
   id: number;
@@ -24,6 +29,11 @@ export interface Racer {
   itemReadyIn: number;
   boost: number;
   boostPower: number;
+  /** How far this craft is into a rival's slipstream, from 0 to 1. */
+  tow: number;
+  launched: boolean;
+  /** Seconds left of a shield that takes the next hit. */
+  shield: number;
   name: string;
   color: string;
   x: number;
@@ -37,6 +47,7 @@ export interface Racer {
   roll: number;
   pitchVelocity: number;
   rollVelocity: number;
+  yawVelocity: number;
   steer: number;
   lean: number;
   wet: number;
@@ -75,6 +86,9 @@ export function createRacer(track: Track, id: number, gridSlot = id): Racer {
     itemReadyIn: 0,
     boost: 0,
     boostPower: 1,
+    tow: 0,
+    launched: false,
+    shield: 0,
     name: ['YOU', 'NOVA', 'ECHO', 'FLUX', 'ONYX', 'SOL'][id],
     color: ['#86fadd', '#ff5b82', '#ffbc57', '#b890ff', '#8dbdf5', '#ffffff'][id],
     x,
@@ -88,6 +102,7 @@ export function createRacer(track: Track, id: number, gridSlot = id): Racer {
     roll: 0,
     pitchVelocity: 0,
     rollVelocity: 0,
+    yawVelocity: 0,
     steer: 0,
     lean: 0,
     wet: 1,
@@ -237,14 +252,19 @@ export function stepRacer(
     handling.steering *
     grip *
     dt;
+  // Knocks from walls, rivals and explosions. Water stops the spin; air barely slows it.
+  r.yaw += r.yawVelocity * dt;
+  r.yawVelocity *= Math.exp(-dt * (r.wet > 0 || r.onRamp ? 5 : 1.2));
   const forward = r.vx * fx + r.vz * fz,
     lateral = r.vx * rx + r.vz * rz;
   // Keep the jet pulling through the midrange. Taper both forces so the
   // full-throttle equilibrium stays at 26.5 m/s, independent of contact.
   const response = 1 - 0.42 * clamp((Math.abs(forward) - 10) / 14, 0, 1);
   const thrust = input.throttle * 21 * power * response * grip;
+  // A boost already runs faster than any wake, so the two do not add up.
+  const relief = r.boost > 0 ? 1 : 1 - TOW_RELIEF * r.tow;
   const drag =
-    (0.03 * forward * Math.abs(forward) * (0.15 + (response - 0.15) * input.throttle) +
+    (0.03 * forward * Math.abs(forward) * relief * (0.15 + (response - 0.15) * input.throttle) +
       input.brake * forward * handling.braking +
       r.air.dive * clamp((height + 0.25 - r.y) / 0.75, 0, 1) * forward * 1.4 +
       (1 - input.throttle) * forward * (0.08 + 0.8 * clamp((8 - speed) / 6, 0, 1))) *
@@ -353,6 +373,8 @@ export function stepRacer(
       if (vn < 0) {
         r.vx -= vn * 1.25 * nx;
         r.vz -= vn * 1.25 * nz;
+        r.body.impact = Math.max(r.body.impact, Math.min(12, -vn * 0.5));
+        deflect(r, -nx, -nz, -vn);
       }
     }
   }
@@ -382,7 +404,14 @@ export function collideRacers(a: Racer, b: Racer): boolean {
       [b, 1],
     ] as const) {
       r.rollVelocity += sign * kick * (nx * Math.cos(r.yaw) - nz * Math.sin(r.yaw));
-      r.pitchVelocity += sign * kick * (nx * Math.sin(r.yaw) + nz * Math.cos(r.yaw));
+      const fx = Math.sin(r.yaw),
+        fz = Math.cos(r.yaw);
+      r.pitchVelocity += sign * kick * (nx * fx + nz * fz);
+      // The hit lands about halfway between the hulls. Off-center contact turns the bow.
+      const other = r === a ? b : a;
+      r.body.impact = Math.max(r.body.impact, Math.min(9, impulse * 0.6));
+      const lever = clamp((other.x - r.x) * fx + (other.z - r.z) * fz, -3, 3) / 2;
+      spin(r, clamp(lever * sign * impulse * (nx * fz - nz * fx) * 0.12, -1.4, 1.4));
     }
   }
   return true;
@@ -481,6 +510,7 @@ export function aiInput(
   power = 1,
 ): Input {
   const nearest = nearestPoint(track, r),
+    deck = rampSurface(r.x, r.z, track)?.ramp,
     speed = Math.hypot(r.vx, r.vz);
   let target = routePoint(track, nearest + Math.max(4, speed * 0.7));
   const gate = track.gates[r.nextGate];
@@ -508,6 +538,16 @@ export function aiInput(
       avoidance += (side > 0 ? -0.25 : 0.25) * (1 - d / 12);
     }
   }
+  // Experts line up behind a rider ahead to use the wake, then the avoidance above takes them past.
+  if (difficulty === 'expert' && !r.approachingGate)
+    for (const other of racers) {
+      const dx = other.x - r.x,
+        dz = other.z - r.z,
+        along = dx * Math.sin(r.yaw) + dz * Math.cos(r.yaw),
+        side = dx * Math.cos(r.yaw) - dz * Math.sin(r.yaw);
+      if (along > 12 && along < 24 && Math.abs(side) < 5 && towFrom(r, other) < 1)
+        avoidance += clamp(side / 5, -1, 1) * 0.12;
+    }
   const turn = angle(desired - r.yaw),
     steer = clamp(turn * 2.4 + avoidance, -1, 1);
   const pace = {
@@ -520,7 +560,8 @@ export function aiInput(
   const targetSpeed = r.approachingGate
     ? 11
     : pace.cruise +
-      catchup * (difficulty === 'normal' ? 3 : 1) -
+      catchup * (difficulty === 'normal' ? 3 : 1) +
+      r.tow * (difficulty === 'easy' ? 0 : 3.5) -
       Math.min(
         Math.abs(turn) * (pace.corner - catchup * (difficulty === 'normal' ? 4 : 1)),
         pace.maxSlowdown,
@@ -530,6 +571,7 @@ export function aiInput(
     brake: clamp((speed - targetSpeed - 1) / 12, 0, 0.7),
     steer,
     lean: 0,
+    ...aiStunt(r, difficulty, deck ? deck.height / deck.length : 0),
   };
 }
 export function recoverRacer(r: Racer, track: Track, time: number, gridSlot = r.id): void {
@@ -546,10 +588,12 @@ export function recoverRacer(r: Racer, track: Track, time: number, gridSlot = r.
   r.vx = 0;
   r.vz = 0;
   r.vy = 0;
+  r.tow = 0;
   r.pitch = 0;
   r.roll = 0;
   r.pitchVelocity = 0;
   r.rollVelocity = 0;
+  r.yawVelocity = 0;
   r.recovered = true;
   r.body = createRiderLoad();
   r.air = createAerialState();

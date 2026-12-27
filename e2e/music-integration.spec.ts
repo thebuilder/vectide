@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openGame } from './open';
 
 for (const track of [0, 1, 2]) {
   test(`music reaches the racing surface and wake on course ${track}`, async ({ page }) => {
@@ -15,10 +16,9 @@ for (const track of [0, 1, 2]) {
         body: (await response.text()) + '\nwindow.__testEngine = engine;',
       });
     });
-    await page.goto('/');
+    await openGame(page);
     await page.locator('#open-setup').click();
-    await page.locator('#sound').click();
-    await page.locator(`[data-track="${track}"]`).click();
+    await page.locator(`#course [value="${track}"]`).click();
     await page.locator('#start').click();
     await page.waitForFunction(() => (window as any).__vectide.state === 'racing');
     await page.evaluate(async () => {
@@ -125,6 +125,7 @@ for (const track of [0, 1, 2]) {
       )
       .toBe(true);
     await page.locator('#resume').click();
+    await expect(page.locator('#pause-dialog')).toBeHidden();
     await page.evaluate(() => (window as any).__testEngine.audio.setVolume('music', 0));
     await expect
       .poll(() =>

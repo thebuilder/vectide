@@ -1,47 +1,54 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 
 test('directions follow menu rows instead of jumping diagonally', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
-  await page.locator('[data-mode="trial"]').focus();
+  await page.locator('#mode [value="cup"]').focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#start')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('[data-mode="trial"]')).toBeFocused();
+  await expect(page.locator('#mode [value="cup"]')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('[data-mode="race"]')).toBeFocused();
+  await expect(page.locator('#mode [value="trial"]')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('[data-mode="race"]')).toBeFocused();
-  await page.locator('[data-track="2"]').focus();
+  await expect(page.locator('#mode [value="race"]')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#mode [value="race"]')).toBeFocused();
+  await page.locator('#course [value="2"]').focus();
   await page.keyboard.press('ArrowDown');
-  await expect(page.locator('#pickups-toggle')).toBeFocused();
+  await expect(page.locator('#rider-color [value]:focus')).toHaveCount(1);
+  await page.locator('#pickups-toggle').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#rider-color [value="0"]')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('[data-difficulty="expert"]')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#difficulty [value="expert"]')).toBeFocused();
   await page.keyboard.press('ArrowUp');
-  await expect(page.locator('[data-track="0"]')).toBeFocused();
+  await expect(page.locator('#course [value="0"]')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('[data-track="0"]')).toBeFocused();
+  await expect(page.locator('#course [value="0"]')).toBeFocused();
 });
 
 test('keyboard can leave sliders vertically while native value keys still work', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await page.keyboard.press('ArrowUp');
-  await expect(page.locator('#music-volume')).toBeFocused();
+  await expect(page.locator('#music-volume input')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('#music-volume')).toHaveValue('59');
+  await expect(page.locator('#music-volume input')).toHaveValue('59');
   await page.keyboard.press('ArrowUp');
-  await expect(page.locator('#sounds-volume')).toBeFocused();
+  await expect(page.locator('#sounds-volume input')).toBeFocused();
   await page.keyboard.press('Home');
-  await expect(page.locator('#sounds-volume')).toHaveValue('0');
+  await expect(page.locator('#sounds-volume input')).toHaveValue('0');
   await page.keyboard.press('ArrowDown');
-  await expect(page.locator('#music-volume')).toBeFocused();
+  await expect(page.locator('#music-volume input')).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('#resume')).toBeFocused();
 });
@@ -57,7 +64,7 @@ test('gamepad includes form fields and stays inside the active dialog', async ({
     Object.assign(window, { testPad: pad });
   });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#join-online').click();
   const tap = async (index: number) => {
     for (const down of [true, false])
@@ -105,7 +112,7 @@ test('gamepad includes form fields and stays inside the active dialog', async ({
     );
     pad.axes = [0, 0, 0, 0];
   });
-  await expect(page.locator('[data-difficulty="normal"]')).toBeFocused();
+  await expect(page.locator('#difficulty [value="normal"]')).toBeFocused();
 });
 
 for (const viewport of [
@@ -122,31 +129,42 @@ for (const viewport of [
       reducedMotion: 'reduce',
     });
     const page = await context.newPage();
-    await page.goto('/');
+    await openGame(page);
     await page.locator('#open-setup').click();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.locator('[data-track="1"]')).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.locator('[data-track="2"]')).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.locator('[data-difficulty]:focus')).toHaveCount(1);
-    await page.keyboard.press('ArrowDown');
-    await expect(page.locator('#pickups-toggle')).toBeFocused();
-    const visible = await page.locator('#pickups-toggle').evaluate((element) => {
-      const rect = element.getBoundingClientRect();
-      return (
-        document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === element
-      );
-    });
-    expect(visible).toBe(true);
-    await page.keyboard.press('ArrowDown');
-    await expect(page.locator('[data-mode] :focus, [data-mode]:focus')).toHaveCount(1);
+    const press = async (...keys: string[]) => {
+      for (const key of keys) await page.keyboard.press(`Arrow${key}`);
+    };
+    await press('Right');
+    await expect(page.locator('#course [value="1"]')).toBeFocused();
+    await press('Right');
+    await expect(page.locator('#course [value="2"]')).toBeFocused();
+    const difficulty = page.locator('#difficulty [value="normal"]'),
+      pickups = page.locator('#pickups-toggle'),
+      color = page.locator('#rider-color [value="0"]'),
+      race = page.locator('#mode [value="race"]');
+    await press('Down');
     if (viewport.width >= 700) {
-      await page.keyboard.press('ArrowRight');
-      // The closest mode can be either column after the responsive options scroll.
-      if (await page.locator('[data-mode="trial"]').evaluate((e) => e === document.activeElement))
-        await page.keyboard.press('ArrowRight');
-    } else await page.keyboard.press('ArrowDown');
+      // The options sit beside the courses, above the start button.
+      await expect(race).toBeFocused();
+      await press('Right', 'Right', 'Right');
+      await expect(page.locator('#start')).toBeFocused();
+      await press('Up');
+      await expect(page.locator('#rider-color [value]:focus')).toHaveCount(1);
+      await press('Up');
+      await expect(pickups).toBeFocused();
+      await press('Up');
+      await expect(difficulty).toBeFocused();
+      await press('Down', 'Down', 'Down');
+    } else {
+      await expect(difficulty).toBeFocused();
+      await press('Down');
+      await expect(pickups).toBeFocused();
+      await press('Down');
+      await expect(color).toBeFocused();
+      await press('Down');
+      await expect(race).toBeFocused();
+      await press('Down');
+    }
     await expect(page.locator('#start')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('#countdown')).toBeVisible();
@@ -156,8 +174,9 @@ for (const viewport of [
 test('focus has a stable inner ring and a pulsing halo that respects reduced motion', async ({
   page,
 }) => {
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
+  await expect(page.locator('#course [value="0"]')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#race-setup')).toHaveCSS('opacity', '1');
   await expect(page.locator('#menu-home')).toHaveCSS('opacity', '0');
@@ -165,7 +184,7 @@ test('focus has a stable inner ring and a pulsing halo that respects reduced mot
     () =>
       !(window as unknown as { __vectide: { intro: { active: boolean } } }).__vectide.intro.active,
   );
-  const focused = page.locator('[data-track="1"]');
+  const focused = page.locator('#course [value="1"]');
   await expect(focused).toBeFocused();
   await expect(focused).toHaveCSS('outline-style', 'solid');
   await expect(focused).toHaveCSS('outline-width', '3px');

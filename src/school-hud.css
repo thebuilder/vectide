@@ -1,0 +1,133 @@
+#school-card {
+  position: fixed;
+  z-index: 6;
+  top: max(24px, env(safe-area-inset-top));
+  left: 50%;
+  width: min(460px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  padding: 12px 16px 14px;
+  color: #e9f6f1;
+  background: #07171eed;
+  border: 1px solid #a0b4ad55;
+}
+#school-card header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+#school-card h2 {
+  margin: 0;
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1.1;
+}
+#school-count {
+  font-size: 13px;
+  color: #92a69d;
+  font-variant-numeric: tabular-nums;
+}
+#school-card #school-skip {
+  width: auto;
+  min-height: 0;
+  margin: -6px -8px -6px auto;
+  padding: 10px 8px;
+  font-size: 13px;
+}
+#school-cue {
+  min-height: 44px;
+  margin: 6px 0 10px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+#school-cue kbd {
+  display: inline-block;
+  padding: 1px 7px;
+  font:
+    700 0.86em/1.35 'Roboto',
+    Arial,
+    sans-serif;
+  color: #07171e;
+  background: var(--phosphor);
+  border: 0;
+}
+#school-card[data-kind='now'] {
+  border-color: var(--phosphor);
+}
+#school-card[data-kind='now'] #school-cue {
+  font-size: 24px;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 44px;
+}
+#school-card[data-kind='done'] {
+  border-color: var(--phosphor);
+  background: #0f3a33f2;
+}
+#school-card[data-kind='done'] #school-cue {
+  font-size: 24px;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 44px;
+  color: var(--phosphor);
+}
+.school-steps {
+  display: flex;
+  gap: 4px;
+}
+.school-steps i {
+  flex: 1;
+  height: 4px;
+  background: linear-gradient(
+    90deg,
+    var(--phosphor) calc(var(--done, 0) * 100%),
+    #ffffff26 calc(var(--done, 0) * 100%)
+  );
+}
+/* The school has no laps, positions or splits, and its card replaces the control reminder. */
+.schooling :is(.race-top, .race-help, #lap-split, #start-tip, .wordmark) {
+  display: none;
+}
+.schooling .notice {
+  top: 172px;
+}
+/* The card names the item, and small screens have no room for both. */
+@media (max-width: 700px), (max-height: 500px) {
+  .schooling #item-hud {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  #school-card:is([data-kind='now'], [data-kind='done']) #school-cue {
+    font-size: 20px;
+  }
+  #school-card {
+    top: calc(max(16px, env(safe-area-inset-top)) + 58px);
+  }
+  .schooling .notice {
+    top: 220px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  /* The card already says that it worked, right where the trick name would be. */
+  .schooling #stunt-hud {
+    display: none;
+  }
+  #school-card {
+    top: max(8px, env(safe-area-inset-top));
+    width: min(420px, calc(100vw - 300px));
+    padding: 8px 14px 10px;
+  }
+  #school-cue {
+    min-height: 40px;
+    margin: 4px 0 8px;
+    font-size: 14px;
+  }
+  #school-card:is([data-kind='now'], [data-kind='done']) #school-cue {
+    font-size: 20px;
+    line-height: 40px;
+  }
+  .schooling .notice {
+    top: 118px;
+  }
+}

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openGame } from './open';
 
 for (const kind of [1, 2])
   for (const target of ['ramp', 'tower', 'shore'])
@@ -14,7 +15,7 @@ for (const kind of [1, 2])
           body: (await response.text()) + '\nwindow.__testEngine=engine;',
         });
       });
-      await page.goto('/');
+      await openGame(page);
       await page.locator('#open-setup').click();
       await page.locator('#start').click();
       await page.waitForFunction(() => (window as any).__vectide.state === 'racing');

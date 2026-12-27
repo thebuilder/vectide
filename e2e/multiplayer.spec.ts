@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openGame } from './open';
 import { PeerServer } from 'peer';
 import type { Server } from 'node:http';
 import type { Room } from '../src/multiplayer/room';
@@ -25,8 +26,8 @@ test.afterAll(async () => {
 });
 const state = (page: Page) =>
   page.evaluate(() => (window as unknown as { __vectide: Snapshot }).__vectide);
-async function openOnline(page: Page, action = 'HOST') {
-  await page.goto('/');
+async function openOnline(page: Page, action = 'HOST ONLINE') {
+  await openGame(page);
   await page.getByRole('button', { name: action, exact: true }).click();
 }
 
@@ -50,30 +51,30 @@ test('two rendered racers join, sync course and countdown, drive, open menu and 
     expect(leaveButton!.y).toBe(sharePanel!.y);
     const code = await host.locator('#room-code').inputValue();
     await expect(host.getByRole('button', { name: 'START RACE', exact: true })).toBeDisabled();
-    await openOnline(guest, 'JOIN');
+    await openOnline(guest, 'JOIN ONLINE');
     await guest.getByLabel('Racer name').fill('<img src=x>');
     await guest.getByLabel('Room code', { exact: true }).fill(code);
     await guest.getByRole('button', { name: 'JOIN ROOM' }).click();
-    await expect(host.locator('#room-count')).toHaveText('2 RACERS');
+    await expect(host.locator('#room-count')).toHaveText('2 racers');
     await expect(host.locator('#room-racers')).toContainText('<img src=x>');
     await expect(host.locator('#room-racers img')).toHaveCount(0);
     await expect.poll(async () => (await state(host)).state).toBe('lobby');
     await expect.poll(async () => (await state(guest)).racers.length).toBe(2);
     await guest.getByLabel('Your name').fill('WAVE RUNNER');
     await guest.getByLabel('Your name').press('Enter');
-    await guest.getByRole('button', { name: 'Gold', exact: true }).click();
+    await guest.getByRole('radio', { name: 'Gold', exact: true }).click();
     await expect(host.locator('#room-racers')).toContainText('WAVE RUNNER');
     await expect.poll(async () => (await state(host)).racers[1].color).toBe('#ffbc57');
-    await expect(guest.getByRole('button', { name: 'Gold', exact: true })).toHaveAttribute(
-      'aria-pressed',
+    await expect(guest.getByRole('radio', { name: 'Gold', exact: true })).toHaveAttribute(
+      'aria-checked',
       'true',
     );
     await host.getByLabel('Your name').fill('HOST');
     await host.getByLabel('Your name').press('Enter');
     await expect(guest.locator('#room-racers')).toContainText('HOST');
-    await host.locator('[data-room-track="1"]').click();
-    await expect(guest.locator('[data-room-track="1"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(guest.locator('[data-room-track="1"]')).toBeDisabled();
+    await host.locator('#room-course [value="1"]').click();
+    await expect(guest.locator('#room-course [value="1"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(guest.locator('#room-course [value="1"]')).toBeDisabled();
     await host.screenshot({ path: 'artifacts/multiplayer-lobby.png' });
     await host.getByRole('button', { name: 'START RACE', exact: true }).click();
     await expect(host.locator('#hud')).toBeVisible();
@@ -98,24 +99,24 @@ test('two rendered racers join, sync course and countdown, drive, open menu and 
     await expect(guest.locator('#pause-note')).toContainText('keeps running');
     const time = (await state(guest)).time;
     await expect.poll(async () => (await state(guest)).time).toBeGreaterThan(time + 0.15);
-    await guest.getByRole('button', { name: 'KEEP RIDING' }).click();
+    await guest.getByRole('button', { name: 'RESUME' }).click();
     await guest.keyboard.press('r');
     await expect.poll(async () => (await state(host)).racers[1].recovered).toBe(true);
     await guest.screenshot({ path: 'artifacts/multiplayer-race.png' });
     await guest.keyboard.press('Escape');
     await guest.getByRole('button', { name: 'LEAVE RACE', exact: true }).click();
     await expect(guest.locator('#menu')).toBeVisible();
-    await expect(host.locator('#online-race-status')).toContainText('1 DISCONNECTED');
+    await expect(host.locator('#online-race-status')).toContainText('1 disconnected');
     await host.keyboard.press('Escape');
     await host.getByRole('button', { name: 'RETURN TO LOBBY', exact: true }).click();
     // The room survives the race, and a departed guest can rejoin the same code.
     await expect(host.locator('#online-lobby')).toBeVisible();
     const next = await host.locator('#room-code').inputValue();
     expect(next).toBe(code);
-    await guest.getByRole('button', { name: 'JOIN', exact: true }).click();
+    await guest.getByRole('button', { name: 'JOIN ONLINE', exact: true }).click();
     await guest.getByLabel('Room code', { exact: true }).fill(next);
     await guest.getByRole('button', { name: 'JOIN ROOM' }).click();
-    await expect(host.locator('#room-count')).toHaveText('2 RACERS');
+    await expect(host.locator('#room-count')).toHaveText('2 racers');
     await host.getByRole('button', { name: 'Leave room' }).click();
     await expect(guest.locator('#online-status')).toContainText('host');
     expect(errors).toEqual([]);
@@ -152,7 +153,7 @@ test('twelve real WebRTC clients race, reject a thirteenth and late joins, and d
         }),
       ),
     );
-    await expect(host.locator('#room-count')).toHaveText('12 RACERS');
+    await expect(host.locator('#room-count')).toHaveText('12 racers');
     await clients[11].evaluate((code) => room.open(false, 'THIRTEEN', code), code);
     await expect.poll(() => clients[11].evaluate(() => window.error)).toContain('full');
     await host.bringToFront();
@@ -204,7 +205,7 @@ test('twelve real WebRTC clients race, reject a thirteenth and late joins, and d
     await clients[11].evaluate((code) => room.open(false, 'LATE', code), code);
     await expect.poll(() => clients[11].evaluate(() => window.error)).toContain('already started');
     await clients[10].evaluate(() => room.close());
-    await expect(host.locator('#online-race-status')).toContainText('1 DISCONNECTED');
+    await expect(host.locator('#online-race-status')).toContainText('1 disconnected');
     await host.close();
     await expect
       .poll(() => clients[0].evaluate(() => window.error), { timeout: 10000 })
@@ -226,7 +227,7 @@ test('phone menu exposes host and join without scrolling and opens a water lobby
   });
   const page = await context.newPage();
   try {
-    await page.goto('/');
+    await openGame(page);
     for (const size of [
       { width: 375, height: 667 },
       { width: 320, height: 568 },
@@ -241,12 +242,9 @@ test('phone menu exposes host and join without scrolling and opens a water lobby
       expect(await page.locator('#menu').evaluate((el) => el.scrollTop)).toBe(0);
     }
     await page.setViewportSize({ width: 375, height: 667 });
-    await expect(page.locator('.wordmark')).toBeVisible();
-    const logoSize = await page
-      .locator('.wordmark')
-      .evaluate((el) => getComputedStyle(el).fontSize);
+    await expect(page.getByRole('heading', { name: 'Vectide' })).toBeVisible();
     await page.screenshot({ path: 'artifacts/multiplayer-menu-mobile.png' });
-    await page.getByRole('button', { name: 'JOIN', exact: true }).tap();
+    await page.getByRole('button', { name: 'JOIN ONLINE', exact: true }).tap();
     await expect(page.getByLabel('Room code', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Racer name', { exact: true })).toHaveValue('');
     await expect(page.getByLabel('Racer name', { exact: true })).toHaveAttribute(
@@ -254,14 +252,14 @@ test('phone menu exposes host and join without scrolling and opens a water lobby
       'RACER',
     );
     await page.locator('#cancel-online').tap();
-    await page.getByRole('button', { name: 'HOST', exact: true }).tap();
+    await page.getByRole('button', { name: 'HOST ONLINE', exact: true }).tap();
     await expect(page.locator('#online-lobby')).toBeVisible();
     await expect.poll(async () => (await state(page)).state).toBe('lobby');
     await expect(page.getByLabel('Your name')).toHaveValue('');
     await expect(page.getByLabel('Your name')).toHaveCSS('user-select', 'text');
     await expect(page.getByLabel('Your name')).toHaveAttribute('placeholder', 'RACER 1');
     await expect(page.locator('#room-racers')).toContainText('RACER 1');
-    await page.getByRole('button', { name: 'Gold', exact: true }).tap();
+    await page.getByRole('radio', { name: 'Gold', exact: true }).tap();
     await expect(page.getByLabel('Your name')).toHaveValue('');
     for (const id of ['room-code', 'leave-room', 'profile-name', 'room-courses', 'start-room']) {
       const box = await page.locator(`#${id}`).boundingBox();
@@ -312,10 +310,7 @@ test('phone menu exposes host and join without scrolling and opens a water lobby
     await page.getByRole('button', { name: 'Leave room' }).tap();
     await expect(page.locator('#menu')).toBeVisible();
     expect((await state(page)).state).toBe('menu');
-    await expect(page.locator('.wordmark')).toBeVisible();
-    expect(await page.locator('.wordmark').evaluate((el) => getComputedStyle(el).fontSize)).toBe(
-      logoSize,
-    );
+    await expect(page.getByRole('heading', { name: 'Vectide' })).toBeVisible();
   } finally {
     await context.close();
   }
@@ -334,15 +329,16 @@ test('lobby free ride synchronizes riders and moves everyone to a fresh race', a
     await openOnline(host);
     await expect(host.locator('#online-lobby')).toBeVisible();
     const code = await host.locator('#room-code').inputValue();
-    await openOnline(guest, 'JOIN');
+    await openOnline(guest, 'JOIN ONLINE');
     await guest.getByLabel('Room code', { exact: true }).fill(code);
     await guest.getByRole('button', { name: 'JOIN ROOM' }).click();
-    await expect(guest.locator('#room-count')).toHaveText('2 RACERS');
+    await expect(guest.locator('#room-count')).toHaveText('2 racers');
     await host.locator('#room-pickups').click();
-    await expect(guest.locator('#room-pickups')).toHaveAttribute('aria-pressed', 'false');
+    await expect(host.locator('#room-pickups')).toHaveAttribute('aria-checked', 'false');
+    await expect(guest.locator('#room-pickups')).toHaveAttribute('aria-checked', 'false');
     await expect(guest.locator('#room-pickups')).toBeDisabled();
     await host.locator('#room-pickups').click();
-    await expect(guest.locator('#room-pickups')).toHaveAttribute('aria-pressed', 'true');
+    await expect(guest.locator('#room-pickups')).toHaveAttribute('aria-checked', 'true');
     const music = () =>
       guest.evaluate(
         () =>
@@ -390,7 +386,7 @@ test('lobby free ride synchronizes riders and moves everyone to a fresh race', a
     await guest.getByLabel('Your name').fill('PRACTICED');
     await guest.getByLabel('Your name').press('Enter');
     await expect(host.locator('#room-racers')).toContainText('PRACTICED');
-    await host.locator('[data-room-track="1"]').click();
+    await host.locator('#room-course [value="1"]').click();
     await guest.getByRole('button', { name: 'FREE RIDE', exact: true }).click();
     await expect.poll(async () => (await state(guest)).state).toBe('freeride');
     expect((await music()).song).toBe('Horizon Lane');
@@ -506,10 +502,10 @@ test('rider labels follow interpolated craft on every rendered frame', async ({ 
     await openOnline(host);
     await expect(host.locator('#online-lobby')).toBeVisible();
     const code = await host.locator('#room-code').inputValue();
-    await openOnline(guest, 'JOIN');
+    await openOnline(guest, 'JOIN ONLINE');
     await guest.getByLabel('Room code', { exact: true }).fill(code);
     await guest.getByRole('button', { name: 'JOIN ROOM' }).click();
-    await expect(guest.locator('#room-count')).toHaveText('2 RACERS');
+    await expect(guest.locator('#room-count')).toHaveText('2 racers');
     await expect(guest.getByLabel('Your name')).toHaveValue('');
     await expect(guest.getByLabel('Your name')).toHaveAttribute('placeholder', 'RACER 2');
     await expect(guest.locator('#room-racers')).toContainText('RACER 1');
@@ -593,11 +589,11 @@ test('finishers keep riding, live results fill in, and the host returns everyone
     await expect(host.locator('#online-lobby')).toBeVisible();
     await expect(host.locator('#room-code')).toHaveValue(/^[A-Z2-9]{8}$/);
     const code = await host.locator('#room-code').inputValue();
-    await openOnline(guest, 'JOIN');
+    await openOnline(guest, 'JOIN ONLINE');
     await guest.getByLabel('Racer name').fill('FINISHER');
     await guest.getByLabel('Room code', { exact: true }).fill(code);
     await guest.getByRole('button', { name: 'JOIN ROOM' }).click();
-    await expect(host.locator('#room-count')).toHaveText('2 RACERS');
+    await expect(host.locator('#room-count')).toHaveText('2 racers');
     await host.getByRole('button', { name: 'START RACE', exact: true }).click();
     await expect.poll(async () => (await state(guest)).state).toBe('racing');
     const finish = async (id: number) =>
@@ -622,7 +618,7 @@ test('finishers keep riding, live results fill in, and the host returns everyone
     await finish(0);
     await expect(host.locator('#results')).toBeVisible({ timeout: 5000 });
     await expect(host.locator('#race-results li')).toHaveCount(2);
-    await expect(host.locator('[data-racer="1"] strong')).toHaveText('RACING');
+    await expect(host.locator('[data-racer="1"] strong')).toHaveText('Racing');
     const hostTime = await host.locator('[data-racer="0"] strong').textContent();
     await finish(1);
     await expect(guest.locator('#results')).toBeVisible({ timeout: 5000 });
@@ -641,7 +637,7 @@ test('finishers keep riding, live results fill in, and the host returns everyone
       await expect(page.locator('#online-lobby')).toBeVisible();
       await expect(page.locator('#results')).not.toBeVisible();
       await expect(page.locator('#room-code')).toHaveValue(code);
-      await expect(page.locator('#room-count')).toHaveText('2 RACERS');
+      await expect(page.locator('#room-count')).toHaveText('2 racers');
       await expect(page.locator('#room-racers')).toContainText('FINISHER');
     }
     await host.getByRole('button', { name: 'START RACE', exact: true }).click();
@@ -688,7 +684,7 @@ test('copied room links join directly and failed clipboard writes expose the ful
     await expect(guest.locator('#online-lobby')).toBeVisible();
     await expect(guest.locator('#online-dialog')).not.toBeVisible();
     await expect(guest.locator('#room-code')).toHaveValue(code);
-    await expect(host.locator('#room-count')).toHaveText('2 RACERS');
+    await expect(host.locator('#room-count')).toHaveText('2 racers');
     expect(new URL(guest.url()).searchParams.has('join')).toBe(false);
     await guest.getByLabel('Your name').fill('INVITED');
     await guest.getByLabel('Your name').press('Enter');
@@ -699,9 +695,10 @@ test('copied room links join directly and failed clipboard writes expose the ful
     await guest.goto(`${baseURL}${invitation.pathname}${invitation.search}`);
     await expect(guest.locator('#online-lobby')).toBeVisible();
     await expect(guest.locator('#room-code')).toHaveValue(code);
-    await expect(host.locator('#room-count')).toHaveText('2 RACERS');
+    await expect(host.locator('#room-count')).toHaveText('2 racers');
     await guest.getByRole('button', { name: 'Leave room' }).click();
     await guest.reload();
+    await guest.locator('#title-gate').click();
     await expect(guest.locator('#menu-home')).toBeVisible();
     await expect(guest.locator('#online-dialog')).not.toBeVisible();
     await host.evaluate(() => {
@@ -778,7 +775,7 @@ for (const updated of ['host', 'guest', 'legacy host'] as const) {
         { timeout: 12000 },
       );
       await expect(guest.locator('#join-room')).toBeVisible();
-      await expect(host.locator('#room-count')).toHaveText('1 RACER');
+      await expect(host.locator('#room-count')).toHaveText('1 racer');
       await expect(host.locator('#start-room')).toBeDisabled();
     } finally {
       await hostContext.close();
@@ -809,10 +806,10 @@ test('continuous flip controls and rendered rotation reach the other racer', asy
     await openOnline(host);
     await expect(host.locator('#online-lobby')).toBeVisible();
     const code = await host.locator('#room-code').inputValue();
-    await openOnline(guest, 'JOIN');
+    await openOnline(guest, 'JOIN ONLINE');
     await guest.getByLabel('Room code', { exact: true }).fill(code);
     await guest.getByRole('button', { name: 'JOIN ROOM' }).click();
-    await expect(host.locator('#room-count')).toHaveText('2 RACERS');
+    await expect(host.locator('#room-count')).toHaveText('2 racers');
     await host.getByRole('button', { name: 'START RACE', exact: true }).click();
     await expect.poll(async () => (await state(host)).state).toBe('racing');
     await expect.poll(async () => (await state(guest)).state).toBe('racing');

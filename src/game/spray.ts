@@ -171,7 +171,42 @@ export class VoxelSpray {
       this.object.setColorAt(i, n % 4 ? this.white : this.blue);
     }
   }
-  /** A small surface trail for swimmers, without a hull's powered spray. */
+  /** Water running off a body in the air. It keeps part of the body's speed and falls behind. */
+  drip(x: number, y: number, z: number, vx: number, vz: number) {
+    const i = this.cursor++ % this.capacity,
+      j = i * 3;
+    this.foam[i] = 0;
+    this.life[i] = 0.35 + Math.random() * 0.3;
+    this.sizes[i] = 0.05 + Math.random() * 0.07;
+    this.positions[j] = x + (Math.random() - 0.5) * 0.4;
+    this.positions[j + 1] = y;
+    this.positions[j + 2] = z + (Math.random() - 0.5) * 0.4;
+    this.velocities[j] = vx * 0.7 + (Math.random() - 0.5) * 1.2;
+    this.velocities[j + 1] = Math.random() * 1.5;
+    this.velocities[j + 2] = vz * 0.7 + (Math.random() - 0.5) * 1.2;
+    this.object.setColorAt(i, this.white);
+  }
+  /** Heavy water thrown straight up by a blast, falling back over about two seconds. */
+  column(x: number, y: number, z: number) {
+    for (let n = 0; n < 110; n++) {
+      const i = this.cursor++ % this.capacity,
+        j = i * 3;
+      const theta = Math.random() * Math.PI * 2,
+        rise = Math.random();
+      this.foam[i] = 0;
+      this.life[i] = 0.8 + rise * 1.1;
+      this.sizes[i] = 0.2 + Math.random() * 0.5;
+      this.positions[j] = x + Math.sin(theta) * Math.random();
+      this.positions[j + 1] = y;
+      this.positions[j + 2] = z + Math.cos(theta) * Math.random();
+      const out = (1 - rise) * 4.5;
+      this.velocities[j] = Math.sin(theta) * out;
+      this.velocities[j + 1] = 6 + rise * 13;
+      this.velocities[j + 2] = Math.cos(theta) * out;
+      this.object.setColorAt(i, this.white);
+    }
+  }
+  /** A small surface trail for swimmers and torpedoes, without a hull's powered spray. */
   foamTrail(x: number, z: number, vx: number, vz: number) {
     const speed = Math.max(1, Math.hypot(vx, vz));
     for (let n = 0; n < 2; n++) {

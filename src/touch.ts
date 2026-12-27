@@ -72,10 +72,6 @@ export class TouchControls {
   }
   sync(snapshot: Snapshot) {
     const { state, player, track, time, speed, missed } = snapshot;
-    this.root.querySelector<HTMLElement>('[data-touch-key="item"]')!.hidden =
-      state !== 'racing' || !player.item;
-    this.root.querySelector<HTMLButtonElement>('[data-touch-key="item"]')!.disabled =
-      player.itemReadyIn > 0;
     const mounted = player.recovery.phase === 'riding';
     const riding = state === 'racing' || state === 'freeride';
     const stalled =
