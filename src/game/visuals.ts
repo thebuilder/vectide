@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type { MusicSpectrum, Spectrum } from './spectrum';
 import { MusicWater } from './music-water';
-import { batchStatic } from './batch';
+import { batchStatic, batchSteps } from './batch';
 import { CELL, waterHeight, type WaterProfile } from './water';
 import {
   createFarWaterMaterial,
@@ -14,7 +14,8 @@ import { type Track } from './tracks';
 import { type Racer } from './physics';
 
 import { box, dark, glowing, outlined } from './geometry';
-import { addTerrain } from './terrain-visuals';
+import { finish, type Steps } from './steps';
+import { terrainSteps } from './terrain-visuals';
 import { createDolphins } from './dolphins';
 import { createCargoBoat } from './cargo-boat';
 import { createLightDragon } from './light-dragon';
@@ -50,7 +51,11 @@ export interface World {
   ) => void;
   dispose: () => void;
 }
-export function createWorld(track: Track): World {
+/** Every course uses the same sea grid, so it is built and uploaded once. */
+const seaGrid = new T.PlaneGeometry(1536, 1536, 1536 / CELL, 1536 / CELL).rotateX(-Math.PI / 2);
+
+export const createWorld = (track: Track) => finish(worldSteps(track));
+export function* worldSteps(track: Track): Steps<World> {
   const group = new T.Group(),
     ramps = new T.Group(),
     gates: T.Group[] = [],
@@ -61,9 +66,7 @@ export function createWorld(track: Track): World {
   group.add(sky);
   const musicWater = new MusicWater();
   const waterMaterial = createWaterMaterial(track, musicWater);
-  const waterGeo = new T.PlaneGeometry(1536, 1536, 1536 / CELL, 1536 / CELL);
-  waterGeo.rotateX(-Math.PI / 2);
-  const water = new T.Mesh(waterGeo, waterMaterial);
+  const water = new T.Mesh(seaGrid, waterMaterial);
   water.frustumCulled = false;
   water.renderOrder = -1;
   group.add(water);
@@ -74,8 +77,9 @@ export function createWorld(track: Track): World {
   farWater.position.y = -4;
   group.add(farWater);
   const checkpointPosts: ReturnType<typeof createCheckpointPost>[][] = [];
+  yield;
   // The course is marked along both banks, leaving the middle open for racing lines.
-  (track.practiceRadius ? [] : track.gates).forEach((g, i) => {
+  for (const [i, g] of (track.practiceRadius ? [] : track.gates).entries()) {
     const gate = new T.Group();
     gate.position.set(g.x, 0, g.z);
     const posts = [-1, 1].map((side) => {
@@ -160,7 +164,8 @@ export function createWorld(track: Track): World {
     gate.add(marker);
     gates.push(gate);
     group.add(gate);
-  });
+    yield;
+  }
   const decks = track.ramps.map((r) => {
     const geo = new T.BufferGeometry();
     const w = r.width / 2,
@@ -195,8 +200,10 @@ export function createWorld(track: Track): World {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  turbines.push(...addTerrain(group, track));
+  turbines.push(...(yield* terrainSteps(group, track)));
+  yield;
   addCourseGuidance(group, track);
+  yield;
   // Skyline and angular mountains frame the course, well beyond the racing water.
   const skylineCount = track.id === 'harbor' ? 22 : track.id === 'palms' ? 5 : 8;
   for (let i = 0; i < skylineCount; i++) {
@@ -301,8 +308,10 @@ export function createWorld(track: Track): World {
       }
     }
   } else addLandmarks(group, track);
+  yield;
   const musicVisuals = createMusicVisuals(track);
   group.add(musicVisuals.group);
+  yield;
   // Each course has its own showpiece.
   const dolphins = track.id === 'palms' ? createDolphins(track) : undefined;
   const dragon = track.id === 'harbor' ? createLightDragon(track) : undefined;
@@ -315,8 +324,9 @@ export function createWorld(track: Track): World {
   if (lightning) moving.push(lightning.object);
   if (moving.length) group.add(...moving);
   let flash = 0;
+  yield;
   batchStatic(ramps, []);
-  batchStatic(group, [water, ramps, ...gates, ...turbines, ...moving, musicVisuals.group]);
+  yield* batchSteps(group, [water, ramps, ...gates, ...turbines, ...moving, musicVisuals.group]);
   if (dolphins) group.add(dolphins.waterEffects);
   const pulseMaterials = new Map<T.MeshStandardMaterial, number>();
   const outlines = new Map<T.LineBasicMaterial, { color: T.Color; opacity: number }>();
@@ -414,6 +424,7 @@ export function createWorld(track: Track): World {
           });
         }
       });
+      geometries.delete(seaGrid);
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
     },

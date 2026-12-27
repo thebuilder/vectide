@@ -4,6 +4,7 @@ import type { Track } from './tracks';
 import { box, dark, glowing } from './geometry';
 import { createBeachPlants, createPalm } from './palm';
 import { loft, panel } from './modeling';
+import { finish, type Steps } from './steps';
 import { islandGeometry } from './island-geometry';
 
 function quayGeometry(land: Landform) {
@@ -22,10 +23,12 @@ function quayGeometry(land: Landform) {
   return geo;
 }
 
+export const addTerrain = (parent: T.Group, track: Track) => finish(terrainSteps(parent, track));
 /** Course-owned outlines are also the visible bank edges. The lower ring forms the shore slope. */
-export function addTerrain(parent: T.Group, track: Track): T.Group[] {
+export function* terrainSteps(parent: T.Group, track: Track): Steps<T.Group[]> {
   const turbines: T.Group[] = [];
   for (const [index, land] of track.land.entries()) {
+    yield;
     const radius = Math.min(
       ...land.outline.map((p, i) => {
         const q = land.outline[(i + 1) % land.outline.length];
@@ -94,7 +97,8 @@ export function addTerrain(parent: T.Group, track: Track): T.Group[] {
       const ground = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0));
       // Walk each shoreline at roughly seven metre intervals.
       let patch = 0;
-      land.outline.forEach((start, edge) => {
+      for (const [edge, start] of land.outline.entries()) {
+        yield;
         const end = land.outline[(edge + 1) % land.outline.length];
         const span = Math.hypot(end.x - start.x, end.z - start.z);
         const count = Math.ceil(span / 7);
@@ -146,7 +150,7 @@ export function addTerrain(parent: T.Group, track: Track): T.Group[] {
             );
           }
         }
-      });
+      }
     }
     if (land.kind === 'dock' && land.name !== 'Inner basin cross-quay') {
       const long =

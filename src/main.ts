@@ -252,7 +252,7 @@ function showRace() {
   document.body.classList.add('playing');
   $('start').blur();
 }
-const ghostKey = () => `vectide:ghost:${courseVersion(engine.track.id)}:${engine.track.id}`;
+const ghostKey = () => `vectide:ghost:${courseVersion(engine.course.id)}:${engine.course.id}`;
 function readGhost() {
   try {
     return parseGhost(localStorage.getItem(ghostKey()));
@@ -279,7 +279,7 @@ function start() {
 /** Each cup race loads its own course. */
 function startRound() {
   const track = TRACKS[cup!.round];
-  if (engine.track !== track) engine.selectTrack(cup!.round);
+  if (engine.course !== track) engine.selectTrack(cup!.round);
   start();
 }
 function again() {
@@ -310,7 +310,7 @@ function menu(screen: 'home' | 'setup' = 'setup') {
   clearFinishPresentation();
   document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
   engine.menu();
-  if (engine.track !== TRACKS[selectedTrack]) engine.selectTrack(selectedTrack);
+  if (engine.course !== TRACKS[selectedTrack]) engine.selectTrack(selectedTrack);
   $('menu').hidden = false;
   $('hud').hidden = true;
   $('pause').hidden = true;
