@@ -179,7 +179,7 @@ export function setupMultiplayer(
     el('online-title').textContent = 'Creating a room';
     show();
     void engine.audio.enter();
-    room.track = TRACKS.indexOf(engine.track);
+    room.track = TRACKS.indexOf(engine.course);
     void room.open(true, name);
   };
   button('join-online').onclick = () => {

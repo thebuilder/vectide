@@ -37,7 +37,8 @@ import {
   secondsBehind,
   angle,
 } from './physics';
-import { createWorld, type World } from './visuals';
+import { CourseLoader } from './course-loader';
+import type { World } from './visuals';
 import { VoxelSpray } from './spray';
 import { rivalDrive, rivalEffort } from './rival-pace';
 import { launch, LaunchTimer, rivalLaunch } from './launch';
@@ -55,6 +56,8 @@ import { RaceAudio } from './audio';
 import { ItemSoundEvents } from './item-sound-events';
 
 const EXPOSURE = 1.05;
+/** How long a course takes to draw itself in on the menu. */
+const SWITCH_SECONDS = 2;
 export type Mode = 'race' | 'trial' | 'school';
 export type State = 'menu' | 'lobby' | 'freeride' | 'countdown' | 'racing' | 'paused' | 'finished';
 export interface Snapshot {
@@ -161,10 +164,24 @@ export class Engine {
   private resumeState: State = 'racing';
   private camTarget = new T.Vector3();
   private frameId = 0;
+  /** The title's opening, which also stages the interface. */
   private intro?: ScanIntro;
+  /** The same effect, quicker, each time the menu shows another course. */
+  private scan?: ScanIntro;
+  private courses: CourseLoader;
+  private wanted?: Track;
+  /** The course on show, or the one about to be. */
+  get course() {
+    return this.wanted ?? this.track;
+  }
   private introReduced = matchMedia('(prefers-reduced-motion: reduce)');
-  replayIntro() {
+  private stopScan() {
     this.intro?.finish();
+    this.scan?.finish();
+    this.scan = undefined;
+  }
+  replayIntro() {
+    this.stopScan();
     this.world.ramps.visible = this.state !== 'menu';
     this.world.gates.forEach((g) => {
       g.visible = this.state !== 'menu';
@@ -218,6 +235,12 @@ export class Engine {
     const fill = new T.DirectionalLight(0x82c8e6, 0.9);
     fill.position.set(-500, 250, -350);
     this.scene.add(fill);
+    this.courses = new CourseLoader(
+      this.renderer,
+      this.scene.children.filter((o) => o instanceof T.Light),
+      new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType }),
+      [this.rain.object],
+    );
     this.world = this.buildWorld();
     this.scene.add(
       this.world.group,
@@ -446,12 +469,30 @@ export class Engine {
     this.intro?.finish();
     this.resetRacers();
   }
+  /** The menu changes course as soon as the new one can appear without a hitch. */
   selectTrack(index: number) {
     this.audio.selectCourse(index);
-    this.loadTrack(TRACKS[index]);
+    const track = TRACKS[index];
+    if (this.state !== 'menu') this.loadTrack(track);
+    else this.wanted = track === this.track ? undefined : track;
+  }
+  private prepareCourses() {
+    if (this.state !== 'menu' && this.state !== 'lobby') return;
+    this.courses.step(this.wanted ? 8 : 4, this.track, this.wanted);
+    const drawing = this.wanted && this.courses.drawing(this.wanted);
+    if (!drawing) return;
+    this.loadTrack(this.wanted!);
+    this.scan = new ScanIntro(
+      this.scene,
+      this.reducedMotion.matches,
+      this.world,
+      [],
+      drawing,
+      SWITCH_SECONDS,
+    );
   }
   private buildWorld() {
-    const world = createWorld(this.track);
+    const world = this.courses.world(this.track);
     if (world.dolphins)
       world.dolphins.onSound = (sound, x, z) => {
         if (this.state !== 'menu')
@@ -464,18 +505,24 @@ export class Engine {
     return world;
   }
   private loadTrack(track: Track) {
-    this.intro?.finish();
+    this.stopScan();
+    this.wanted = undefined;
     this.scene.remove(this.world.group);
-    this.world.dispose();
+    if (!this.courses.keeps(this.track)) this.world.dispose();
     this.track = track;
     this.world = this.buildWorld();
     this.scene.add(this.world.group);
+    if (this.state === 'menu') {
+      // The craft waits at the same place off every coast, so only the scenery changes.
+      this.localSpout = new Spout(track);
+      return;
+    }
     this.time = 0;
     this.visualTime = 0;
     this.resetRacers();
   }
   showLobby(practice: NetworkRace, members: Member[]) {
-    this.intro?.finish();
+    this.stopScan();
     const state = practice.riding.has(practice.localSlot) ? 'freeride' : 'lobby';
     const changed = this.state !== state || this.network !== practice;
     const rebuild =
@@ -614,8 +661,9 @@ export class Engine {
   }
   private schoolLesson = '';
   start(mode: Mode) {
+    if (this.wanted) this.loadTrack(this.wanted);
     this.camera.clearViewOffset();
-    this.intro?.finish();
+    this.stopScan();
     this.school = undefined;
     this.audio.selectCourse(Math.max(0, TRACKS.indexOf(this.track)));
     this.audio.setScene('race');
@@ -1207,6 +1255,7 @@ export class Engine {
       p.boost > 0 ? p.boostPower - 1 : p.tow * 0.4,
     );
     this.intro?.update(dt);
+    this.scan?.update(dt);
     this.renderer.info.reset();
     this.composer.render();
     // The kick is for this frame only. Leaving it in place would feed it back into the chase view.
@@ -1219,19 +1268,21 @@ export class Engine {
       this.hudElapsed = 0;
       this.onUpdate(this.snapshot());
     }
+    this.prepareCourses();
     this.frameId = requestAnimationFrame(this.frame);
   };
   dispose() {
     this.wake.dispose();
     this.spray.dispose();
     cancelAnimationFrame(this.frameId);
-    this.intro?.finish();
+    this.stopScan();
     window.removeEventListener('resize', this.resize);
     window.removeEventListener('keydown', this.keyDown);
     window.removeEventListener('keyup', this.keyUp);
     window.removeEventListener('blur', this.blur);
     document.removeEventListener('visibilitychange', this.visibility);
-    this.world.dispose();
+    if (!this.courses.keeps(this.track)) this.world.dispose();
+    this.courses.dispose();
     this.pickupVisuals.dispose();
     this.speedPass.dispose();
     this.clearGhost();
