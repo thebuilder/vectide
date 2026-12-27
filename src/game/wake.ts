@@ -49,6 +49,12 @@ export class Wake {
         uniforms: { uMusic: { value: new T.Vector3() } },
         transparent: true,
         depthWrite: false,
+        // Overlapping trails keep the brighter foam. Alpha blending would stack a pack's wakes
+        // into a solid white sheet.
+        blending: T.CustomBlending,
+        blendEquation: T.MaxEquation,
+        blendSrc: T.OneFactor,
+        blendDst: T.OneFactor,
         side: T.DoubleSide,
         vertexShader: `
           attribute float opacity;
@@ -61,7 +67,13 @@ export class Wake {
             vOpacity=opacity;
             vAcross=across;
             vFlow=flow;
-            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+            vec4 view=modelViewMatrix*vec4(position,1.);
+            gl_Position=projectionMatrix*view;
+            // The trail is wider than a water facet and cuts through its folds. Test its
+            // depth slightly nearer the eye, without moving the foam on screen.
+            float away=length(view.xyz);
+            vec4 lifted=projectionMatrix*vec4(view.xyz*(1.-.38/max(away,1.)),1.);
+            gl_Position.z=lifted.z/lifted.w*gl_Position.w;
           }`,
         fragmentShader: `
           uniform vec3 uMusic;
@@ -93,13 +105,15 @@ export class Wake {
             float ridge = 1.-smoothstep(.015,.195,abs(crest));
             float jet = 1.-smoothstep(.025,.31,abs(vFlow.x+.18*(eddy-.5)));
             float feather = 1.-smoothstep(.76,1.,edge+.18*(.5-curl));
-            float foam = smoothstep(.455,.71,churn+.17*ridge+.125*jet);
+            // Old foam breaks up into patches and lets the sea back through.
+            float spent = .2*(1.-smoothstep(.1,.75,vOpacity));
+            float foam = smoothstep(.475+spent,.72+spent,churn+.17*ridge+.125*jet);
             float wash = (.17+.39*churn)*(.7+.3*ridge);
             vec3 color=mix(vec3(.016,.22,.28),vec3(.52,.84,.86),foam);
             color+=vec3(.1,.12,.1)*ridge*foam;
             color+=mix(vec3(.015,.1,.07),vec3(.08,.035,.1),uMusic.y)*uMusic.x*foam;
             color+=vec3(.035,.05,.06)*uMusic.z*smoothstep(.63,.8,churn);
-            gl_FragColor=vec4(color,vOpacity*mix(wash,.96,foam)*feather);
+            gl_FragColor=vec4(color*vOpacity*mix(wash*.8,.9,foam)*feather,1.);
           }`,
       }),
     );
@@ -134,7 +148,7 @@ export class Wake {
       index = 0;
     const write = (p: Point, across: number, tip: boolean) => {
       const age = Math.max(0, time - p.time),
-        width = 0.76 + age * (1.45 + p.pace * 1.1) + 0.65 * (1 - Math.exp(-age * 6)),
+        width = 0.76 + age * (1.05 + p.pace * 0.85) + 0.6 * (1 - Math.exp(-age * 6)),
         lateral = across * width,
         x = p.x + Math.cos(p.yaw) * lateral,
         z = p.z - Math.sin(p.yaw) * lateral;
@@ -147,7 +161,7 @@ export class Wake {
       this.flow[vertex * 2 + 1] = p.travel;
       const contact = tip ? 0 : Math.min(age / 0.045, 1);
       this.opacity[vertex++] =
-        contact * (2 - contact) * Math.pow(Math.max(0, 1 - age / LIFETIME), 1.15) * p.pace * 0.92;
+        contact * (2 - contact) * Math.pow(Math.max(0, 1 - age / LIFETIME), 1.4) * p.pace * 0.92;
     };
     for (const r of racers.slice(0, RIDERS)) {
       let trail = this.trails.get(r.id) ?? [];

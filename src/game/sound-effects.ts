@@ -28,6 +28,14 @@ export class SoundEffects {
     this.rush(680, 150, 0.24, 0.28 * strength);
     this.rush(3400, 850, 0.32 + strength * 0.55, 0.14 * strength, 0.095);
   }
+  /** Boost paid out by a landed trick. Pitch rises with its length. */
+  stunt(seconds: number) {
+    this.rush(500, 1500 + seconds * 500, 0.3 + seconds * 0.12, 0.16);
+    this.note(392, 392 * (1.25 + seconds * 0.2), 0.2, 0.05, 0.02, 'triangle');
+  }
+  threat() {
+    this.note(1240, 1180, 0.07, 0.05, 0, 'triangle');
+  }
   useItem(item: number) {
     switch (item) {
       case 1:

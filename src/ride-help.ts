@@ -20,7 +20,7 @@ export const rideHelp = `
     </dl>
     <p>Pull back near a wave crest to launch higher. In ordinary flight, leaning back briefly extends airtime at the cost of speed; leaning forward brings you down sooner. Release to settle, and match the next wave's slope for a smooth landing. Too far forward makes a shallow dive; too far back lands stern first and bounces.</p>
     <p>Waves and ramps launch the craft automatically. The stunt button enables rotations; it does not add a jump. During a stunt, hold a direction to keep rotating. Release it near upright to settle; the opposite direction brakes the rotation. Extra airtime allows multiple turns.</p>
-    <p>Stunts are optional. Land close to upright: imperfect flips lose speed, and spins keep their landing direction. Inverted or steep, hard landings can throw you off; your rider will swim back and remount.</p>
+    <p>A flip or full spin landed facing forward gives a short boost, longer for each extra turn and for a level landing. Imperfect flips lose speed, and spins keep their landing direction. Inverted or steep, hard landings can throw you off; your rider will swim back and remount.</p>
   </details>
   <button id="close-help" class="primary">GOT IT</button>
 </dialog>`;

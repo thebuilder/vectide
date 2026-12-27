@@ -229,7 +229,7 @@ it('uses position at collection and preserves held rewards when the racer takes 
   expect(r.item).toBe(5);
 });
 
-it('mines ride the displaced sea while torpedoes keep their depth through crests', () => {
+it('mines ride the displaced sea while torpedoes follow the swell and pass under weapon crests', () => {
   const { items } = setup();
   const mine = { id: 1, kind: 3, owner: 0, x: -100, z: -150, yaw: 0, age: 1, hit: 0 };
   items.state.effects = [{ ...mine, id: 2, kind: 5, z: -160, age: 0.5 }];
@@ -241,7 +241,9 @@ it('mines ride the displaced sea while torpedoes keep their depth through crests
     heights.push(height);
     expect(height - waterHeight(mine.x, mine.z, time, items.surface)).toBeCloseTo(0.7);
     for (const kind of [1, 2])
-      expect(projectileHeight({ ...mine, kind }, time, items.surface)).toBe(-0.35);
+      expect(projectileHeight({ ...mine, kind }, time, items.surface)).toBeCloseTo(
+        waterHeight(mine.x, mine.z, time, track) - 0.35,
+      );
   }
   expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(1);
 });

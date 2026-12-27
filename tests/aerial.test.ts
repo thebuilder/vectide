@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
 import { createRacer, stepRacer, updateProgress, recoverRacer } from '../src/game/physics';
-import { landAerial, stepAerial, cancelTrickSetup } from '../src/game/aerial';
+import {
+  landAerial,
+  stepAerial,
+  cancelTrickSetup,
+  stuntBoost,
+  STUNT_BOOST_POWER,
+} from '../src/game/aerial';
 import { beginRecovery } from '../src/game/recovery';
 import { TRACKS } from '../src/game/tracks';
 const track = { ...TRACKS[0], wave: 0, waveZones: [], land: [], obstacles: [], ramps: [] };
@@ -79,20 +85,22 @@ it('ignores trick input on the water', () => {
   expect(r.recovery.crashes).toBe(0);
 });
 
-it('rewards a completed flip once with a small boost along existing momentum', () => {
+it('rewards a completed flip once with a short engine boost', () => {
   const r = createRacer(track, 0);
-  Object.assign(r, { vx: 12, vz: 16 });
+  Object.assign(r, { vx: 12, vz: 16, yaw: Math.atan2(12, 16) });
   r.air.pitch = Math.PI * 2;
   landAerial(r, -5);
-  expect(Math.hypot(r.vx, r.vz)).toBeCloseTo(22);
-  expect(r.vx / r.vz).toBeCloseTo(12 / 16);
+  expect(Math.hypot(r.vx, r.vz)).toBeCloseTo(20);
+  expect(r.boost).toBeCloseTo(0.6);
+  expect(r.boostPower).toBe(STUNT_BOOST_POWER);
+  r.boost = 0;
   landAerial(r, -5);
-  expect(Math.hypot(r.vx, r.vz)).toBeCloseTo(22);
+  expect(r.boost).toBe(0);
 });
-it.each(['ordinary', 'spin', 'failed', 'finished'])('does not reward a %s landing', (kind) => {
+it.each(['ordinary', 'half spin', 'failed', 'finished'])('does not reward a %s landing', (kind) => {
   const r = createRacer(track, 0);
   r.vz = 20;
-  if (kind === 'spin') r.air.yaw = Math.PI * 2;
+  if (kind === 'half spin') r.air.yaw = Math.PI;
   if (kind === 'failed') {
     r.air.armed = true;
     r.air.pitch = Math.PI;
@@ -103,6 +111,24 @@ it.each(['ordinary', 'spin', 'failed', 'finished'])('does not reward a %s landin
   }
   landAerial(r, -5);
   expect(Math.hypot(r.vx, r.vz)).toBeLessThanOrEqual(20);
+  expect(r.boost).toBe(0);
+});
+it('pays more for each extra turn, less for a tilted or crooked landing, and caps the total', () => {
+  const [one, two, three] = [1, 2, 3].map((turns) => stuntBoost(turns, 0, 1));
+  expect(two - one).toBeGreaterThan(one);
+  expect(three).toBe(2.4);
+  expect(stuntBoost(9, 0, 1)).toBe(2.4);
+  expect(stuntBoost(1, 0.35, 1)).toBeCloseTo(one / 2);
+  expect(stuntBoost(1, 0, 0.7)).toBeLessThan(one / 2 + 0.01);
+  expect(stuntBoost(2, 0, -1)).toBe(0);
+});
+it('extends a stronger pickup boost without lowering its power', () => {
+  const r = createRacer(track, 0);
+  Object.assign(r, { vx: 0, vz: 20, yaw: 0, boost: 1, boostPower: 2 });
+  r.air.pitch = Math.PI * 2;
+  landAerial(r, -5);
+  expect(r.boostPower).toBe(2);
+  expect(r.boost).toBeCloseTo(1.3);
 });
 
 const input = (trick: number) => ({ throttle: 1, steer: 0, brake: 0, lean: 0, trick });

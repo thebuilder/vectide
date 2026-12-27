@@ -1,0 +1,20 @@
+#threat {
+  position: fixed;
+  z-index: 4;
+  left: calc(50% + var(--side, 0) * 30vw);
+  bottom: calc(9% + var(--rise, 0) * 52%);
+  width: 46px;
+  height: 46px;
+  margin: 0 0 0 -23px;
+  color: #ff3b4f;
+  pointer-events: none;
+  opacity: calc(0.55 + var(--near, 0) * 0.45);
+  transform: rotate(var(--turn, 0rad)) scale(calc(0.75 + var(--near, 0) * 0.6));
+  filter: drop-shadow(0 0 1px #020b12) drop-shadow(0 2px 3px #020b12);
+}
+#threat[hidden] {
+  display: none;
+}
+body[data-input='touch'] #threat {
+  bottom: calc(34% + var(--rise, 0) * 30%);
+}

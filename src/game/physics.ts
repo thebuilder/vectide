@@ -4,6 +4,8 @@ import { calculateHandling } from './handling';
 import { createAerialState, stepAerial, landAerial, type AerialState } from './aerial';
 import { createRecoveryState, stepRecovery, type RecoveryState } from './recovery';
 import { hullPoints, polygonContact } from './hull-contact';
+import { deflect, spin } from './deflection';
+import { aiStunt } from './ai-stunts';
 import { collideTerrain } from './terrain-collision';
 import { createRiderLoad, stepRiderLoad, type RiderLoad } from './rider-load';
 import { collideRampWalls } from './ramp-collision';
@@ -37,6 +39,7 @@ export interface Racer {
   roll: number;
   pitchVelocity: number;
   rollVelocity: number;
+  yawVelocity: number;
   steer: number;
   lean: number;
   wet: number;
@@ -88,6 +91,7 @@ export function createRacer(track: Track, id: number, gridSlot = id): Racer {
     roll: 0,
     pitchVelocity: 0,
     rollVelocity: 0,
+    yawVelocity: 0,
     steer: 0,
     lean: 0,
     wet: 1,
@@ -237,6 +241,9 @@ export function stepRacer(
     handling.steering *
     grip *
     dt;
+  // Knocks from walls, rivals and explosions. Water stops the spin; air barely slows it.
+  r.yaw += r.yawVelocity * dt;
+  r.yawVelocity *= Math.exp(-dt * (r.wet > 0 || r.onRamp ? 5 : 1.2));
   const forward = r.vx * fx + r.vz * fz,
     lateral = r.vx * rx + r.vz * rz;
   // Keep the jet pulling through the midrange. Taper both forces so the
@@ -353,6 +360,8 @@ export function stepRacer(
       if (vn < 0) {
         r.vx -= vn * 1.25 * nx;
         r.vz -= vn * 1.25 * nz;
+        r.body.impact = Math.max(r.body.impact, Math.min(12, -vn * 0.5));
+        deflect(r, -nx, -nz, -vn);
       }
     }
   }
@@ -382,7 +391,13 @@ export function collideRacers(a: Racer, b: Racer): boolean {
       [b, 1],
     ] as const) {
       r.rollVelocity += sign * kick * (nx * Math.cos(r.yaw) - nz * Math.sin(r.yaw));
-      r.pitchVelocity += sign * kick * (nx * Math.sin(r.yaw) + nz * Math.cos(r.yaw));
+      const fx = Math.sin(r.yaw),
+        fz = Math.cos(r.yaw);
+      r.pitchVelocity += sign * kick * (nx * fx + nz * fz);
+      // The hit lands about halfway between the hulls. Off-center contact turns the bow.
+      const other = r === a ? b : a;
+      const lever = clamp((other.x - r.x) * fx + (other.z - r.z) * fz, -3, 3) / 2;
+      spin(r, clamp(lever * sign * impulse * (nx * fz - nz * fx) * 0.12, -1.4, 1.4));
     }
   }
   return true;
@@ -530,6 +545,7 @@ export function aiInput(
     brake: clamp((speed - targetSpeed - 1) / 12, 0, 0.7),
     steer,
     lean: 0,
+    ...aiStunt(r, difficulty),
   };
 }
 export function recoverRacer(r: Racer, track: Track, time: number, gridSlot = r.id): void {
@@ -550,6 +566,7 @@ export function recoverRacer(r: Racer, track: Track, time: number, gridSlot = r.
   r.roll = 0;
   r.pitchVelocity = 0;
   r.rollVelocity = 0;
+  r.yawVelocity = 0;
   r.recovered = true;
   r.body = createRiderLoad();
   r.air = createAerialState();

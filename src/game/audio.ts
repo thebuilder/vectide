@@ -205,6 +205,12 @@ export class RaceAudio {
   pickup() {
     if (this.enabled && !this.suspended) this.effects?.pickup();
   }
+  stunt(seconds: number) {
+    if (this.enabled && !this.suspended) this.effects?.stunt(seconds);
+  }
+  threat() {
+    if (this.enabled && !this.suspended) this.effects?.threat();
+  }
   useItem(item: number) {
     if (this.enabled && !this.suspended) this.effects?.useItem(item);
   }

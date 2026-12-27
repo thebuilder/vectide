@@ -2,6 +2,7 @@ import { fitGateToShore, gatePointClear } from './course-layout';
 import { angle, clamp, racePosition, rampSurface, type Racer } from './physics';
 import type { Track } from './tracks';
 import { waterHeight, type WaterProfile } from './water';
+import { spin } from './deflection';
 import { wakeFront, wakeWidth } from './water-pulses';
 import { createTorpedoCollider, segmentCircleHit, TORPEDO_DEPTH } from './projectile-collision';
 
@@ -108,14 +109,18 @@ export function rollItem(position: number, count: number, random = Math.random):
   for (let i = 0; i < weights.length; i++) if ((roll -= weights[i]) < 0) return i + 1;
   return 6;
 }
-/** Mines float on the displaced surface; torpedoes hold a shallow, level course. */
+/**
+ * Mines float on the displaced surface. Torpedoes run just under the natural swell, so they stay
+ * visible and can reach a hull on a crest, but pass beneath the steeper waves raised by weapons.
+ */
 export function projectileHeight(
   effect: ItemEffect,
   time: number,
   surface: WaterProfile,
   age = effect.age,
 ): number {
-  if (effect.kind !== 3) return TORPEDO_DEPTH;
+  if (effect.kind !== 3)
+    return waterHeight(effect.x, effect.z, time, { ...surface, pulses: undefined }) + TORPEDO_DEPTH;
   const sea = waterHeight(effect.x, effect.z, time, surface) + 0.7;
   if (!effect.launch || age >= MINE_TOSS_SECONDS) return sea;
   const progress = clamp(age / MINE_TOSS_SECONDS, 0, 1);
@@ -249,6 +254,7 @@ export class Pickups {
     if (e.kind === 3 && e.age < 0.65) return;
     const from = { x: oldX, z: oldZ };
     let contact = e.kind === 3 ? null : this.torpedoContact(from, e);
+    let victim: Racer | undefined;
     for (const r of racers) {
       if (
         (r.id === e.owner && e.kind !== 3) ||
@@ -256,7 +262,10 @@ export class Pickups {
       )
         continue;
       const hit = segmentCircleHit(from, e, r, e.kind === 3 ? 3.5 : 1.3);
-      if (hit !== null) contact = Math.min(contact ?? 1, hit);
+      if (hit !== null && (contact === null || hit <= contact)) {
+        contact = hit;
+        victim = r;
+      }
     }
     if (
       e.kind === 3 &&
@@ -265,6 +274,7 @@ export class Pickups {
     )
       contact = Math.min(contact ?? 1, 1);
     if (contact !== null) {
+      if (victim) this.strike(victim, e);
       e.x = oldX + (e.x - oldX) * contact;
       e.z = oldZ + (e.z - oldZ) * contact;
       e.kind = 4;
@@ -272,6 +282,16 @@ export class Pickups {
       e.age = 0;
       e.hit = 0;
     }
+  }
+  /** A direct hit costs about half the rider's speed and knocks the stern round. */
+  private strike(r: Racer, e: ItemEffect) {
+    r.vx *= 0.5;
+    r.vz *= 0.5;
+    r.boost = 0;
+    const side = (e.x - r.x) * Math.cos(r.yaw) - (e.z - r.z) * Math.sin(r.yaw);
+    spin(r, side > 0 ? -1.9 : 1.9);
+    r.rollVelocity += side > 0 ? -2 : 2;
+    r.body.impact = Math.max(r.body.impact, 9);
   }
   private wave(e: ItemEffect, racers: Racer[]) {
     for (const r of racers) {
@@ -294,8 +314,16 @@ export class Pickups {
       const power = e.kind === 4 ? 1 - d / 30 : 0.75;
       const nx = e.kind === 4 ? dx / (d || 1) : Math.sin(e.yaw);
       const nz = e.kind === 4 ? dz / (d || 1) : Math.cos(e.yaw);
+      const before = Math.hypot(r.vx, r.vz);
       r.vx += nx * 12 * power;
       r.vz += nz * 12 * power;
+      if (e.kind === 4) {
+        // A blast throws a moving craft off line. It must not push the rider in front along the course.
+        const after = Math.hypot(r.vx, r.vz);
+        const keep = Math.min(1, Math.max(before, 8) / after);
+        r.vx *= keep;
+        r.vz *= keep;
+      }
       r.rollVelocity += clamp(side || nx, -1, 1) * power;
     }
   }

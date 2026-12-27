@@ -3,7 +3,7 @@ import type { Racer } from './physics';
 import type { Track } from './tracks';
 import { MusicWater, musicWaterGLSL } from './music-water';
 import { MAX_WATER_PULSES, pulseGLSL, pulseUniformsGLSL } from './water-pulses';
-import { waterGLSL, type WaterProfile } from './water';
+import { waterGLSL, waterHeight, type WaterProfile } from './water';
 import { sunDirection } from './sky';
 import { shoreGLSL } from './shore';
 
@@ -31,6 +31,9 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
       uHullCount: { value: 0 },
       uHull: { value: Array.from({ length: MAX_HULLS }, () => new T.Vector4()) },
       uHeading: { value: Array.from({ length: MAX_HULLS }, () => new T.Vector4()) },
+      uShadowCount: { value: 0 },
+      uShadow: { value: Array.from({ length: MAX_HULLS }, () => new T.Vector4()) },
+      uLanding: { value: new T.Vector4() },
       uPulseCount: { value: 0 },
       uPulses: { value: Array.from({ length: MAX_WATER_PULSES }, () => new T.Vector4()) },
       uPulseKinds: { value: new Float32Array(MAX_WATER_PULSES) },
@@ -80,6 +83,8 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
       uniform vec3 sunDir, sunTint;
       uniform int uHullCount;
       uniform vec4 uHull[${MAX_HULLS}], uHeading[${MAX_HULLS}];
+      uniform int uShadowCount;
+      uniform vec4 uShadow[${MAX_HULLS}], uLanding;
       uniform vec3 base;
       uniform vec3 horizon;
       uniform float uTime;
@@ -89,6 +94,7 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
       varying float vHeight;
       varying float vPulse;
       varying float vShore;
+      ${seaHazeGLSL}
       vec2 gradient(vec2 p) {
         vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
         q+=dot(q,q.yzx+33.33);
@@ -156,7 +162,18 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
         float surf=shoreBand*(breaker*.85+wash)*smoothstep(.43,.65,foamGrain);
         color=mix(color,vec3(.36,.64,.56),min(.85,surf));
         }
-        color=mix(color,horizon*.23,1.-exp(-distanceToCamera*.0008));
+        // Wind lanes: long thin foam lines across the swell. They give the eye something to
+        // track over open water, which otherwise looks the same at any speed.
+        if(distanceToCamera<120.){
+          vec2 lane=turn*vWorld.xz;
+          float drift=noise(lane*.05+3.7);
+          float line=noise(vec2(lane.x*.07+drift*2.,lane.y*2.3+drift*7.));
+          float broken=noise(lane*vec2(.9,2.6)+vec2(uTime*.25,0.));
+          float windward=smoothstep(.72,.93,line+.2*(broken-.5)+.05*crest)*smoothstep(.36,.68,broken)
+                       *(1.-smoothstep(.12,.5,length(fwidth(lane))));
+          color+=vec3(.055,.115,.12)*windward*(1.-smoothstep(45.,120.,distanceToCamera));
+        }
+        color=mix(color,seaHaze(horizon,distanceToCamera),1.-exp(-distanceToCamera*.0008));
         // Music gently catches the existing sun glints and breaking foam, leaving the sea's color steady.
         float nearField=1.-smoothstep(65.,135.,distanceToCamera);
         if(nearField>0.) {
@@ -175,6 +192,7 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
           float distance=length(offset);
           float age=effect.w;
           float glow=0.;
+          vec3 tint=vec3(1.8,.012,.035);
           if(kind<3.5) {
             bool mine=kind>2.5;
             float deploy=smoothstep(0.,.55,age);
@@ -187,9 +205,10 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
           } else if(age>=0. && age<1.1) {
             float flash=(1.-smoothstep(0.,.32,age))*(1.-smoothstep(0.,12.,distance));
             float ring=(1.-smoothstep(.4,2.8,abs(distance-age*23.)))*(1.-smoothstep(.35,1.1,age));
-            glow=flash*2.5+ring*1.2;
+            glow=flash*1.1+ring*.32;
+            tint=vec3(1.7,.3,.06);
           }
-          color+=vec3(1.8,.012,.035)*glow*(.65+normal.y*.35);
+          color+=tint*glow*(.65+normal.y*.35);
         }
         // Local waterline, evaluated on the wave itself so it follows the
         // banked hull and disappears as each part of the keel clears a crest.
@@ -223,6 +242,22 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
             }
           }
         }
+        // Airborne craft darken the sea below them, softer and wider with height.
+        for(int i=0;i<${MAX_HULLS};i++){
+          if(i>=uShadowCount) break;
+          vec2 offset=vWorld.xz-uShadow[i].xy;
+          if(dot(offset,offset)>40.) continue;
+          float height=uShadow[i].z;
+          vec2 axis=vec2(sin(uShadow[i].w),cos(uShadow[i].w));
+          vec2 local=vec2(dot(offset,vec2(axis.y,-axis.x))/(.75+height*.07),dot(offset,axis)/(1.75+height*.07));
+          color*=1.-(.72-.34*smoothstep(1.,9.,height))*exp(-dot(local,local));
+        }
+        // Touchdown ring for the local rider. It closes on the hull as the water comes up.
+        if(uLanding.w>0.){
+          float away=length(vWorld.xz-uLanding.xy);
+          float ring=1.-smoothstep(.06,.17,abs(away-1.9-uLanding.z*.42));
+          color+=vec3(.06,.12,.11)*ring*uLanding.w;
+        }
         // The grid uses the same world-space cells and displaced vertices as the ocean.
         if(uIntro<1.){
           vec2 cell=vWorld.xz/4.;
@@ -241,6 +276,66 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
   });
   material.addEventListener('dispose', () => shore.dispose());
   return material;
+}
+
+/** Sea color at the horizon, shared by the detailed patch and the plane beyond it. */
+export const seaHazeGLSL = `
+  vec3 seaHaze(vec3 horizon, float away) {
+    return horizon*mix(.23,.62,smoothstep(300.,2600.,away));
+  }`;
+
+export function createFarWaterMaterial(track: Track): T.ShaderMaterial {
+  return new T.ShaderMaterial({
+    uniforms: {
+      base: { value: new T.Color(track.water) },
+      horizon: { value: new T.Color(track.horizon) },
+    },
+    vertexShader: `
+      varying vec3 vWorld;
+      void main() {
+        vec4 world=modelMatrix*vec4(position,1.);
+        vWorld=world.xyz;
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }`,
+    fragmentShader: `
+      uniform vec3 base, horizon;
+      varying vec3 vWorld;
+      ${seaHazeGLSL}
+      void main() {
+        float away=length(cameraPosition-vWorld);
+        vec3 near=mix(base*.52,horizon*.62,.5);
+        gl_FragColor=vec4(mix(near,seaHaze(horizon,away),1.-exp(-away*.0008)),1.);
+      }`,
+  });
+}
+
+/** Shadows for every airborne craft, plus a touchdown ring while the local rider has a stunt armed. */
+export function updateFlightShadows(
+  material: T.ShaderMaterial,
+  racers: readonly Racer[],
+  local: Racer,
+  surface: WaterProfile,
+  time: number,
+) {
+  const { uShadow, uShadowCount, uLanding } = material.uniforms;
+  let count = 0;
+  uLanding.value.w = 0;
+  for (const r of racers) {
+    if (count === MAX_HULLS) break;
+    if (r.onRamp || r.wet > 0) continue;
+    const height = r.y - waterHeight(r.x, r.z, time, surface);
+    if (height < 0.4 || height > 25) continue;
+    uShadow.value[count++].set(r.x, r.z, height, r.yaw + r.air.yaw);
+    if (r.id === local.id && r.air.armed)
+      uLanding.value.set(
+        r.x,
+        r.z,
+        height,
+        T.MathUtils.smoothstep(r.body.airtime, 0.35, 0.6) *
+          T.MathUtils.smoothstep(height, 0.5, 1.4),
+      );
+  }
+  uShadowCount.value = count;
 }
 
 export function updateWaterPulses(material: T.ShaderMaterial, profile: WaterProfile, time: number) {

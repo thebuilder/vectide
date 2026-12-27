@@ -4,7 +4,7 @@ import { TRACKS } from '../game/tracks';
 
 export const MAX_RACERS = 12;
 // Course geometry and handling must match on host and predicting clients.
-export const VERSION = 30;
+export const VERSION = 31;
 // Discovery must survive protocol updates so the join handshake can explain mismatches.
 // Keep the deployed v13 address for compatibility; do not bump this with VERSION.
 export const ROOM_PREFIX = 'vectide-v13-';
@@ -229,6 +229,7 @@ export function validSnapshot(value: unknown): value is RaceSnapshot {
         integer(r.lap, 0, 4) &&
         integer(r.passed, 0, 100) &&
         ['riding', 'falling', 'swimming', 'remounting'].includes(r.recovery.phase) &&
+        finite(r.yawVelocity, -10, 10) &&
         finite(r.air.dive, 0, 1) &&
         finite(r.air.pitchVelocity, -10, 10) &&
         finite(r.air.yawVelocity, -10, 10),

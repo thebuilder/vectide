@@ -101,10 +101,11 @@ it('counts multiple completed turns on landing and rewards a flip only once', ()
   r.yaw = Math.atan2(12, 16);
   landAerial(r, -5);
   expect(r.air.message).toBe('DOUBLE BACKFLIP LANDED');
-  expect(Math.hypot(r.vx, r.vz)).toBeCloseTo(22);
+  expect(r.boost).toBeCloseTo(1.5);
   expect(r.air.armed).toBe(false);
+  r.boost = 0;
   landAerial(r, -5);
-  expect(Math.hypot(r.vx, r.vz)).toBeCloseTo(22);
+  expect(r.boost).toBe(0);
 });
 it('does not rotate or consume controls while dt is zero', () => {
   const r = prepared();

@@ -1,8 +1,13 @@
 import { PHYSICS_STEP, RacerPresentation } from './racer-presentation';
-import { RideCamera } from './ride-camera';
+import { CameraShake, RideCamera } from './ride-camera';
+import { AdaptiveResolution } from './resolution';
+import { SpeedPass } from './speed-pass';
+import { Rain } from './rain';
+import { incomingThreat, type Threat } from './threat';
 import { Wake } from './wake';
 import { PickupVisuals } from './pickup-visuals';
 import { Pickups } from './pickups';
+import { aiUsesItem } from './ai-items';
 import { NetworkRace } from '../multiplayer/race';
 import { createLobbyRacers, lobbyCamera } from '../multiplayer/lobby';
 import { NEUTRAL, type Member } from '../multiplayer/protocol';
@@ -61,6 +66,15 @@ export class Engine {
   private world: World;
   private jets: T.Group[] = [];
   private rideCamera = new RideCamera();
+  private shake = new CameraShake();
+  private speedPass = new SpeedPass();
+  private rain = new Rain();
+  private resolution = new AdaptiveResolution(Math.min(devicePixelRatio, 1.5));
+  private threatClock = 0;
+  private landings = 0;
+  private crash = 0;
+  /** The torpedo currently heading for the local rider, if any. */
+  threat?: Threat;
   private presentation = new RacerPresentation();
   private wake = new Wake();
   private spray = new VoxelSpray();
@@ -152,7 +166,7 @@ export class Engine {
       antialias: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    this.renderer.setPixelRatio(this.resolution.value);
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.info.autoReset = false;
@@ -165,20 +179,38 @@ export class Engine {
     fill.position.set(-500, 250, -350);
     this.scene.add(fill);
     this.world = createWorld(this.track);
-    this.scene.add(this.world.group, this.spray.object, this.wake.object, this.pickupVisuals.group);
+    this.scene.add(
+      this.world.group,
+      this.spray.object,
+      this.wake.object,
+      this.pickupVisuals.group,
+      this.rain.object,
+    );
     this.spray.onLanding = (id, strength) => {
       if (id === this.player.id) this.audio.landing(strength);
     };
     this.pickupVisuals.onSplash = (x, y, z, strength) => this.spray.burst(x, y, z, strength);
     this.pickupVisuals.onExplosion = (x, y, z) => {
       this.spray.burst(x, y, z);
-      if (this.state !== 'paused')
-        this.audio.explosion(Math.hypot(this.player.x - x, this.player.z - z));
+      this.spray.column(x, y, z);
+      const distance = Math.hypot(this.player.x - x, this.player.z - z);
+      this.shake.hit(1 - distance / 45);
+      if (this.state !== 'paused') this.audio.explosion(distance);
     };
-    this.composer = new EffectComposer(this.renderer);
+    this.pickupVisuals.onRun = (x, z, yaw) => {
+      if (this.state !== 'paused')
+        this.spray.foamTrail(x, z, Math.sin(yaw) * 30, Math.cos(yaw) * 30);
+    };
+    // The context has no antialiasing of its own, because everything is drawn through this target.
+    this.composer = new EffectComposer(
+      this.renderer,
+      new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 }),
+    );
+    this.composer.setPixelRatio(this.resolution.value);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new T.Vector2(1, 1), 0.28, 0.25, 1.1);
     this.composer.addPass(this.bloom);
+    this.composer.addPass(this.speedPass);
     this.composer.addPass(new OutputPass());
     this.resetRacers();
     this.replayIntro();
@@ -272,6 +304,9 @@ export class Engine {
     this.spray.clear();
     this.wake.clear();
     this.rideCamera.clear();
+    this.shake.clear();
+    this.landings = 0;
+    this.crash = 0;
     this.presentation.clear();
     this.jets.forEach((j) => {
       this.scene.remove(j);
@@ -626,10 +661,7 @@ export class Engine {
         r.id === 0 && !r.finished
           ? input
           : aiInput(r, this.track, this.racers, this.difficulty, power);
-      this.items.use(
-        r,
-        r.id === 0 ? !!control.use : this.time % 3 < dt && Math.hypot(r.vx, r.vz) > 5,
-      );
+      this.items.use(r, r.id === 0 ? !!control.use : aiUsesItem(r, this.racers, this.time, dt));
       stepRacer(r, control, this.track, this.visualTime, dt, power, this.items.surface);
       advanceFinishLap(r, before, this.track);
       if (
@@ -658,6 +690,31 @@ export class Engine {
       this.onFinish(this.snapshot());
     }
   }
+  private kick = new T.Vector3();
+  /** Screen and sound responses to what just happened to the local rider. */
+  private feedback(p: Racer, dt: number) {
+    const live = this.state === 'racing' || this.state === 'freeride';
+    const step = this.state === 'paused' ? 0 : dt;
+    const reduced = this.reducedMotion.matches;
+    if (live && p.air.landings > this.landings && p.boost > 0) this.audio.stunt(p.boost);
+    this.landings = p.air.landings;
+    if (live && p.recovery.crashes > this.crash) this.shake.hit(0.8);
+    this.crash = p.recovery.crashes;
+    const offset = this.shake.update(step, reduced);
+    this.kick.set(1, 0, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(offset.x);
+    this.kick.y += offset.y;
+    this.camera.position.add(this.kick);
+    this.speedPass.update(live ? Math.hypot(p.vx, p.vz) : 0, step, reduced);
+    this.rain.object.visible = this.track.id === 'storm' && !reduced;
+    if (this.rain.object.visible) this.rain.update(this.camera.position, this.visualTime, step);
+    this.threat = live ? incomingThreat(this.network?.items ?? this.items, p) : undefined;
+    this.threatClock = this.threat ? this.threatClock - step : 0;
+    if (this.threat && this.threatClock <= 0) {
+      // The beeps close up as the torpedo does.
+      this.threatClock = 0.12 + this.threat.distance / 160;
+      this.audio.threat();
+    }
+  }
   private frame = (now: number) => {
     this.onFrame(now);
     const dt = Math.min((now - (this.previous || now)) / 1000, 0.1);
@@ -668,6 +725,10 @@ export class Engine {
       this.fps = this.frames / this.fpsElapsed;
       this.frames = 0;
       this.fpsElapsed = 0;
+      if (this.state === 'racing' && !document.hidden && this.resolution.sample(this.fps)) {
+        this.renderer.setPixelRatio(this.resolution.value);
+        this.composer.setPixelRatio(this.resolution.value);
+      }
     }
     if (
       !this.network &&
@@ -821,6 +882,7 @@ export class Engine {
     }
     this.cameraAnchor.set(p.x, p.y, p.z);
     this.camera.lookAt(this.camTarget);
+    this.feedback(p, dt);
     this.world.gates.forEach((gate) => {
       const marker = gate.getObjectByName('next')!;
       marker.rotation.y = Math.atan2(
@@ -842,6 +904,10 @@ export class Engine {
     this.intro?.update(dt);
     this.renderer.info.reset();
     this.composer.render();
+    // The kick is for this frame only. Leaving it in place would feed it back into the chase view.
+    this.camera.position.x -= this.kick.x;
+    this.camera.position.y -= this.kick.y;
+    this.camera.position.z -= this.kick.z;
     this.onRender();
     this.hudElapsed += dt;
     if (this.hudElapsed > 0.08) {
@@ -862,6 +928,9 @@ export class Engine {
     document.removeEventListener('visibilitychange', this.visibility);
     this.world.dispose();
     this.pickupVisuals.dispose();
+    this.speedPass.dispose();
+    this.rain.object.geometry.dispose();
+    this.rain.object.material.dispose();
     this.audio.dispose();
     this.composer.dispose();
     this.renderer.dispose();

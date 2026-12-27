@@ -3,7 +3,13 @@ import type { MusicSpectrum, Spectrum } from './spectrum';
 import { MusicWater } from './music-water';
 import { batchStatic } from './batch';
 import { CELL, waterHeight, type WaterProfile } from './water';
-import { createWaterMaterial, updateWaterPulses, updateHullContacts } from './water-material';
+import {
+  createFarWaterMaterial,
+  createWaterMaterial,
+  updateFlightShadows,
+  updateHullContacts,
+  updateWaterPulses,
+} from './water-material';
 import { type Track } from './tracks';
 import { type Racer } from './physics';
 
@@ -54,7 +60,7 @@ export function createWorld(track: Track): World {
   group.add(water);
   const farWater = new T.Mesh(
     new T.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ color: track.water }),
+    createFarWaterMaterial(track),
   );
   farWater.position.y = -4;
   group.add(farWater);
@@ -328,6 +334,7 @@ export function createWorld(track: Track): World {
       musicWater.update(t, music, !reducedMotion);
       updateWaterPulses(waterMaterial, surface, t);
       updateHullContacts(waterMaterial, racers);
+      updateFlightShadows(waterMaterial, racers, player, surface, t);
       const outlinePulse = Math.min(1, bands.low * 0.75 + bands.mid * 0.2 + bands.high * 0.15);
       outlines.forEach((base, material) => {
         material.color.copy(base.color).multiplyScalar(1 + outlinePulse * 2.5);

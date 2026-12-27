@@ -33,6 +33,17 @@ export function createAerialState(): AerialState {
     messageTime: 0,
   };
 }
+/** Extra engine power after a landed trick. It sits just under the JET BOOST pickup. */
+export const STUNT_BOOST_POWER = 1.6;
+const MAX_STUNT_BOOST = 2.4;
+/**
+ * Seconds of boost for a landed trick. Every further turn is worth more than the one before it,
+ * because it uses airtime the rider could have spent levelling out.
+ */
+export function stuntBoost(turns: number, tilt: number, heading: number): number {
+  const clean = Math.max(0, 1 - tilt / 0.7) * Math.max(0, heading) ** 2;
+  return Math.min(MAX_STUNT_BOOST, 0.6 * turns * (1 + 0.25 * Math.max(0, turns - 1)) * clean);
+}
 const wrap = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
 const TAU = Math.PI * 2;
 export const STUNT_MESSAGE_SECONDS = 2;
@@ -114,7 +125,6 @@ export function landAerial(
 ): { impact: number; tilt: number } {
   const air = r.air;
   const armed = air.armed;
-  const flips = Math.floor((Math.abs(air.pitch) + 0.06) / TAU);
   // A saved landing within 45 degrees still names the intended rotation.
   const namedFlips = Math.floor((Math.abs(air.pitch) + Math.PI / 4) / TAU);
   const spinDegrees = Math.floor((Math.abs(air.yaw) + Math.PI / 4) / Math.PI) * 180;
@@ -146,13 +156,17 @@ export function landAerial(
       r.vx *= 1 - scrub;
       r.vz *= 1 - scrub;
     }
-    if (flips > 0 && !r.finished && r.recovery.phase === 'riding') {
+    const turns = namedFlips + Math.floor((Math.abs(air.yaw) + Math.PI / 4) / TAU);
+    if (turns > 0 && !r.finished && r.recovery.phase === 'riding') {
       const speed = Math.hypot(r.vx, r.vz);
-      // A small landing reward follows existing momentum; it cannot turn or launch the ski.
-      if (speed > 1) {
-        const gain = Math.min(speed * 0.1, 2);
-        r.vx *= (speed + gain) / speed;
-        r.vz *= (speed + gain) / speed;
+      const heading = speed > 1 ? (r.vx * fx + r.vz * fz) / speed : 0;
+      const seconds = stuntBoost(turns, tilt, heading);
+      // A pickup boost already running keeps its own power and gains some time.
+      if (r.boost > 0 && r.boostPower >= STUNT_BOOST_POWER)
+        r.boost = Math.min(4, r.boost + seconds / 2);
+      else if (seconds > 0.1) {
+        r.boost = seconds;
+        r.boostPower = STUNT_BOOST_POWER;
       }
     }
     if (armed) {
