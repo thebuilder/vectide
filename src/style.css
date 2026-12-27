@@ -785,24 +785,6 @@ dialog dd {
   display: flex;
   gap: 8px;
 }
-#touch-controls [data-touch-key='flip'] {
-  height: 70px;
-  width: 72px;
-  background: #86faddd9;
-  color: #07171e;
-}
-#touch-controls [data-touch-key='brake'] {
-  height: 70px;
-  width: 64px;
-}
-#touch-controls [data-touch-key='reset'] {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 10px);
-  min-height: 44px;
-  width: 68px;
-  font-size: 12px;
-}
 body[data-input='touch'] .race-help {
   display: none;
 }
@@ -986,11 +968,6 @@ dialog {
 @media (max-width: 700px) {
   .checkpoint {
     transform: none;
-  }
-}
-@media (max-width: 360px) {
-  #touch-controls .touch-steer button {
-    width: 58px;
   }
 }
 

@@ -10,7 +10,7 @@ export interface AerialState {
   under: number;
   /** On the way back up from a dive. */
   rising: boolean;
-  /** Seconds into the push or the dive. Below zero until the rider lets go. */
+  /** Seconds since the craft went under. */
   diveClock: number;
   pitch: number;
   yaw: number;

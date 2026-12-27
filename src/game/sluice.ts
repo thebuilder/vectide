@@ -3,10 +3,8 @@ import { submerged } from './dive';
 import type { Racer } from './physics';
 import type { Point } from './tracks';
 
-/** How far the steel reaches below the surface. */
+/** How far the steel or the ice reaches below the surface. */
 export const SLUICE_DRAFT = 0.6;
-/** Nobody jumps over it: the frame above the gate is this tall. */
-export const SLUICE_HEIGHT = 9;
 
 export function sluiceOutline({ x, z, tx, tz, width, thickness }: Sluice): Point[] {
   const w = width / 2,
@@ -29,7 +27,7 @@ export function blocksSluice(r: Racer, sluice: Sluice, water: number): boolean {
     along = Math.abs(dx * sluice.tx + dz * sluice.tz),
     side = Math.abs(dz * sluice.tx - dx * sluice.tz);
   if (along > sluice.thickness / 2 + 2 || side > sluice.width / 2 + 2) return false;
-  if (r.y > SLUICE_HEIGHT) return false;
+  if (r.y > sluice.height) return false;
   if (!submerged(r, water)) return true;
   if (along < sluice.thickness / 2 + 1.6 && r.y > water - 1.3) {
     r.y = water - 1.3;

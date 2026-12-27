@@ -152,7 +152,7 @@ send only input and receive bounded item snapshots alongside the race state.
 
 ## Diving
 
-Lean forward and hold it at speed, going straight, and the craft pushes under the water for up to 1.7 seconds. Let go to leap out, or pull back on the way up to jump higher. Coming down nose first goes straight into a dive. Mines, wakes and shockwaves pass overhead while you are under. A dive costs a little speed, so it is never faster than riding flat on open water. Forward lean with hard steering is still a tight carve. The rules are in `src/game/dive.ts`.
+A dive starts from a jump. Come down from about 1.4 meters or more with the bow down, keep leaning forward, and the craft goes under for up to 1.7 seconds. A higher fall takes it down faster. Let go to leap out, or pull back on the way up to jump higher. On flat water, leaning forward only sharpens a turn. Mines, wakes and shockwaves pass overhead while you are under. A dive costs a little speed, so it is never faster than riding flat on open water. The rules are in `src/game/dive.ts`.
 
 ## Floating gates
 

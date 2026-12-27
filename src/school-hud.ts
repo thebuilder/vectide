@@ -59,17 +59,18 @@ const CUES: Record<Cue, Record<Device, string>> = {
     gamepad: `Let go of the ${k('LEFT STICK')} and land`,
   },
   'flip-again': same('Not quite. Come around and try it again.'),
-  dive: same('Ride straight and build up speed.'),
+  dive: same('Same ramp. Push the bow down in the air and hold it into the water.'),
   'dive-hold': {
-    keyboard: `Lean forward. Hold ${k('C')}`,
-    touch: `Push the ${k('STICK')} straight up and hold`,
-    gamepad: `Push the ${k('LEFT STICK')} up and hold`,
+    keyboard: `Lean forward. Hold ${k('C')} into the water`,
+    touch: `Push the ${k('STICK')} up and hold it into the water`,
+    gamepad: `Push the ${k('LEFT STICK')} up and hold it into the water`,
   },
   'dive-release': {
     keyboard: `Let go of ${k('C')} to leap out`,
     touch: `Let go of the ${k('STICK')} to leap out`,
     gamepad: `Let go of the ${k('LEFT STICK')} to leap out`,
   },
+  'dive-again': same('Not deep enough. Come around, and lean forward before you land.'),
   tow: same('Follow close behind the rider ahead. Their wake pulls you past top speed.'),
   item: same('Ride through one of the glowing crates.'),
   'item-use': {

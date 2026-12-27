@@ -25,6 +25,7 @@ import { choice, onChoice, showChoice, toggle, toggleElement } from './choice';
 import { colorPicker } from './color-picker';
 import { loadSettings, saveSettings } from './settings';
 import './style.css';
+import './touch.css';
 import './choice.css';
 import './multiplayer/style.css';
 import './menu.css';
@@ -90,8 +91,9 @@ app.innerHTML = `
   <div class="race-help" id="race-help"><kbd data-keyboard="R" data-touch="RESET button" data-gamepad="X">R</kbd> Reset <kbd data-keyboard="HOLD E" data-touch="HOLD STUNT" data-gamepad="HOLD RB">HOLD E</kbd> before a jump, let go in the air, then lean to flip</div>
 </section>
 <div id="touch-controls" aria-label="Touch driving controls">
- <div class="touch-navigation"><button data-touch-key="reset" hidden>RESET</button><div class="touch-stick-wrap"><button data-touch-key="stick" class="touch-stick" aria-label="Slide to steer and lean" aria-describedby="stick-help"><span class="stick-axis" aria-hidden="true"></span><span class="stick-thumb" aria-hidden="true"></span></button><span id="stick-help">STEER / LEAN</span></div></div>
- <div class="touch-actions"><button data-touch-key="item" class="item-slot" hidden aria-label="Use item"><span class="item-tile" aria-hidden="true"></span><b aria-hidden="true">USE</b><strong class="item-name" aria-hidden="true"></strong></button><div><button data-touch-key="brake">BRAKE</button><button data-touch-key="flip">STUNT</button></div></div>
+ <button data-touch-key="reset" hidden><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" aria-hidden="true"><path d="M7 12V4m0 8h8M8 11a11 11 0 1 1-2 9"/></svg><span>RESET</span><small></small></button>
+ <div class="touch-navigation"><div class="touch-stick-wrap"><button data-touch-key="stick" class="touch-stick" aria-label="Slide to steer and lean" aria-describedby="stick-help"><span class="stick-axis" aria-hidden="true"></span><span class="stick-thumb" aria-hidden="true"></span></button><span id="stick-help">STEER / LEAN</span></div></div>
+ <div class="touch-actions"><button data-touch-key="item" class="item-slot" hidden aria-label="Use item"><span class="item-tile" aria-hidden="true"></span><b aria-hidden="true">USE</b><strong class="item-name" aria-hidden="true"></strong></button><div><button data-touch-key="brake"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" aria-hidden="true"><path d="m7 7 9 8 9-8M7 17l9 8 9-8"/></svg>BRAKE</button><button data-touch-key="flip"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" aria-hidden="true"><path d="M3 26h25m-5-5 5 5-5 5M15 26a10 10 0 1 1 1 0"/></svg>STUNT</button></div></div>
 </div>
 <div id="stunt-hud" aria-hidden="true" hidden></div>
 <div id="threat" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="m4 15 8-8 8 8"/></svg></div>
@@ -471,7 +473,7 @@ engine.onUpdate = (s) => {
   $('notice').textContent =
     s.player.recovery.phase === 'riding' && s.missed
       ? document.body.dataset.input === 'touch'
-        ? 'MISSED GATE · TURN BACK OR TAP RESET'
+        ? 'MISSED GATE · TURN BACK'
         : document.body.dataset.input === 'gamepad'
           ? 'MISSED GATE · TURN BACK OR PRESS X'
           : 'MISSED GATE · TURN BACK OR PRESS R'

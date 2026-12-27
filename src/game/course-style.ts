@@ -10,9 +10,12 @@ export interface CourseStyle {
   skyline: number;
   /** Color of the mountains. Without one the skyline is a city. */
   ridge?: number;
-  docks: 'cargo' | 'concrete';
+  /** What the walls and islands are made of. */
+  docks: 'cargo' | 'concrete' | 'ice';
   rain: boolean;
-  showpieces: ('dolphins' | 'dragon' | 'boat' | 'waterspout' | 'lightning' | 'dam')[];
+  showpieces: (
+    'dolphins' | 'dragon' | 'boat' | 'waterspout' | 'lightning' | 'dam' | 'glacier' | 'aurora'
+  )[];
   song: { name: string; url: string };
   /** Pickup rows as fractions of the lap, how many lanes each has, and the meters between them. */
   pickups: { rows: number[]; lanes: number; spacing: number; wideRows: number[] };
@@ -89,6 +92,25 @@ const STYLES: Record<string, CourseStyle> = {
       lanes: 3,
       spacing: 5,
       wideRows: [0, 1, 2, 3, 4],
+    },
+    records: 'v1',
+  },
+  floes: {
+    ...PORT,
+    corona: '#6fa8d8',
+    disc: '#e6f4ff',
+    sunlight: '#a8d8f0',
+    echo: '#b48cff',
+    skyline: 13,
+    ridge: 0x5c7488,
+    docks: 'ice',
+    showpieces: ['glacier', 'aurora'],
+    song: { name: 'Horizon Lane', url: '/music/horizon-lane.mp3' },
+    pickups: {
+      rows: [0.06, 0.235, 0.36, 0.7, 0.9],
+      lanes: 3,
+      spacing: 5,
+      wideRows: [3, 4],
     },
     records: 'v1',
   },

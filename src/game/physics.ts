@@ -1,7 +1,7 @@
 import { clamp, angle } from './math';
 export { clamp, angle } from './math';
 import { calculateHandling } from './handling';
-import { DIVE_DRAG, diveForce, stepDive } from './dive';
+import { DIVE_DRAG, diveForce, startDive, stepDive } from './dive';
 import { createAerialState, stepAerial, landAerial, type AerialState } from './aerial';
 import { createRecoveryState, stepRecovery, type RecoveryState } from './recovery';
 import { hullPoints, polygonContact } from './hull-contact';
@@ -356,6 +356,7 @@ export function stepRacer(
             velocity: 0,
           }
         : { slopeX, slopeZ, velocity: surfaceV };
+    if (!r.onRamp) startDive(r, input, speed, landingSurface.velocity - entryVelocity);
     const { impact, tilt } = landAerial(r, entryVelocity, landingSurface);
     if (!r.onRamp) {
       r.body.impact = Math.min(16, impact);

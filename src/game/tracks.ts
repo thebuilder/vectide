@@ -110,6 +110,19 @@ const definitions = [
     water: '#0b2a2e',
     wave: 0.8,
   },
+  {
+    id: 'floes',
+    name: 'ICE FLOES',
+    subtitle: 'At the foot of the glacier',
+    description:
+      'Three hairpins between flat floes, close enough to the glacier to ride the waves of falling ice. Then out over a slow, heavy swell.',
+    sea: 'Long swell',
+    accent: '#7dffb0',
+    sky: '#030a16',
+    horizon: '#12384a',
+    water: '#0a3040',
+    wave: 1,
+  },
 ];
 export const TRACKS: Track[] = definitions.map((d) => {
   const layout = COURSE_LAYOUTS[d.id as keyof typeof COURSE_LAYOUTS];
@@ -165,12 +178,14 @@ export const TRACKS: Track[] = definitions.map((d) => {
     );
     const adjustment = Math.max(-Math.PI / 12, Math.min(Math.PI / 12, turn));
     const angle =
-      index === 0
-        ? heading
-        : facePrevious
-          ? approachHeading
-          : approachHeading +
-            Math.max(-Math.PI / 6, Math.min(Math.PI / 6, approachTurn + adjustment));
+      'facing' in checkpoint
+        ? Math.atan2(checkpoint.facing![0], checkpoint.facing![1])
+        : index === 0
+          ? heading
+          : facePrevious
+            ? approachHeading
+            : approachHeading +
+              Math.max(-Math.PI / 6, Math.min(Math.PI / 6, approachTurn + adjustment));
     return {
       ...fitGateToShore(
         { ...center, tx: Math.sin(angle), tz: Math.cos(angle), width },
@@ -190,7 +205,7 @@ export const TRACKS: Track[] = definitions.map((d) => {
       tz: tz / heading,
       width: size[2] ?? (early ? 9 : 12),
       length: size[0] ?? (early ? 20 : 16),
-      baseHeight: -4.2,
+      baseHeight: size[3] ?? -4.2,
       height: size[1] ?? (early ? 7 : 7.2),
     };
     const rampIndex = points.reduce(
