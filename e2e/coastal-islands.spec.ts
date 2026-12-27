@@ -14,16 +14,22 @@ test('renders low islands, grounded palms and moving coastal surf without errors
     await page.waitForTimeout(300);
     await page.screenshot({ path: `artifacts/island-${low ? 'waterline' : 'overview'}.png` });
   }
+  // Courses are kept once built, so only a second visit must not add anything.
+  const visit = async () => {
+    for (const index of [1, 2, 0]) {
+      await page.evaluate((index) => (window as any).inspectCoast(index, 0), index);
+      await page.waitForTimeout(300);
+    }
+  };
+  await visit();
   const memory = await page.evaluate(() => {
     const e = (window as any).demo;
     return {
       textures: e.renderer.info.memory.textures,
     };
   });
-  for (let i = 0; i < 4; i++) {
-    await page.evaluate((i) => (window as any).inspectCoast(i % 3, 0), i);
-    await page.waitForTimeout(50);
-  }
+  await visit();
+  await visit();
   const after = await page.evaluate(() => {
     const e = (window as any).demo;
     return {
