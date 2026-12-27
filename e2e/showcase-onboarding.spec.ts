@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 
 test('controls open at the beginning and return to the still-paused race', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 633 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#help').click();
   await expect(page.locator('#help-title')).toBeFocused();
   await expect(page.locator('#help-title')).toBeInViewport({ ratio: 1 });
@@ -12,13 +13,12 @@ test('controls open at the beginning and return to the still-paused race', async
   await page.keyboard.press('Escape');
   await expect(page.locator('#help')).toBeFocused();
   await page.locator('#open-setup').click();
-  await page.getByRole('button', { name: 'Easy', exact: true }).click();
-  await expect(page.locator('#difficulty-description')).toContainText('Slower opponents');
+  await page.getByRole('radio', { name: 'Easy', exact: true }).click();
   await page.locator('#start').click();
   await page.locator('#pause').click();
   await page.locator('#pause-help').click();
   await expect(page.locator('#help-title')).toBeFocused();
-  await page.getByText('Jumps, weight shifts and pickups', { exact: true }).click();
+  await page.getByText('Jumps and stunts', { exact: true }).click();
   await expect(page.locator('#help-dialog details')).toHaveAttribute('open', '');
   await page.keyboard.press('Escape');
   await expect(page.locator('#help-dialog')).toBeHidden();
@@ -40,17 +40,17 @@ test.describe('small-screen setup', () => {
     }) => {
       await page.setViewportSize(viewport);
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.goto('/');
+      await openGame(page);
       await page.locator('#open-setup').tap();
       await expect(page.locator('#start')).toBeInViewport({ ratio: 1 });
-      await page.locator('[data-track="2"]').tap();
-      await page.getByRole('button', { name: 'Expert', exact: true }).tap();
+      await page.locator('#course [value="2"]').tap();
+      await page.getByRole('radio', { name: 'Expert', exact: true }).tap();
       await expect(page.locator('#start')).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: `artifacts/setup-polished-${viewport.width}.png` });
       await page.locator('#help').tap();
       await expect(page.locator('#help-title')).toBeInViewport({ ratio: 1 });
-      await expect(page.getByRole('heading', { name: 'TOUCH CONTROLS' })).toBeVisible();
-      await expect(page.locator('#help-dialog')).toContainText('Throttle is automatic');
+      await expect(page.getByRole('heading', { name: 'Controls' })).toBeVisible();
+      await expect(page.locator('#help-dialog dt').first()).toHaveText('AUTOMATIC');
       await expect(page.locator('#close-help')).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: `artifacts/help-polished-${viewport.width}.png` });
     });
@@ -59,7 +59,7 @@ test.describe('small-screen setup', () => {
 
 test('keyboard racing stays clear of driving-tip popups', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
   await expect(page.locator('#ride-coach')).toHaveCount(0);
@@ -80,7 +80,7 @@ test('touch racing starts without driving tips to dismiss', async ({ browser }) 
     reducedMotion: 'reduce',
   });
   const page = await context.newPage();
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').tap();
   await page.locator('#start').tap();
   await expect(page.locator('#countdown')).toBeVisible();
@@ -89,6 +89,6 @@ test('touch racing starts without driving tips to dismiss', async ({ browser }) 
   await expect(page.locator('#ride-coach')).toHaveCount(0);
   await page.locator('#pause').tap();
   await page.locator('#pause-help').tap();
-  await expect(page.locator('#help-dialog')).toContainText('Throttle is automatic');
+  await expect(page.locator('#help-dialog dt').first()).toHaveText('AUTOMATIC');
   await context.close();
 });

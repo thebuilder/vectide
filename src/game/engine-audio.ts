@@ -1,13 +1,21 @@
-/** A subdued motor bed with water rush, rather than a constant bright oscillator. */
+import { SampleLoop } from './samples';
+
+/** Match the recordings, mastered at 0.1 RMS, to the levels the synth used. */
+const MOTOR_LEVEL = 5.5;
+const WASH_LEVEL = 1.8;
+
+/** A subdued motor bed under the hull's water rush. Recorded loops replace the synth as they load. */
 export class EngineAudio {
   private motor: OscillatorNode;
   private motorGain: GainNode;
   private water: AudioBufferSourceNode;
   private waterFilter: BiquadFilterNode;
   private waterGain: GainNode;
+  private motorLoop?: SampleLoop;
+  private washLoop?: SampleLoop;
   constructor(
     private context: BaseAudioContext,
-    destination: AudioNode,
+    private destination: AudioNode,
     noise: AudioBuffer,
   ) {
     this.motor = context.createOscillator();
@@ -27,23 +35,34 @@ export class EngineAudio {
     this.water.connect(this.waterFilter).connect(this.waterGain).connect(destination);
     this.water.start();
   }
+  useMotor(buffer: AudioBuffer) {
+    this.motorLoop ??= new SampleLoop(this.context, this.destination, buffer);
+  }
+  useWash(buffer: AudioBuffer) {
+    this.washLoop ??= new SampleLoop(this.context, this.destination, buffer);
+  }
   update(speed: number, throttle: number, active: boolean, contact: number, boost: number) {
     const t = this.context.currentTime;
     const pace = Math.min(Math.max(speed, 0) / 30, 1);
     const load = Math.max(0, Math.min(1, throttle));
     const wet = Math.max(0, Math.min(1, contact));
     const surge = Math.max(0, Math.min(1, boost));
+    // An unloaded pump lets the motor race, so the pitch climbs when the hull leaves the water.
     this.motor.frequency.setTargetAtTime(
       38 + pace * 58 + load * 12 + (1 - wet) * load * 14,
       t,
       0.18,
     );
-    this.motorGain.gain.setTargetAtTime(active ? 0.003 + load * 0.012 + pace * 0.007 : 0, t, 0.16);
-    this.waterFilter.frequency.setTargetAtTime(350 + pace * 950 + surge * 650, t, 0.18);
-    this.waterGain.gain.setTargetAtTime(
-      active ? wet * (pace * 0.035 + load * 0.012 + surge * 0.065) : 0,
-      t,
-      0.12,
+    const motor = active ? 0.003 + load * 0.012 + pace * 0.007 : 0;
+    this.motorGain.gain.setTargetAtTime(this.motorLoop ? 0 : motor, t, 0.16);
+    this.motorLoop?.set(
+      motor * MOTOR_LEVEL,
+      0.62 + pace * 0.42 + load * 0.14 + (1 - wet) * load * 0.24 + surge * 0.12,
+      500 + load * 1500 + pace * 1100 + surge * 1400,
     );
+    const rush = active ? wet * (pace * 0.035 + load * 0.012 + surge * 0.065) : 0;
+    this.waterFilter.frequency.setTargetAtTime(350 + pace * 950 + surge * 650, t, 0.18);
+    this.waterGain.gain.setTargetAtTime(this.washLoop ? 0 : rush, t, 0.12);
+    this.washLoop?.set(rush * WASH_LEVEL, 0.8 + pace * 0.3 + surge * 0.1, 700 + pace * 3800);
   }
 }

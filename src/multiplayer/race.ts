@@ -1,3 +1,4 @@
+import { COLORS } from '../game/colors';
 import { Pickups } from '../game/pickups';
 import { createLobbyRacers } from './lobby';
 import { containPractice } from './practice';
@@ -15,7 +16,6 @@ import {
 } from '../game/physics';
 import type { Track } from '../game/tracks';
 import {
-  COLORS,
   MAX_RACERS,
   NEUTRAL,
   SEND_EVERY,

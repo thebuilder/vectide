@@ -1,4 +1,5 @@
-import { formatTime, setupResults } from './results';
+import { bindVolume, volumeSlider } from './volume-slider';
+import { formatTime, ordinal, setupResults } from './results';
 import { StuntHud } from './stunt-hud';
 import './stunt-hud.css';
 import { ThreatHud } from './threat-hud';
@@ -12,12 +13,19 @@ import { setupMultiplayer } from './multiplayer/ui';
 import { inject } from '@vercel/analytics';
 import { TouchControls } from './touch';
 import '@fontsource/roboto/latin-900-italic.css';
-import '@fontsource/roboto/latin-400-italic.css';
+import '@fontsource/roboto/latin-400.css';
+import '@fontsource/roboto/latin-500.css';
 import '@fontsource/roboto/latin-700.css';
 import { Controls } from './controls';
+import { TitleGate } from './title-gate';
+import { choice, onChoice, showChoice, toggle, toggleElement } from './choice';
+import { colorPicker } from './color-picker';
+import { loadSettings, saveSettings } from './settings';
 import './style.css';
+import './choice.css';
 import './multiplayer/style.css';
 import './menu.css';
+import './title-gate.css';
 import './focus.css';
 import './checkpoint-guide.css';
 import { setupMenuScreens } from './menu';
@@ -29,37 +37,47 @@ inject();
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
 <canvas id="ocean" aria-label="Vectide 3D jet ski racing game"></canvas>
-<div class="screen-grain" aria-hidden="true"></div>
-<header class="masthead"><a class="wordmark" href="/" aria-label="Vectide home"><img src="/logo.svg" width="570" height="99" alt=""/></a><div class="header-right"><span id="header-label">WATER RACING SYSTEM</span><button id="sound" class="quiet" aria-pressed="false" aria-label="Enable engine sound"><svg class="speaker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5Z"/><path class="speaker-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="speaker-muted" d="m15 9 6 6m0-6-6 6"/></svg><span id="sound-label">SOUND OFF</span></button><button id="pause" class="quiet" aria-label="Pause" title="Pause (Esc)" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg></button></div></header>
+<header class="masthead"><a class="wordmark" href="/" aria-label="Vectide home"><img src="/logo.svg" width="570" height="99" alt=""/></a><div class="header-right"><button id="sound" class="quiet" aria-pressed="false" aria-label="Sound"><svg class="speaker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5Z"/><path class="speaker-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="speaker-muted" d="m15 9 6 6m0-6-6 6"/></svg><span id="sound-error" role="status"></span></button><button id="pause" class="quiet" aria-label="Pause" title="Pause (Esc)" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg></button></div></header>
+<button id="title-gate" aria-label="Press any key to start" autofocus></button>
 <main id="menu">
   <div id="menu-panels">
   <section id="menu-home" class="menu-screen is-active" aria-label="Main menu">
-  <div class="hero"><h1>RIDE THE<br/><span>WAVEFORM.</span></h1><p class="intro">Find your line. Feel every wave.</p><p class="hero-signature">ANALOG SOUL. DIGITAL OCEAN.</p></div>
-  <div class="home-actions"><button id="open-setup" class="primary">HIT THE WATER <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button>
-    <div class="multiplayer-launch"><span class="eyebrow">MULTIPLAYER</span><div><button id="host-online">HOST</button><button id="join-online">JOIN</button></div></div>
+  <div class="hero"><h1><img src="/logo.svg" width="570" height="99" alt="Vectide"/></h1></div>
+  <div class="home-actions"><p class="title-prompt" aria-hidden="true" data-keyboard="PRESS ANY KEY" data-touch="TAP TO START" data-gamepad="PRESS ANY BUTTON">PRESS ANY KEY</p><button id="open-setup" class="primary">RACE <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button>
+    <div class="multiplayer-launch"><button id="host-online">HOST ONLINE</button><button id="join-online">JOIN ONLINE</button></div>
   </div></section>
   <section id="race-setup" class="menu-screen" aria-label="Race setup" inert>
-  <div class="launch"><div class="setup-scroll"><div class="setup-heading"><button id="setup-back" class="quiet" aria-label="Back to main menu" title="Back to main menu"><svg width="34" height="28" viewBox="0 0 34 28" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M29 14H6M16 4 6 14l10 10"/></svg></button><h2>Set your course.</h2></div>
-    <div class="course-heading"><span>SELECT COURSE</span><span id="course-number">01 / 03</span></div>
-    <div class="courses">${courseCards('data-track')}</div>
+  <div class="launch"><div class="setup-scroll"><div class="setup-heading"><button id="setup-back" class="quiet" aria-label="Back to main menu" title="Back to main menu"><svg width="34" height="28" viewBox="0 0 34 28" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M29 14H6M16 4 6 14l10 10"/></svg></button><h2>Choose a course</h2></div>
+    ${courseCards('course')}
     <div class="setup-options">
-      <div class="setup-option"><span id="difficulty-heading">DIFFICULTY</span><div class="difficulty-toggle" role="group" aria-labelledby="difficulty-heading" aria-describedby="difficulty-description">${['easy', 'normal', 'expert'].map((d) => `<button type="button" data-difficulty="${d}" aria-pressed="${d === 'normal'}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div></div>
-      <div class="setup-option"><span id="pickups-heading">PICKUPS</span><button id="pickups-toggle" class="pickup-toggle" aria-labelledby="pickups-heading pickups-toggle" aria-pressed="true">ON</button></div>
-    </div>
-    <p id="difficulty-description">Sporting opponents. Your handling stays the same.</p></div>
-    <div class="launch-row"><div class="mode-switch" aria-label="Race mode"><button data-mode="race" class="active" aria-pressed="true">RACE <small>6 RIDERS · 3 LAPS</small></button><button data-mode="trial" aria-pressed="false">TIME TRIAL <small>SOLO · 1 LAP</small></button></div><button id="start" class="primary"><span id="start-label">START RACE</span><svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button></div>
+      <div class="setup-option"><span aria-hidden="true">Rivals</span>${choice(
+        'difficulty',
+        'Rivals',
+        'difficulty-toggle',
+        ['easy', 'normal', 'expert'].map((value) => ({
+          value,
+          html: value[0].toUpperCase() + value.slice(1),
+        })),
+      )}</div>
+      <div class="setup-option"><span id="pickups-heading">Pickups</span>${toggle('pickups-toggle', 'pickups-heading')}</div>
+      <div class="setup-option"><span aria-hidden="true">Color</span>${colorPicker('rider-color', 'Color')}</div>
+    </div></div>
+    <div class="launch-row">${choice('mode', 'Mode', 'mode-switch', [
+      { value: 'race', html: 'RACE <small>6 riders, 3 laps</small>' },
+      { value: 'trial', html: 'TIME TRIAL <small>Solo, 1 lap</small>' },
+    ])}<button id="start" class="primary"><span id="start-label">START RACE</span><svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button></div>
   </div></section>
   </div>
-  <footer class="menu-footer"><a class="creator-credit" href="https://thebuilder.dk/" target="_blank" rel="noopener noreferrer">by thebuilder.dk</a><span data-keyboard="WASD / ARROWS · NAVIGATE & RIDE · ENTER SELECT" data-touch="TOUCH TO SELECT · SLIDE STICK TO STEER & LEAN" data-gamepad="D-PAD / STICK · NAVIGATE · A SELECT · B BACK">WASD / ARROWS · NAVIGATE & RIDE · ENTER SELECT</span><button id="help" class="quiet">HOW TO RIDE <span>+</span></button></footer>
+  <footer class="menu-footer"><a class="creator-credit" href="https://thebuilder.dk/" target="_blank" rel="noopener noreferrer">by thebuilder.dk</a><button id="help" class="quiet">Controls</button></footer>
 </main>
 <section id="hud" hidden aria-label="Race information">
-  <div class="race-top"><div><span class="label" id="position-label">POSITION</span><strong id="position">01<span>/ 06</span></strong></div><div class="lap-info"><span class="label">LAP <b id="lap">1 / 3</b></span><strong id="timer">00:00.000</strong></div></div>
+  <div class="race-top"><strong id="position">1<span>/ 6</span></strong><div class="lap-info"><span class="label">Lap <b id="lap">1 / 3</b></span><strong id="timer">00:00.000</strong></div></div>
   <div id="checkpoint" class="checkpoint" role="img" aria-label="Next gate"><span id="direction" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 7-7 7 7M5 20l7-7 7 7"/></svg></span></div>
-  <div id="item-hud" hidden><span id="item-icon" aria-hidden="true">◇</span><div><strong id="item-name" aria-hidden="true"></strong><span id="item-announcement" class="sr-only" role="status"></span><small id="item-description">Ride through a pickup</small><span id="item-use"><span class="item-use-label"><kbd data-keyboard="Q" data-gamepad="LB" data-touch="USE button">Q</kbd> USE ITEM</span></span></div></div>
+  <div id="item-hud" hidden><span id="item-icon" aria-hidden="true">◇</span><div><strong id="item-name" aria-hidden="true"></strong><span id="item-announcement" class="sr-only" role="status"></span><small id="item-description">Ride through a pickup</small><span id="item-use"><span class="item-use-label"><kbd data-keyboard="Q" data-gamepad="LB" data-touch="USE button">Q</kbd> Use</span></span></div></div>
   <div id="notice" class="notice" role="status"></div>
-  <div class="race-bottom"><div class="map-wrap"><canvas id="map" width="220" height="190" aria-label="Course map"></canvas><span id="track-name">PALM CIRCUIT</span></div><div class="speed"><strong id="speed">0</strong><span>KM/H</span><div class="speed-bar"><i id="speed-fill"></i></div><small id="water-state">ON THE WATER</small></div></div>
+  <div class="race-bottom"><div class="map-wrap"><canvas id="map" width="220" height="190" aria-label="Course map"></canvas></div><div class="speed"><strong id="speed">0</strong><span>km/h</span><div class="speed-bar"><i id="speed-fill"></i></div></div></div>
   <div id="online-race-status" hidden></div>
-  <div class="race-help" id="race-help"><kbd data-keyboard="R" data-touch="RESET button" data-gamepad="X">R</kbd> RESET <span>·</span> <kbd data-keyboard="HOLD E" data-touch="HOLD STUNT" data-gamepad="HOLD RB">HOLD E</kbd> PREPARE · RELEASE AT TAKEOFF · LEAN TO ROTATE</div>
+  <div class="race-help" id="race-help"><kbd data-keyboard="R" data-touch="RESET button" data-gamepad="X">R</kbd> Reset <kbd data-keyboard="HOLD E" data-touch="HOLD STUNT" data-gamepad="HOLD RB">HOLD E</kbd> before a jump, let go in the air, then lean to flip</div>
 </section>
 <div id="touch-controls" aria-label="Touch driving controls">
  <div class="touch-navigation"><button data-touch-key="reset" hidden>RESET</button><div class="touch-stick-wrap"><button data-touch-key="stick" class="touch-stick" aria-label="Slide to steer and lean" aria-describedby="stick-help"><span class="stick-axis" aria-hidden="true"></span><span class="stick-thumb" aria-hidden="true"></span></button><span id="stick-help">STEER / LEAN</span></div></div>
@@ -70,13 +88,14 @@ app.innerHTML = `
 <div id="stunt-announcement" class="sr-only" role="status" aria-atomic="true"></div>
 <div id="lap-split" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="countdown" hidden aria-live="polite"></div>
-<dialog id="pause-dialog"><span class="eyebrow">TAKE A BREATHER</span><h2 id="pause-title">Water can wait.</h2><p id="pause-note"></p><div class="pause-volume"><label for="sounds-volume"><span>SOUNDS</span><output id="sounds-volume-value" for="sounds-volume"></output></label><input id="sounds-volume" type="range" min="0" max="100" step="1" /><label for="music-volume"><span>MUSIC</span><output id="music-volume-value" for="music-volume"></output></label><input id="music-volume" type="range" min="0" max="100" step="1" /></div><button autofocus id="resume" class="primary">KEEP RIDING <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button><button id="restart" class="secondary">RESTART RACE</button><button id="exit" class="quiet">BACK TO COURSES</button><button id="pause-help" class="quiet">CONTROLS</button></dialog>
+<dialog id="pause-dialog"><h2 id="pause-title">Paused</h2><p id="pause-note"></p><div class="pause-volume">${volumeSlider('sounds-volume', 'Sounds')}${volumeSlider('music-volume', 'Music')}</div><button autofocus id="resume" class="primary">RESUME <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button><button id="restart" class="secondary">RESTART RACE</button><button id="exit" class="quiet">BACK TO COURSES</button><button id="pause-help" class="quiet">CONTROLS</button></dialog>
 ${rideHelp}
-<dialog id="results" aria-labelledby="result-title"><span class="eyebrow" id="result-label">FINISH LINE</span><h2 id="result-title">Made some waves.</h2><div class="result-time" id="result-time"></div><div id="lap-results"></div><p id="best-result"></p><ol id="race-results" aria-label="Race positions" hidden></ol><p id="result-ride-note">AUTOPILOT · ENJOY THE RIDE</p><button id="again" class="primary">RIDE AGAIN</button><button id="result-exit" class="quiet">BACK TO COURSES</button></dialog>
+<dialog id="results" aria-labelledby="result-title"><h2 id="result-title"></h2><div class="result-time" id="result-time"></div><div id="lap-results"></div><p id="best-result"></p><ol id="race-results" aria-label="Race positions" hidden></ol><button id="again" class="primary">RIDE AGAIN</button><button id="result-exit" class="quiet">BACK TO COURSES</button></dialog>
 `;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const results = setupResults($<HTMLOListElement>('race-results'), $('result-title'));
+const results = setupResults($<HTMLOListElement>('race-results'));
 let mode: Mode = 'race';
+const settings = loadSettings();
 const introElements = [
   ['.masthead', 0.03],
   ['.hero', 0.12],
@@ -86,7 +105,10 @@ const introElements = [
   element: document.querySelector<HTMLElement>(String(selector))!,
   at: Number(at),
 }));
+let atTitle = true;
 function syncIntro(progress: number) {
+  // A press during the reveal wants the menu, so the remaining stages stop holding it back.
+  if (!atTitle) progress = 1;
   for (const { element, at } of introElements) {
     element.classList.add('intro-stage');
     element.classList.toggle('intro-visible', progress >= at);
@@ -96,34 +118,34 @@ function syncIntro(progress: number) {
 syncIntro(matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0);
 let engine: Engine;
 try {
-  engine = new Engine($<HTMLCanvasElement>('ocean'));
+  engine = new Engine($<HTMLCanvasElement>('ocean'), settings.color);
 } catch (error) {
   syncIntro(1);
+  document.body.classList.remove('at-title');
+  $('title-gate').hidden = true;
   $('menu').innerHTML =
-    '<div class="hero"><h1>Ocean offline.</h1><p>Your browser could not start WebGL. Enable hardware acceleration and reload to ride.</p></div>';
+    '<div class="hero"><h1>Vectide needs WebGL</h1><p>Turn on hardware acceleration in your browser settings, then reload.</p></div>';
   throw error;
 }
-for (const channel of ['sounds', 'music'] as const) {
-  const slider = $<HTMLInputElement>(`${channel}-volume`);
-  const output = $<HTMLOutputElement>(`${channel}-volume-value`);
-  slider.value = String(Math.round(engine.audio.volumes[channel] * 100));
-  const syncVolume = () => {
-    output.value = `${slider.value}%`;
-    slider.setAttribute('aria-valuetext', output.value);
-  };
-  syncVolume();
-  slider.oninput = () => {
-    engine.audio.setVolume(channel, slider.valueAsNumber / 100);
-    syncVolume();
-  };
-}
+for (const channel of ['sounds', 'music'] as const)
+  bindVolume(`${channel}-volume`, engine.audio.volumes[channel], (level) =>
+    engine.audio.setVolume(channel, level),
+  );
 const touch = new TouchControls(engine, $('touch-controls'));
-const controls = new Controls(engine);
-$('pickups-toggle').onclick = () => {
-  engine.pickupsEnabled = !engine.pickupsEnabled;
-  $('pickups-toggle').setAttribute('aria-pressed', String(engine.pickupsEnabled));
-  $('pickups-toggle').textContent = engine.pickupsEnabled ? 'ON' : 'OFF';
-};
+const title = new TitleGate(
+  () => engine.audio.enter(),
+  () => engine.audio.enabled,
+  () => {
+    atTitle = false;
+    syncIntro(1);
+    $('open-setup').focus({ preventScroll: true });
+  },
+);
+const controls = new Controls(engine, title);
+const pickupsToggle = toggleElement('pickups-toggle');
+pickupsToggle.addEventListener('checkedchange', (event) => {
+  engine.pickupsEnabled = event.detail.value;
+});
 /** The controls line covers the first straight, then clears the view. */
 const HELP_SECONDS = 12;
 const threatHud = new ThreatHud($('threat'));
@@ -143,52 +165,32 @@ engine.onFrame = (now) => {
     (engine.network?.items ?? engine.items).enabled && ['racing', 'paused'].includes(engine.state),
   );
 };
-document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach(
-  (button) =>
-    (button.onclick = () => {
-      engine.difficulty = button.dataset.difficulty as typeof engine.difficulty;
-      $('difficulty-description').textContent = {
-        easy: 'Slower opponents. Your handling stays the same.',
-        normal: 'Sporting opponents. Your handling stays the same.',
-        expert: 'Faster opponents. Your handling stays the same.',
-      }[engine.difficulty];
-      document
-        .querySelectorAll('[data-difficulty]')
-        .forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
-    }),
-);
-const menuScreens = setupMenuScreens();
+engine.difficulty = settings.difficulty;
+showChoice('difficulty', settings.difficulty);
+onChoice('difficulty', (value) => {
+  engine.difficulty = value as typeof engine.difficulty;
+  saveSettings({ difficulty: engine.difficulty });
+});
+const showRiderColor = () => showChoice('rider-color', loadSettings().color ?? 0);
+showRiderColor();
+onChoice('rider-color', (value) => {
+  engine.setRiderColor(Number(value));
+  saveSettings({ color: Number(value) });
+});
+const menuScreens = setupMenuScreens((screen) => (engine.showCraft = screen === 'setup'));
 let selectedTrack = 0;
-document.querySelectorAll<HTMLButtonElement>('[data-track]').forEach((button) =>
-  button.addEventListener('click', () => {
-    selectedTrack = Number(button.dataset.track);
-    engine.selectTrack(selectedTrack);
-    document.querySelectorAll('[data-track]').forEach((b) => {
-      const active = b === button;
-      b.classList.toggle('selected', active);
-      b.setAttribute('aria-pressed', String(active));
-    });
-    $('course-number').textContent = `0${selectedTrack + 1} / 03`;
-  }),
-);
-document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((button) =>
-  button.addEventListener('click', () => {
-    mode = button.dataset.mode as Mode;
-    $<HTMLButtonElement>('pickups-toggle').disabled = mode === 'trial';
-    $('pickups-toggle').textContent =
-      mode === 'trial' ? 'OFF · TIME TRIAL' : engine.pickupsEnabled ? 'ON' : 'OFF';
-    $('pickups-toggle').setAttribute(
-      'aria-pressed',
-      String(mode === 'race' && engine.pickupsEnabled),
-    );
-    $('start-label').textContent = mode === 'trial' ? 'START TIME TRIAL' : 'START RACE';
-    document.querySelectorAll('[data-mode]').forEach((b) => {
-      const active = b === button;
-      b.classList.toggle('active', active);
-      b.setAttribute('aria-pressed', String(active));
-    });
-  }),
-);
+showChoice('course', selectedTrack);
+onChoice('course', (value) => {
+  selectedTrack = Number(value);
+  engine.selectTrack(selectedTrack);
+});
+showChoice('mode', mode);
+onChoice('mode', (value) => {
+  mode = value as Mode;
+  pickupsToggle.disabled = mode === 'trial';
+  pickupsToggle.checked = mode === 'race' && engine.pickupsEnabled;
+  $('start-label').textContent = mode === 'trial' ? 'START TIME TRIAL' : 'START RACE';
+});
 let finishTimer: ReturnType<typeof setTimeout> | undefined;
 let shownLaps = 0;
 let splitUntil = 0;
@@ -202,7 +204,7 @@ function clearFinishPresentation() {
 }
 function showRace() {
   clearFinishPresentation();
-  void engine.audio.start();
+  void engine.audio.enter();
   document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
   $('menu').hidden = true;
   $('hud').hidden = false;
@@ -216,6 +218,7 @@ function start() {
 }
 function menu(screen: 'home' | 'setup' = 'setup') {
   multiplayer.room.close();
+  showRiderColor();
   clearFinishPresentation();
   document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
   engine.menu();
@@ -332,35 +335,19 @@ engine.onUpdate = (s) => {
     ['racing', 'finished'].includes(s.state) && performance.now() < splitUntil,
   );
   const audio = engine.audio.status;
-  $('sound-label').textContent = audio.error || (audio.enabled ? 'SOUND ON' : 'SOUND OFF');
+  if ($('sound-error').textContent !== audio.error) $('sound-error').textContent = audio.error;
   $('sound').setAttribute('aria-pressed', String(audio.enabled));
-  $('sound').setAttribute(
-    'aria-label',
-    audio.error || (audio.enabled ? 'Mute soundtrack and engine' : 'Enable soundtrack and engine'),
-  );
-  $('sound').title = audio.song;
-  if (s.state === 'menu') {
-    $('header-label').textContent = 'WATER RACING SYSTEM';
-    return;
-  }
-  $('header-label').textContent = s.track.name;
-  $('position-label').textContent = s.mode === 'trial' ? 'TIME TRIAL' : 'POSITION';
-  $('position').innerHTML =
-    s.mode === 'trial'
-      ? 'SOLO'
-      : `${s.position.toString().padStart(2, '0')}<span>/ ${String(s.racers.length).padStart(2, '0')}</span>`;
+  $('sound').title = audio.enabled ? 'Mute' : 'Unmute';
+  if (s.state === 'menu') return;
+  $('position').hidden = s.mode === 'trial';
+  $('position').innerHTML = `${s.position}<span>/ ${s.racers.length}</span>`;
+  $('position').setAttribute('aria-label', `Position ${s.position} of ${s.racers.length}`);
   $('lap').textContent =
     `${Math.min(Math.max(s.player.lap, 1), s.mode === 'race' ? 3 : 1)} / ${s.mode === 'race' ? 3 : 1}`;
   $('timer').textContent = formatTime(s.time);
   $('speed').textContent = String(Math.round(s.speed));
   // Leave the upper portion of the gauge for boosted speeds.
   $('speed-fill').style.setProperty('--empty', `${100 - Math.min(s.speed / 1.6, 100)}%`);
-  $('water-state').textContent = s.player.onRamp
-    ? 'ON THE RAMP'
-    : s.player.wet === 0
-      ? 'AIRBORNE'
-      : s.track.sea + ' WATER';
-  $('track-name').textContent = s.track.name;
   $('notice').textContent =
     s.player.recovery.phase === 'riding' && s.missed
       ? document.body.dataset.input === 'touch'
@@ -392,26 +379,28 @@ engine.onFinish = (s) => {
   } catch {
     saved = false;
   }
-  $('result-label').textContent =
-    s.mode === 'race' ? `POSITION ${s.position} / ${s.racers.length}` : 'TIME TRIAL COMPLETE';
-  $('result-title').removeAttribute('aria-label');
   $('result-title').textContent =
-    s.mode === 'race' && s.position === 1 ? 'You own the water.' : 'Made some waves.';
+    s.mode === 'trial'
+      ? 'Time trial'
+      : s.position === 1
+        ? 'You won'
+        : `You finished ${ordinal(s.position)}`;
   $('result-time').textContent = formatTime(s.time);
   $('lap-results').innerHTML = s.player.laps
-    .map((t, i) => `<div><span>LAP ${i + 1}</span><strong>${formatTime(t)}</strong></div>`)
+    .map((t, i) => `<div><span>Lap ${i + 1}</span><strong>${formatTime(t)}</strong></div>`)
     .join('');
   $('best-result').textContent = s.player.recovered
-    ? 'RECOVERED RUN · EXCLUDED FROM LOCAL BEST'
+    ? 'You reset during this run, so it does not count as a best lap.'
     : !saved
-      ? 'Best time could not be saved in this browser.'
+      ? 'This browser could not save your best lap.'
       : best < previous
-        ? `NEW LOCAL BEST LAP · ${formatTime(best)}${Number.isFinite(previous) ? ` · ${(previous - best).toFixed(2)}s FASTER` : ''}`
-        : `LOCAL BEST LAP · ${formatTime(previous)} · ${(best - previous).toFixed(2)}s TO BEAT`;
+        ? `New best lap, ${formatTime(best)}${Number.isFinite(previous) ? `. ${(previous - best).toFixed(2)} s faster` : ''}`
+        : `Best lap ${formatTime(previous)}. You were ${(best - previous).toFixed(2)} s off.`;
   finishTimer = setTimeout(() => {
     if (engine.state === 'finished') {
       $<HTMLDialogElement>('results').showModal();
-      results.reveal();
+      // Focus lands on the button at the end, which scrolls short screens past the result.
+      $('results').scrollTop = 0;
     }
   }, 1800);
 };
@@ -461,4 +450,4 @@ Object.defineProperty(window, '__vectide', {
     }),
 });
 
-multiplayer.joinFromLink();
+multiplayer.joinFromLink(() => title.enter(true));

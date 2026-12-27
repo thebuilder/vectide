@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openGame } from './open';
 
 test('collects all Storm rows on a rendered checkpoint-to-checkpoint lap', async ({ page }) => {
   test.setTimeout(85000);
@@ -11,9 +12,9 @@ test('collects all Storm rows on a rendered checkpoint-to-checkpoint lap', async
       body: (await response.text()) + '\nwindow.__testEngine = engine;',
     });
   });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
-  await page.locator('[data-track="2"]').click();
+  await page.locator('#course [value="2"]').click();
   await page.locator('#start').click();
   await page.evaluate(async () => {
     const path = '/src/game/physics.ts';

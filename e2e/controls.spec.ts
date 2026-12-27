@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 test('gamepad navigates menus, starts and pauses once per press, and resets', async ({ page }) => {
   await page.addInitScript(() => {
     const pad = {
@@ -10,7 +11,7 @@ test('gamepad navigates menus, starts and pauses once per press, and resets', as
     Object.assign(window, { testPad: pad });
   });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await openGame(page);
   const button = async (index: number, down: boolean) =>
     page.evaluate(
       async ({ index, down }) => {
@@ -32,11 +33,11 @@ test('gamepad navigates menus, starts and pauses once per press, and resets', as
   await tap(15);
   await expect(page.locator('#open-setup')).toBeFocused();
   await tap(0);
-  await expect(page.locator('[data-track="0"]')).toBeFocused();
+  await expect(page.locator('#course [value="0"]')).toBeFocused();
   await tap(15);
-  await expect(page.locator('[data-track="1"]')).toBeFocused();
+  await expect(page.locator('#course [value="1"]')).toBeFocused();
   await tap(0);
-  await expect(page.locator('[data-track="1"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#course [value="1"]')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('body')).toHaveAttribute('data-input', 'gamepad');
   await expect(page.locator('.race-help')).toContainText('X');
   await page.locator('#start').focus();
@@ -87,13 +88,12 @@ test('gamepad navigates menus, starts and pauses once per press, and resets', as
 });
 test('WASD and arrows navigate and activate course controls', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  await page.keyboard.press('ArrowDown');
+  await openGame(page);
   await expect(page.locator('#open-setup')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-track="0"]')).toBeFocused();
+  await expect(page.locator('#course [value="0"]')).toBeFocused();
   await page.keyboard.press('KeyD');
-  await expect(page.locator('[data-track="1"]')).toBeFocused();
+  await expect(page.locator('#course [value="1"]')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-track="1"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#course [value="1"]')).toHaveAttribute('aria-checked', 'true');
 });

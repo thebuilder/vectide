@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 test('metadata, fixed soundtrack, difficulty toggle, and GO countdown', async ({ page }) => {
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
     'href',
@@ -15,9 +16,9 @@ test('metadata, fixed soundtrack, difficulty toggle, and GO countdown', async ({
   const data = await image.body();
   expect(data.readUInt32BE(16)).toBe(1672);
   expect(data.readUInt32BE(20)).toBe(940);
-  await page.getByRole('button', { name: 'Expert', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Expert', exact: true })).toHaveAttribute(
-    'aria-pressed',
+  await page.getByRole('radio', { name: 'Expert', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Expert', exact: true })).toHaveAttribute(
+    'aria-checked',
     'true',
   );
   await expect(page.locator('.song-picker')).toHaveCount(0);
@@ -33,7 +34,7 @@ test('menu replaces the title in place and retains selections through back navig
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await openGame(page);
   await expect(page.locator('#menu-home')).toBeVisible();
   await expect(page.locator('#race-setup')).toBeHidden();
   await expect(page.locator('#race-setup')).toHaveJSProperty('inert', true);
@@ -41,16 +42,19 @@ test('menu replaces the title in place and retains selections through back navig
   await expect(page.locator('#menu-home')).toBeHidden();
   await expect(page.locator('#race-setup')).toBeVisible();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
-  await expect(page.locator('#race-setup .course.selected')).toBeFocused();
-  await page.locator('[data-track="2"]').click();
-  await page.locator('[data-mode="trial"]').click();
-  await page.locator('[data-difficulty="expert"]').click();
+  await expect(page.locator('#race-setup #course [data-checked]')).toBeFocused();
+  await page.locator('#course [value="2"]').click();
+  await page.locator('#mode [value="trial"]').click();
+  await page.locator('#difficulty [value="expert"]').click();
   await page.locator('#setup-back').click();
   await expect(page.locator('#open-setup')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-track="2"]')).toBeFocused();
-  await expect(page.locator('[data-mode="trial"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-difficulty="expert"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#course [value="2"]')).toBeFocused();
+  await expect(page.locator('#mode [value="trial"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#difficulty [value="expert"]')).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await expect(page.locator('#start')).toHaveText('START TIME TRIAL');
   await page.keyboard.press('Escape');
   await expect(page.locator('#open-setup')).toBeFocused();
@@ -63,7 +67,7 @@ test('menu replaces the title in place and retains selections through back navig
 });
 
 test('pointer transitions fade and slide, reverse cleanly, and fit phones', async ({ page }) => {
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   await expect(page.locator('#menu')).toHaveAttribute('data-instant', 'false');
   const motion = await page.locator('#race-setup').evaluate((el) => ({
@@ -99,23 +103,28 @@ test('pointer transitions fade and slide, reverse cleanly, and fit phones', asyn
 test('setup keeps the start action visible on a compact phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   const start = await page.locator('#start').boundingBox();
   const panel = await page.locator('#race-setup').boundingBox();
   expect(start!.y + start!.height).toBeLessThanOrEqual(panel!.y + panel!.height);
 });
 
-test('logo keeps its desktop size and only appears on the mobile title', async ({ page }) => {
+test('the title carries the logo and the corner mark returns on desktop screens after it', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await openGame(page);
   const logo = page.locator('.wordmark');
+  await expect(page.getByRole('heading', { name: 'Vectide' })).toBeVisible();
+  await expect(logo).toBeHidden();
   const artwork = logo.locator('img');
   await artwork.evaluate((image: HTMLImageElement) => image.decode());
   const size = await artwork.evaluate((image) => getComputedStyle(image).width);
   await expect(artwork).toHaveCSS('width', size);
   await expect(artwork).toHaveCSS('height', '28px');
   await page.locator('#open-setup').click();
+  await expect(logo).toBeVisible();
   await expect(artwork).toHaveCSS('width', size);
   await page.locator('#start').click();
   await expect(artwork).toHaveCSS('width', size);
@@ -124,8 +133,8 @@ test('logo keeps its desktop size and only appears on the mobile title', async (
   await page.setViewportSize({ width: 375, height: 667 });
   await expect(logo).toBeHidden();
   await page.locator('#setup-back').click();
-  await expect(logo).toBeVisible();
-  await expect(artwork).toHaveCSS('width', size);
+  await expect(page.getByRole('heading', { name: 'Vectide' })).toBeVisible();
+  await expect(logo).toBeHidden();
   await page.locator('#open-setup').click();
   await expect(logo).toBeHidden();
   await page.locator('#start').click();

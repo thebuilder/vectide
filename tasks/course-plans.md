@@ -1,0 +1,83 @@
+# Course review and three new courses
+
+Status: plan. Nothing here is in the game yet. The three layouts exist as data in `course-maps/courses.json` and were raced in the real physics, with six rivals over three laps, so the numbers below are measured and not guessed. No person has ridden them.
+
+## The three courses we have
+
+|                | Lap length | Lap, normal | km/h slowest 10% / median / fastest 10% | Longest straight | Flights over 1 s in 3 laps | Ramps |
+| -------------- | ---------- | ----------- | --------------------------------------- | ---------------- | -------------------------- | ----- |
+| Palm Circuit   | 978 m      | 49 s        | 54 / 82 / 89                            | 180 m            | 15                         | 3     |
+| Port Afterdark | 1066 m     | 50 s        | 65 / 81 / 88                            | 60 m             | 3                          | 0     |
+| Storm Signal   | 889 m      | 45 s        | 52 / 76 / 89                            | 160 m            | 13                         | 0     |
+
+- They look different but ride alike: 45 to 50 s laps at nearly the same speeds. None is a fast course, and none is about tricks.
+- Palm is the best of the three. It has a wave section, a rest, and two linked jumps.
+- Port has almost no air. A player who learned to flip on Palm has nowhere to do it. Add one ramp in the west basin, 8 m inside the racing line, so it is a choice.
+- Storm has the best waves, but its long flights start in different places each lap because the swell moves. Keep that. Add a turn board before the west wave train so the big set is announced.
+
+## Two things the prototypes taught us
+
+**Straights do not make a course fast.** The longest straight went from 60 m to 374 m and the median rose from 81 to 89 km/h, but the fastest 10% only moved from 88 to 91. Everyone is already at the engine's limit. A fast course needs something that lifts the limit: slipstream, or water that carries you.
+
+**Slope sets airtime, not height.** Four ramps between 5.4 and 7 m tall, all sloped alike, gave 1.8 to 1.9 s each. Changing the slope gave three clearly different jumps at 90 km/h:
+
+| Ramp, length x height | Air   | What fits                                                      |
+| --------------------- | ----- | -------------------------------------------------------------- |
+| 24 x 5.1 m            | 1.1 s | A 180 or a clean landing. A flip needs all of it.              |
+| 20 x 6.0 m            | 1.7 s | One flip or a 360, with time to level out                      |
+| 18 x 7.7 m            | 2.1 s | A flip and a half turn, or a double if you start it at the lip |
+
+## 1. Estuary Run: speed
+
+![Estuary Run](course-maps/estuary.svg)
+
+A river mouth at first light, with a road bridge over the main channel. Wide water, long sight lines, turns you hold flat out if your line is right.
+
+- 1629 m lap, 68 s on normal, 65 to 67 s on expert. Two laps by default, or a race passes three minutes.
+- 82 / 89 / 91 km/h. Longest straight 374 m. Every gate is 52 m or wider.
+- Waves are long and low (44 m between crests) in the channel, so the craft skims. The river mouth is the one rough place and the one place to lose the line. About three small hops a lap.
+- The ramp sits 14 m left of the racing line, before the bridge. Rivals ignored it in every run, so it is purely the player's risk. Landing a flip there is worth the detour, missing it is not.
+- **Needs slipstream or a current first.** Without one it is pleasant but not faster. Proposal: an ebb current along the outer third of both long legs, +3 m/s, drawn by the direction and speed of the foam.
+- Sky: pale gold horizon, cool blue overhead. The first bright course.
+
+## 2. Spillway: tricks
+
+![Spillway](course-maps/spillway.svg)
+
+A hydro dam at night, sodium lamps on concrete, spray in the light. Three steps down the spillway, each longer than the last.
+
+- 1323 m lap, 57 s on normal, 55 to 56 s on expert. 76 / 86 / 91 km/h.
+- Ramps one to three give 1.1, 1.7 and 2.1 s, about 90 and 100 m apart. Each landing leaves over a second to line up the next. The fourth, on the way back, gives 1.9 s.
+- The ramps are 12 m wide in a 46 m channel, so there is flat water on both sides for anyone who wants to skip them. Skipping costs no distance. Landing tricks is faster.
+- The turbine pool boils upward: 1.6 flights over a second per rider and lap, at moments you have to read.
+- Rivals landed 19 backflips and fell once. The fall was on the first ramp, because rivals flip off any ramp. **They must check the slope first** and leave short ramps alone.
+- Handling tricks: the reward is speed on landing, as today. No points and no combo counter. The course itself is the teacher: 180, then flip, then double.
+
+## 3. Ice Floes: precision
+
+![Ice Floes](course-maps/floes.svg)
+
+A glacier lagoon under aurora. Three hairpins between flat floes, then open sea with a slow, heavy swell.
+
+- 1246 m lap, 59 s on normal, 56 to 57 s on expert. 59 / 84 / 91 km/h, the widest spread of any course.
+- 15.4 radians of turning per lap, with the turns packed into the first half. Tightest radius 8 m, which needs a drift.
+- The Needle gate is 24 m, the narrowest in the game.
+- The swell is 62 m between crests, twice as long as anywhere else. It lifts you slowly and hides the next gate in the trough. Few flights, long climbs.
+- One ramp leaving the open water, 1.5 s, for a flip that sets up the return leg.
+- Floes are 2 m high, so you can see over them to the riders ahead.
+
+## Before any of them
+
+Course facts are spread over the code. Fix this once, in this order:
+
+1. Move per-course data into one record: gate widths, ramp sizes, landmark, dolphin place, pickup rows, lap count, sky, water tint, song and visualizer. Today these are `id ===` checks or fixed positions in `tracks.ts`, `pickups.ts`, `sky.ts`, `water-material.ts`, `visuals.ts`, `landmarks.ts`, `audio.ts` and `music-visuals.ts`.
+2. Space route points by distance (1 m), not 960 per lap. Rivals look ahead a number of points, so on a 1600 m lap they would look nearly twice as far.
+3. The multiplayer packet holds three fixed pickup row lengths. Send the length instead, and raise the protocol version.
+4. Rivals judge a ramp by its slope.
+5. The course picker shows three cards in a row. Six need two rows on desktop and a scroll on phones.
+
+## Order
+
+Spillway first: it needs no new physics and gives the trick system a home. Then Ice Floes, which needs only art and the swell. Estuary last, after slipstream or currents exist.
+
+Each course is done when: six rivals finish three laps on every difficulty with no more than one fall between them, a race on it renders in budget on a real phone, and someone who has not seen the map finds every gate on their first lap.

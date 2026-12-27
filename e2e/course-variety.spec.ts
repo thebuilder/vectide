@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 
 for (const [index, id] of [
   [1, 'harbor'],
@@ -15,9 +16,9 @@ for (const [index, id] of [
         body: (await response.text()) + '\nwindow.__testEngine = engine;',
       });
     });
-    await page.goto('/');
+    await openGame(page);
     await page.locator('#open-setup').click();
-    await page.locator(`[data-track="${index}"]`).click();
+    await page.locator(`#course [value="${index}"]`).click();
     await page.locator('#start').click();
     await page.waitForFunction(() => (window as any).__vectide?.state === 'racing');
     const setup = await page.evaluate(async () => {

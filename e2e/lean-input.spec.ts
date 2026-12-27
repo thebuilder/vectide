@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openGame } from './open';
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/src/main.ts*', async (route) => {
@@ -8,7 +9,7 @@ test.beforeEach(async ({ page }) => {
       body: (await response.text()) + '\nwindow.__testEngine = engine;',
     });
   });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
 });

@@ -30,6 +30,7 @@ export interface World {
   gates: T.Group[];
   ramps: T.Group;
   turbines: T.Group[];
+  dolphins?: ReturnType<typeof createDolphins>;
   update: (
     t: number,
     player: Racer,
@@ -322,6 +323,7 @@ export function createWorld(track: Track): World {
     gates,
     ramps,
     turbines,
+    dolphins: 'waterEffects' in passing ? passing : undefined,
     update(
       t,
       player,

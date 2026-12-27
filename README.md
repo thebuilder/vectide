@@ -1,6 +1,6 @@
 # Vectide
 
-A desktop and mobile water racer built with Three.js, TypeScript, and Vite. Race five AI riders over three laps, or ride a one-lap time trial. The interface uses the Afterglow palette and square terminal controls.
+A desktop and mobile water racer built with Three.js, TypeScript, and Vite. Race five AI riders over three laps, or ride a one-lap time trial.
 
 ## Run
 
@@ -9,7 +9,11 @@ pnpm install
 pnpm dev
 ```
 
-Open the local address printed by Vite. Enable hardware acceleration in your browser. Keyboard, standard gamepad, and multitouch driving are supported. On phones, throttle is automatic. Slide the virtual stick left/right to steer and up/down to lean forward/back. Hold BRAKE to cut throttle and slow down. Hold JUMP to prepare a stunt, then release as a wave or ramp launches you. Pull the stick back/forward to flip, or sideways to spin. Hold to keep rotating; release near upright to settle. RESET appears after a missed gate, when far off course, or after getting stuck for two seconds. The pause icon is at the top right. Its menu has separate Sounds and Music sliders, with remembered levels and a curved volume response for quieter low settings. Music defaults to 60%, with headroom for pickup and item cues; the engine has its own quieter mix. Hit the Water opens course, mode and difficulty selection in the same screen. Back returns to the title while retaining selections. Compact screens scroll course options while keeping Start Race visible. Controls are available from pause; help opens at its heading with current-device basics first. First-race tips advance after successful acceleration, gate steering and braking, and remember progress separately for keyboard, gamepad and touch. Optional jump guidance waits until a nearby ramp.
+Open the local address printed by Vite. Enable hardware acceleration in your browser.
+
+The title waits for any key, tap or gamepad button. Browsers only allow sound after a press, so music starts there. Mute with the speaker button, and the game stays muted next time. Pick a course, how hard the rivals ride, pickups, and your craft color on the setup screen. Color and rivals are remembered, and an online room starts with the same color if nobody there uses it.
+
+On phones the throttle is automatic. Slide the stick left and right to steer, up and down to lean. Hold BRAKE to slow down. Hold JUMP before a takeoff and let go in the air to flip or spin with the stick. RESET appears after a missed gate or when you are stuck. The pause menu has separate volumes for sounds and music.
 
 ```sh
 pnpm check
@@ -42,7 +46,7 @@ Pass between both buoys at each gate, in order and in the forward direction. Cam
 
 ## Multiplayer
 
-Choose **Host** or **Join** on the title screen. Share the eight-character room
+Choose **Host online** or **Join online** on the title screen. Share the eight-character room
 code and let 1–11 friends join. Copy shares a `https://vectide.thebuilder.dk/?join=CODE` invitation that joins the room automatically. Guests can set their name in the lobby. The lobby shows the racers lined up on the water;
 everyone can change their name and craft color before starting. The host chooses the course and starts the three-lap
 race. Everyone loads before the countdown. Rooms close to new racers once loading
@@ -201,3 +205,30 @@ The approved promotional artwork is served at `public/og.png`. Its dark teal wat
 ## Web Analytics
 
 Vercel Web Analytics initializes once from the app entry point. Enable Web Analytics for the Vercel project, then deploy this change to collect page views. Local Vite development uses the SDK's development mode.
+
+## Sounds
+
+The effects in `public/sounds` were generated with ElevenLabs, then trimmed, leveled and made to loop. They load after the first press. Until one has loaded, or if it fails, its synthesized version plays. The pickup chime is always synthesized. `e2e/recorded-audio.spec.ts` keeps the recordings within the levels the synthesized mix had.
+
+| File          | ElevenLabs generation  |
+| ------------- | ---------------------- |
+| `engine.mp3`  | `BbzHA6Q4AzDiTDZBiMe0` |
+| `wash.mp3`    | `HKvlHyi09FnyhYrcyaLd` |
+| `storm.mp3`   | `TKFUuVrej923mEuzAcGf` |
+| `blast.mp3`   | `5sxK45ojoORGAmpeIzzI` |
+| `landing.mp3` | `POderK7OGvvGKYOm5DBv` |
+| `torpedo.mp3` | `3mychrSEQqc0gZrBlxZn` |
+| `mine.mp3`    | `XhJt6L0Um81vVAsThAzh` |
+| `boost.mp3`   | `Wsmeb6atCTHpSMgf4rGA` |
+| `wave.mp3`    | `76xE7Yvk83630IyMmiR8` |
+| `dolphin.mp3` | `kmDwOruDOcjoGWdAdgpy` |
+| `knock.mp3`   | `eBVCNsuJJq8BL9PGxBf7` |
+| `breach.mp3`  | `jB9T5B9oVIGQ1on4jLLU` |
+
+## Interface
+
+The pickers, switches and volume sliders use [UI SDK](https://ui-sdk.dev) web components (`src/choice.ts`, `src/volume-slider.ts`), which give each group one Tab stop and radio or switch semantics. The styling is our own. It is a beta, so the version is pinned. Dialogs are native elements: the UI SDK dialog would add 41 KB gzipped without a visible difference.
+
+## Next courses
+
+`tasks/course-plans.md` reviews the three courses and plans three more, with maps to scale and numbers from simulated races.

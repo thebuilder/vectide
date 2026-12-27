@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 
 test('Palm has a clear early bend and a rideable wave section through a full rendered lap', async ({
   page,
@@ -13,9 +14,9 @@ test('Palm has a clear early bend and a rideable wave section through a full ren
       body: (await response.text()) + '\nwindow.__testEngine = engine;',
     });
   });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
-  await page.getByRole('button', { name: /TIME TRIAL/ }).click();
+  await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
   await page.locator('#start').click();
   await page.waitForFunction(() => (window as any).__vectide?.state === 'racing');
   await page.evaluate(async () => {

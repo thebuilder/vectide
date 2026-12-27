@@ -11,6 +11,7 @@ import { aiUsesItem } from './ai-items';
 import { NetworkRace } from '../multiplayer/race';
 import { createLobbyRacers, lobbyCamera } from '../multiplayer/lobby';
 import { NEUTRAL, type Member } from '../multiplayer/protocol';
+import { fieldColor } from './colors';
 import { cancelTrickSetup } from './aerial';
 import * as T from 'three';
 import { ScanIntro } from './intro';
@@ -71,6 +72,8 @@ export class Engine {
   private rain = new Rain();
   private resolution = new AdaptiveResolution(Math.min(devicePixelRatio, 1.5));
   private threatClock = 0;
+  private struck = 0;
+  private knockClock = 0;
   private landings = 0;
   private crash = 0;
   /** The torpedo currently heading for the local rider, if any. */
@@ -160,7 +163,10 @@ export class Engine {
   onFinish: (s: Snapshot) => void = () => {};
   onPause: () => void = () => {};
   onLeavePractice: () => void = () => {};
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    private riderColor = 0,
+  ) {
     this.renderer = new T.WebGLRenderer({
       canvas,
       antialias: false,
@@ -178,7 +184,7 @@ export class Engine {
     const fill = new T.DirectionalLight(0x82c8e6, 0.9);
     fill.position.set(-500, 250, -350);
     this.scene.add(fill);
-    this.world = createWorld(this.track);
+    this.world = this.buildWorld();
     this.scene.add(
       this.world.group,
       this.spray.object,
@@ -307,6 +313,7 @@ export class Engine {
     this.shake.clear();
     this.landings = 0;
     this.crash = 0;
+    this.struck = 0;
     this.presentation.clear();
     this.jets.forEach((j) => {
       this.scene.remove(j);
@@ -327,7 +334,9 @@ export class Engine {
       (this.lobby
         ? createLobbyRacers(this.track, this.lobby.members)
         : Array.from({ length: this.mode === 'race' ? 6 : 1 }, (_, i) =>
-            createRacer(this.track, i, this.gridSlot(i)),
+            Object.assign(createRacer(this.track, i, this.gridSlot(i)), {
+              color: fieldColor(i, this.riderColor),
+            }),
           ));
     this.jets = this.racers.map((r) => {
       const jet = createJet(r.color, r.id + 1);
@@ -349,16 +358,54 @@ export class Engine {
     this.camTarget.set(p.x, p.y + 1, p.z);
     this.cameraAnchor.set(p.x, p.y, p.z);
   }
+  /** Bring the craft into the gap in the setup panel, so the chosen color is in view. */
+  showCraft = false;
+  private craftShift = 0;
+  private frameMenu(dt: number) {
+    const roomy = innerWidth >= 1000 && innerHeight >= 640;
+    const target = Number(this.showCraft && roomy);
+    this.craftShift += this.reducedMotion.matches
+      ? target - this.craftShift
+      : (target - this.craftShift) * (1 - Math.exp(-dt * 5));
+    if (this.craftShift < 0.002) {
+      if (this.camera.view?.enabled) this.camera.clearViewOffset();
+      return;
+    }
+    this.camera.setViewOffset(
+      innerWidth,
+      innerHeight,
+      innerWidth * 0.2 * this.craftShift,
+      innerHeight * -0.28 * this.craftShift,
+      innerWidth,
+      innerHeight,
+    );
+  }
+  setRiderColor(color: number) {
+    if (color === this.riderColor) return;
+    this.riderColor = color;
+    if (this.state !== 'menu') return;
+    this.intro?.finish();
+    this.resetRacers();
+  }
   selectTrack(index: number) {
     this.audio.selectCourse(index);
     this.loadTrack(TRACKS[index]);
+  }
+  private buildWorld() {
+    const world = createWorld(this.track);
+    if (world.dolphins)
+      world.dolphins.onSound = (sound, x, z) => {
+        if (this.state !== 'menu')
+          this.audio.dolphin(sound, Math.hypot(this.player.x - x, this.player.z - z));
+      };
+    return world;
   }
   private loadTrack(track: Track) {
     this.intro?.finish();
     this.scene.remove(this.world.group);
     this.world.dispose();
     this.track = track;
-    this.world = createWorld(this.track);
+    this.world = this.buildWorld();
     this.scene.add(this.world.group);
     this.time = 0;
     this.visualTime = 0;
@@ -697,6 +744,15 @@ export class Engine {
     const step = this.state === 'paused' ? 0 : dt;
     const reduced = this.reducedMotion.matches;
     if (live && p.air.landings > this.landings && p.boost > 0) this.audio.stunt(p.boost);
+    // Water landings grade their own impact. Any other jolt is the hull meeting something solid.
+    this.knockClock -= step;
+    const jolt = p.body.impact - this.struck;
+    this.struck = p.body.impact;
+    if (live && jolt > 1 && p.air.landings === this.landings && this.knockClock <= 0) {
+      this.knockClock = 0.16;
+      this.audio.knock(Math.min(1, jolt / 9));
+    }
+    this.audio.ambience(this.track.id === 'storm' && this.state !== 'paused' ? 1 : 0);
     this.landings = p.air.landings;
     if (live && p.recovery.crashes > this.crash) this.shake.hit(0.8);
     this.crash = p.recovery.crashes;
@@ -839,7 +895,7 @@ export class Engine {
         (portrait ? 1.4 : 1.72) +
         (this.reducedMotion.matches ? 0 : Math.sin(renderTime * 0.1) * 0.06);
       // Leave the menu's left column clear. Portrait looks farther ahead from above,
-      // placing the rider in the open water below the buttons while retaining the sunset.
+      // placing the rider on the open water between the logo and the buttons, under the sunset.
       const offset = portrait ? 2.6 : this.camera.aspect * 3.2;
       const x = p.x + Math.cos(a) * offset,
         z = p.z - Math.sin(a) * offset,
@@ -847,11 +903,16 @@ export class Engine {
         lead = portrait ? 36 : 0;
       const desired = new T.Vector3(
         x - Math.sin(a) * distance,
-        p.y + (portrait ? 16 : 4),
+        p.y + (portrait ? 9 : 4),
         z - Math.cos(a) * distance,
       );
       this.camera.position.lerp(desired, this.reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 2));
-      this.camTarget.set(x + Math.sin(a) * lead, p.y + 1, z + Math.cos(a) * lead);
+      this.camTarget.set(
+        x + Math.sin(a) * lead,
+        p.y + (portrait ? -3.3 : 1),
+        z + Math.cos(a) * lead,
+      );
+      this.frameMenu(dt);
     } else if (this.state !== 'lobby') {
       const framing = this.rideCamera.update(
           this.state === 'paused' ? 0 : dt,

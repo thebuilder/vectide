@@ -1,4 +1,5 @@
 import type { Engine } from './game/engine';
+import type { TitleGate } from './title-gate';
 
 /** Menu actions use press edges; held directions repeat after a deliberate delay. */
 export class Controls {
@@ -6,7 +7,10 @@ export class Controls {
   private direction = '';
   private repeatAt = 0;
   private device: 'keyboard' | 'gamepad' | 'touch' | undefined;
-  constructor(private engine: Engine) {
+  constructor(
+    private engine: Engine,
+    private title: TitleGate,
+  ) {
     window.addEventListener('keydown', this.key, true);
     window.addEventListener('gamepaddisconnected', () =>
       this.setDevice(matchMedia('(pointer:coarse)').matches ? 'touch' : 'keyboard'),
@@ -43,22 +47,26 @@ export class Controls {
     const root = this.dialog ?? document;
     return Array.from(
       root.querySelectorAll<HTMLElement>(
-        'button,summary,a[href],input:not([type=hidden]),select,textarea',
+        'button,summary,a[href],input:not([type=hidden]),select,textarea,ui-segmented-control-item,ui-switch',
       ),
     ).filter(
       (element) =>
         !element.closest('[hidden],[inert]') &&
-        !element.matches(':disabled') &&
+        !element.matches(':disabled,[data-disabled]') &&
         element.getClientRects().length > 0 &&
         getComputedStyle(element).visibility !== 'hidden' &&
-        Number(getComputedStyle(element).opacity) > 0.1,
+        // The input inside a slider thumb is always transparent.
+        (element.matches('ui-slider-thumb input') ||
+          Number(getComputedStyle(element).opacity) > 0.1),
     );
   }
   private move(dx: number, dy: number) {
     const targets = this.targets();
     const current = document.activeElement as HTMLElement;
     if (!targets.includes(current)) {
-      (targets.find((e) => e.matches('#open-setup,.course.selected')) ?? targets[0])?.focus();
+      (
+        targets.find((e) => e.matches('#open-setup,.courses [data-checked]')) ?? targets[0]
+      )?.focus();
       return;
     }
     if (dx && current instanceof HTMLInputElement && current.type === 'range') {
@@ -107,8 +115,14 @@ export class Controls {
     const next = rowCandidates
       // Controls in one row can differ slightly in height and padding.
       .filter(({ gap }) => gap <= nearest + 12)
-      .sort((a, b) => Number(b.overlap > 0) - Number(a.overlap > 0) || a.side - b.side)[0];
-    next?.element.focus();
+      .sort((a, b) => Number(b.overlap > 0) - Number(a.overlap > 0) || a.side - b.side)[0]?.element;
+    // Moving up or down into another group lands on its selected option.
+    const group = next?.closest('ui-segmented-control');
+    const selected =
+      dy && group && !group.contains(current)
+        ? targets.find((element) => element.matches('[data-checked]') && group.contains(element))
+        : undefined;
+    (selected ?? next)?.focus();
   }
 
   private activate() {
@@ -131,6 +145,11 @@ export class Controls {
   }
   private key = (event: KeyboardEvent) => {
     this.setDevice('keyboard');
+    if (this.title.key(event)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     if (event.code === 'Escape' && this.dialog?.id === 'help-dialog') {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -188,6 +207,11 @@ export class Controls {
     const edge = (i: number) => pressed[i] && !this.buttons[i];
     if (pressed.some((p, i) => p && !this.buttons[i]) || pad.axes.some((a) => Math.abs(a) > 0.25))
       this.setDevice('gamepad');
+    if (this.title.waiting) {
+      if (pressed.some((_, i) => edge(i))) this.title.enter();
+      this.buttons = pressed;
+      return;
+    }
     if (edge(9) && this.dialog?.id === 'help-dialog') this.back();
     else if (edge(9) && ['racing', 'freeride', 'countdown', 'paused'].includes(this.engine.state))
       this.engine.pause();

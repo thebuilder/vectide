@@ -60,7 +60,7 @@ const definitions = [
     subtitle: 'The golden hour',
     description:
       'Carve around palm islands, ride the reef swell, and link two jumps above a sheltered lagoon.',
-    sea: 'ROLLING',
+    sea: 'Rolling waves',
     accent: '#86fadd',
     sky: '#080a20',
     horizon: '#812b48',
@@ -73,7 +73,7 @@ const definitions = [
     subtitle: 'Between the iron giants',
     description:
       'Thread the docks, cross the harbor swell, and carve through sheltered basins beneath violet city lights.',
-    sea: 'CHOPPY',
+    sea: 'Short chop',
     accent: '#b890ff',
     sky: '#07081d',
     horizon: '#402465',
@@ -86,7 +86,7 @@ const definitions = [
     subtitle: 'Out past the breakwater',
     description:
       'Run counterclockwise through the west wave train, weave across open water, and sweep home through heavy swell.',
-    sea: 'ROUGH',
+    sea: 'Storm swell',
     accent: '#ffbc57',
     sky: '#080f20',
     horizon: '#344c67',

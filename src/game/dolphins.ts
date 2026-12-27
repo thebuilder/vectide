@@ -23,6 +23,8 @@ export function createDolphins(track: Track) {
   const animals = swimmers.map((swimmer, i) => {
     const mesh = model.clone();
     mesh.scale.setScalar(1.3 + i * 0.07);
+    // Heading first, then pitch along the body, then roll about the spine.
+    mesh.rotation.order = 'YXZ';
     group.add(mesh);
     return {
       ...swimmer,
@@ -44,6 +46,11 @@ export function createDolphins(track: Track) {
       departAt: Infinity,
       wasAirborne: false,
       foam: 0,
+      drops: 0,
+      pitch: 0,
+      roll: 0,
+      jumps: 0,
+      twist: 0,
     };
   });
   let started = -Infinity,
@@ -61,6 +68,7 @@ export function createDolphins(track: Track) {
   return {
     group,
     waterEffects: spray.object,
+    onSound: undefined as ((sound: 'dolphin' | 'breach', x: number, z: number) => void) | undefined,
     update(
       t: number,
       player: Racer,
@@ -113,6 +121,11 @@ export function createDolphins(track: Track) {
           a.departAt = Infinity;
           a.wasAirborne = false;
           a.foam = 0;
+          a.drops = 0;
+          a.pitch = 0;
+          a.roll = 0;
+          a.jumps = 0;
+          a.twist = 0;
         });
       }
       const age = t - started;
@@ -124,7 +137,10 @@ export function createDolphins(track: Track) {
         const duration = (2 * a.lift) / 9.81;
         const approaching = a.mode === 'approach';
         const target = steerDolphin(a, animals, racers, clear, t, flight >= duration ? dt : 0);
-        if (approaching && a.mode === 'escort') a.nextJump = t + a.delay;
+        if (approaching && a.mode === 'escort') {
+          a.nextJump = t + a.delay;
+          this.onSound?.('dolphin', a.x, a.z);
+        }
         const distance = target ? Math.hypot(target.x - a.x, target.z - a.z) : 100;
         const boatClearance = Math.min(...racers.map((r) => Math.hypot(r.x - a.x, r.z - a.z)));
         const previousDepth = a.depth;
@@ -161,6 +177,9 @@ export function createDolphins(track: Track) {
             a.jumpY = waterHeight(a.x, a.z, t, water) - a.depth;
             a.nextJump = t + a.interval + Math.sin(t * 1.7 + a.lead) * 0.35;
             flight = 0;
+            // The highest jumper adds a full twist every other time, turning away from the rider.
+            a.twist = a.lift > 5.3 && a.jumps % 2 === 1 ? Math.sign(a.side) : 0;
+            a.jumps++;
           }
         }
         const nextX = a.x + a.vx * dt,
@@ -186,6 +205,7 @@ export function createDolphins(track: Track) {
         const aboveWater = y > sea - 0.15;
         if (a.mesh.visible && aboveWater !== a.wasAirborne) {
           spray.burst(a.x, sea - 0.25, a.z, aboveWater ? 0.08 : 0.15);
+          if (!aboveWater) this.onSound?.('breach', a.x, a.z);
         }
         a.wasAirborne = aboveWater;
         if (a.mesh.visible && !aboveWater && departure === 0) {
@@ -196,11 +216,17 @@ export function createDolphins(track: Track) {
           }
         }
         a.mesh.position.set(a.x, y, a.z);
-        a.mesh.rotation.set(
-          -Math.atan2(vertical, Math.max(8, Math.hypot(a.vx, a.vz))),
-          a.yaw,
-          -a.turnRate * 0.12,
-        );
+        if (a.mesh.visible && aboveWater) {
+          a.drops += dt * 34 * Math.max(0, 1 - flight / duration);
+          for (; a.drops >= 1; a.drops--) spray.drip(a.x, y - 0.3, a.z, a.vx, a.vz);
+        }
+        const pitch = -Math.atan2(vertical, Math.max(8, Math.hypot(a.vx, a.vz)));
+        // In the air the body follows its path closely. In the water it levels out more slowly.
+        a.pitch += (pitch - a.pitch) * (1 - Math.exp(-dt * (airborne ? 16 : 6)));
+        const bank = T.MathUtils.clamp(-a.turnRate * 0.55, -0.6, 0.6);
+        a.roll += (bank - a.roll) * (1 - Math.exp(-dt * 4));
+        const turn = airborne ? T.MathUtils.smootherstep(flight / duration, 0.12, 0.88) : 0;
+        a.mesh.rotation.set(a.pitch, a.yaw, a.roll + turn * a.twist * Math.PI * 2);
         poseDolphin(a.mesh, Number.isFinite(flight) ? flight : duration + 1, duration, a.stroke);
       }
       spray.update(dt, [], track, t, water);

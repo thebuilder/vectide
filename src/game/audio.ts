@@ -1,5 +1,6 @@
 import { EngineAudio } from './engine-audio';
 import { SoundEffects } from './sound-effects';
+import { SampleBank, SampleLoop } from './samples';
 import { MusicSpectrum } from './spectrum';
 const TITLE_SONG = { name: 'Before the First Credit', url: '/music/before-the-first-credit.mp3' };
 const FREE_RIDE_SONG = { name: 'Horizon Lane', url: '/music/horizon-lane.mp3' };
@@ -12,10 +13,13 @@ export class RaceAudio {
   private context?: AudioContext;
   private engine?: EngineAudio;
   private effects?: SoundEffects;
+  private samples = new SampleBank();
+  private weather?: SampleLoop;
   private soundsGain?: GainNode;
   private musicGain?: GainNode;
   private levels = { sounds: 1, music: 0.6 };
   enabled = false;
+  private silenced = false;
   readonly spectrum = new MusicSpectrum();
   readonly music = new Audio();
   private analyser?: AnalyserNode;
@@ -28,6 +32,7 @@ export class RaceAudio {
   error = '';
   constructor() {
     try {
+      this.silenced = localStorage.getItem('vectide:muted') === 'true';
       const saved = JSON.parse(localStorage.getItem('vectide:volume') ?? '{}');
       for (const channel of ['sounds', 'music'] as const) {
         if (typeof saved?.[channel] === 'number' && Number.isFinite(saved[channel]))
@@ -95,6 +100,18 @@ export class RaceAudio {
     this.error = '';
     if (this.enabled && !this.suspended) void this.play();
   }
+  private remember(silenced: boolean) {
+    this.silenced = silenced;
+    try {
+      localStorage.setItem('vectide:muted', String(silenced));
+    } catch {
+      // The choice still holds for this visit.
+    }
+  }
+  /** Start playback from a gesture, unless this player turned the sound off. */
+  async enter() {
+    if (!this.silenced && !this.enabled) await this.start();
+  }
   private async play() {
     try {
       await this.music.play();
@@ -105,6 +122,7 @@ export class RaceAudio {
     }
   }
   mute() {
+    this.remember(true);
     this.enabled = false;
     this.music.pause();
     this.syncVolumes();
@@ -120,6 +138,7 @@ export class RaceAudio {
       beat: this.spectrum.beat,
       beatStrength: this.spectrum.beatStrength,
       volumes: this.volumes,
+      samples: this.samples.size,
     };
   }
   transport(paused: boolean, dt: number) {
@@ -147,7 +166,12 @@ export class RaceAudio {
   }
 
   async start() {
-    if (this.starting) return this.starting;
+    this.remember(false);
+    if (this.starting) {
+      // An earlier attempt may be waiting for a gesture the browser accepts.
+      void this.context?.resume();
+      return this.starting;
+    }
     this.starting = this.initialize();
     try {
       await this.starting;
@@ -176,8 +200,15 @@ export class RaceAudio {
         .connect(this.context.destination);
     }
     if (!this.engine) {
-      this.effects = new SoundEffects(this.context, this.soundsGain);
+      this.effects = new SoundEffects(this.context, this.soundsGain, this.samples);
       this.engine = new EngineAudio(this.context, this.soundsGain, this.effects.noise);
+      const { context, engine, soundsGain } = this;
+      void this.samples.load(context, (name) => {
+        const buffer = this.samples.get(name)!;
+        if (name === 'engine') engine.useMotor(buffer);
+        if (name === 'wash') engine.useWash(buffer);
+        if (name === 'storm') this.weather = new SampleLoop(context, soundsGain, buffer);
+      });
     }
     this.enabled = true;
     this.suspended = false;
@@ -186,6 +217,16 @@ export class RaceAudio {
   }
   update(speed: number, throttle: number, active: boolean, contact = 1, boost = 0) {
     this.engine?.update(speed, throttle, this.enabled && !this.suspended && active, contact, boost);
+  }
+  /** Rain and wind, from 0 to 1. */
+  ambience(level: number) {
+    this.weather?.set(this.enabled && !this.suspended ? level * 0.3 : 0, 1, 9000, 0.6);
+  }
+  knock(strength: number) {
+    if (this.enabled && !this.suspended) this.effects?.knock(strength);
+  }
+  dolphin(sound: 'dolphin' | 'breach', distance: number) {
+    if (this.enabled && !this.suspended) this.effects?.dolphin(sound, distance);
   }
   explosion(distance = 0) {
     if (this.enabled && !this.suspended) this.effects?.explosion(distance);

@@ -1,22 +1,23 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 
 test('select courses, ride, pause, recover and restart', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
-  await page.getByRole('button', { name: /PORT AFTERDARK/ }).click();
-  await expect(page.getByRole('button', { name: /PORT AFTERDARK/ })).toHaveAttribute(
-    'aria-pressed',
+  await page.getByRole('radio', { name: /PORT AFTERDARK/ }).click();
+  await expect(page.getByRole('radio', { name: /PORT AFTERDARK/ })).toHaveAttribute(
+    'aria-checked',
     'true',
   );
-  await page.getByRole('button', { name: /STORM SIGNAL/ }).click();
-  await expect(page.getByRole('button', { name: /STORM SIGNAL/ })).toHaveAttribute(
-    'aria-pressed',
+  await page.getByRole('radio', { name: /STORM SIGNAL/ }).click();
+  await expect(page.getByRole('radio', { name: /STORM SIGNAL/ })).toHaveAttribute(
+    'aria-checked',
     'true',
   );
-  await page.getByRole('button', { name: /PALM CIRCUIT/ }).click();
-  await page.getByRole('button', { name: /TIME TRIAL/ }).click();
+  await page.getByRole('radio', { name: /PALM CIRCUIT/ }).click();
+  await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
   await page.locator('#start').click();
   await expect(page.locator('#countdown')).toBeHidden({ timeout: 10000 });
   await page.keyboard.down('w');
@@ -29,7 +30,7 @@ test('select courses, ride, pause, recover and restart', async ({ page }) => {
   const time = await page.locator('#timer').innerText();
   await page.waitForTimeout(250);
   await expect(page.locator('#timer')).toHaveText(time);
-  await page.getByRole('button', { name: 'KEEP RIDING' }).click();
+  await page.getByRole('button', { name: 'RESUME' }).click();
   await expect(page.locator('#pause-dialog')).toBeHidden();
   await page.keyboard.press('r');
   await expect(page.locator('#notice')).toBeEmpty();
@@ -48,10 +49,10 @@ test('select courses, ride, pause, recover and restart', async ({ page }) => {
 });
 
 test('rider joints stay connected while absorbing rough water and turning', async ({ page }) => {
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
-  await page.getByRole('button', { name: /STORM SIGNAL/ }).click();
-  await page.getByRole('button', { name: /TIME TRIAL/ }).click();
+  await page.getByRole('radio', { name: /STORM SIGNAL/ }).click();
+  await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
   await page.locator('#start').click();
   await expect(page.locator('#countdown')).toBeHidden({ timeout: 10000 });
   await page.keyboard.down('w');
@@ -81,7 +82,7 @@ test('rider joints stay connected while absorbing rough water and turning', asyn
 test('player stays centered and points through the start line during countdown', async ({
   page,
 }) => {
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
   await expect(page.locator('#countdown')).toBeVisible();
@@ -112,9 +113,9 @@ test('player stays centered and points through the start line during countdown',
 
 test('coasting settles to zero speed and stays stopped', async ({ page }) => {
   test.setTimeout(60000);
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
-  await page.getByRole('button', { name: /TIME TRIAL/ }).click();
+  await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
   await page.locator('#start').click();
   await expect(page.locator('#countdown')).toBeHidden({ timeout: 15000 });
   await page.keyboard.down('w');
@@ -128,9 +129,9 @@ test('coasting settles to zero speed and stays stopped', async ({ page }) => {
 });
 
 test('Shift visibly leans the rider back while hands and feet stay attached', async ({ page }) => {
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
-  await page.getByRole('button', { name: /TIME TRIAL/ }).click();
+  await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
   await page.locator('#start').click();
   await expect(page.locator('#countdown')).toBeHidden({ timeout: 15000 });
   const pose = () =>
@@ -153,7 +154,7 @@ test('Shift visibly leans the rider back while hands and feet stay attached', as
 });
 
 test('returning to the title clears race spray as the waves keep moving', async ({ page }) => {
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
   await page.keyboard.down('w');

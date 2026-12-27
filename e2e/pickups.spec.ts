@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openGame } from './open';
 import type { Snapshot } from '../src/game/engine';
 import type { Pickup, PickupState } from '../src/game/pickups';
 type Diagnostics = Snapshot & { pickups: PickupState & { enabled: boolean; boxes: Pickup[] } };
@@ -43,9 +44,9 @@ async function autopilot(page: Page) {
 }
 test('pickups toggle persists and time trials always exclude items', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
-  await expect(page.locator('#pickups-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#pickups-toggle')).toHaveAttribute('aria-checked', 'true');
   await page.locator('#pickups-toggle').click();
   await page.locator('#start').click();
   expect((await state(page)).pickups.enabled).toBe(false);
@@ -53,9 +54,9 @@ test('pickups toggle persists and time trials always exclude items', async ({ pa
   await expect(page.locator('#item-hud')).toBeHidden();
   await page.keyboard.press('Escape');
   await page.locator('#exit').click();
-  await expect(page.locator('#pickups-toggle')).toHaveText('OFF');
+  await expect(page.locator('#pickups-toggle')).toHaveAttribute('aria-checked', 'false');
   await page.locator('#pickups-toggle').click();
-  await page.locator('[data-mode="trial"]').click();
+  await page.locator('#mode [value="trial"]').click();
   await expect(page.locator('#pickups-toggle')).toBeDisabled();
   await page.locator('#start').click();
   expect((await state(page)).pickups.enabled).toBe(false);
@@ -67,7 +68,7 @@ test('riding through a crate awards an item, Q uses it, and restart clears items
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
   expect((await state(page)).pickups.boxes).toHaveLength(25);
@@ -130,7 +131,7 @@ test('touch pickup control is reachable and uses an acquired item', async ({ bro
   });
   const page = await context.newPage();
   try {
-    await page.goto('/');
+    await openGame(page);
     await page.locator('#open-setup').tap();
     await page.screenshot({ path: 'artifacts/pickups-setup-mobile.png' });
     await page.locator('#start').tap();

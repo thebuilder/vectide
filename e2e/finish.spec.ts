@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openGame } from './open';
 
 test('final split leads into animated results while autopilot keeps riding', async ({ page }) => {
   // Expose the real engine only in this intercepted development response.
@@ -9,10 +10,10 @@ test('final split leads into animated results while autopilot keeps riding', asy
       body: (await response.text()) + '\nwindow.__testEngine = engine;',
     });
   });
-  await page.addInitScript(() => localStorage.setItem('vectide:best:v8:palms:trial', '65'));
-  await page.goto('/');
+  await page.addInitScript(() => localStorage.setItem('vectide:best:v13:palms:trial', '65'));
+  await openGame(page);
   await page.locator('#open-setup').click();
-  await page.getByRole('button', { name: /TIME TRIAL/ }).click();
+  await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
   await page.locator('#start').click();
   await expect(page.locator('#countdown')).toBeHidden({ timeout: 10000 });
   await page.evaluate(() => {
@@ -35,9 +36,9 @@ test('final split leads into animated results while autopilot keeps riding', asy
   await expect(page.locator('#lap-split')).toContainText('LAP 1');
   await expect(page.locator('#results')).not.toBeVisible();
   await expect(page.locator('#results')).toBeVisible({ timeout: 5000 });
-  await expect(page.locator('#best-result')).toContainText('FASTER');
+  await expect(page.locator('#best-result')).toContainText('faster');
   expect(
-    await page.evaluate(() => Number(localStorage.getItem('vectide:best:v8:palms:trial'))),
+    await page.evaluate(() => Number(localStorage.getItem('vectide:best:v13:palms:trial'))),
   ).toBeLessThan(61);
   const before = await page.evaluate(() => (window as any).__vectide);
   await page.waitForTimeout(1000);
@@ -66,7 +67,7 @@ test('race standings stay ordered, fill in late times, and fit a phone with redu
       body: (await response.text()) + '\nwindow.__testEngine = engine;',
     });
   });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
   await expect(page.locator('#countdown')).toBeHidden({ timeout: 10000 });
@@ -96,7 +97,7 @@ test('race standings stay ordered, fill in late times, and fit a phone with redu
   await expect(board.locator('li').nth(0)).toContainText('02:59.000');
   await expect(board.locator('li').nth(1)).toContainText('YOU');
   await expect(board.locator('.result-pending')).toHaveCount(4);
-  await expect(page.locator('#result-title')).toHaveText('Made some waves.');
+  await expect(page.locator('#result-title')).toHaveText('You finished 2nd');
   expect(await page.locator('#results').evaluate((el) => getComputedStyle(el).animationName)).toBe(
     'results-backdrop',
   );

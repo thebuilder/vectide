@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openGame } from './open';
 
 test('lap splits enter, show signed color comparisons, and fit a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -9,7 +10,7 @@ test('lap splits enter, show signed color comparisons, and fit a phone', async (
       body: (await response.text()) + '\nwindow.__testEngine = engine;',
     });
   });
-  await page.goto('/');
+  await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
   await page.waitForFunction(() => (window as any).__vectide?.state === 'racing');

@@ -104,7 +104,7 @@ it('arches the spine through the jump without sharing pose state or moving fins 
   };
   expect(center(body, 0).y).toBeGreaterThan(0.15);
   expect(center(other, 0).y).toBeLessThan(-0.3);
-  expect(center(other, 9).y).toBeLessThan(-0.35);
+  expect(center(other, 28).y).toBeLessThan(-0.35);
   expect(body.geometry).toBe(other.geometry);
   expect(body.morphTargetInfluences).not.toBe(other.morphTargetInfluences);
   // Every visible part uses the same bend, including the cloned mouth lines.
@@ -161,9 +161,9 @@ it('drives swimming with the tail while keeping the head steady', async () => {
   const model = createDolphinModel(),
     body = model.children[0] as InstanceType<typeof Mesh>;
   poseDolphin(model, 4, 1, 0);
-  const nose = body.getVertexPosition(9 * 20, new Vector3());
+  const nose = body.getVertexPosition(28 * 20, new Vector3());
   const tail = body.getVertexPosition(0, new Vector3());
   poseDolphin(model, 4, 1, Math.PI / 2);
-  expect(body.getVertexPosition(9 * 20, new Vector3()).distanceTo(nose)).toBeLessThan(0.001);
+  expect(body.getVertexPosition(28 * 20, new Vector3()).distanceTo(nose)).toBeLessThan(0.001);
   expect(body.getVertexPosition(0, new Vector3()).distanceTo(tail)).toBeGreaterThan(0.1);
 });

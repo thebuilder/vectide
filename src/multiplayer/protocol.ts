@@ -1,3 +1,4 @@
+import { COLORS } from '../game/colors';
 import { ITEM_REVEAL_SECONDS, MAX_EFFECTS, type PickupState } from '../game/pickups';
 import { createRacer, type Input, type Racer } from '../game/physics';
 import { TRACKS } from '../game/tracks';
@@ -11,20 +12,6 @@ export const ROOM_PREFIX = 'vectide-v13-';
 export const STEP = 1 / 120;
 export const SEND_EVERY = 6;
 export const NEUTRAL: Input = { throttle: 0, steer: 0, brake: 1, lean: 0, trick: 0 };
-export const COLORS = [
-  '#86fadd',
-  '#ff5b82',
-  '#ffbc57',
-  '#b890ff',
-  '#8dbdf5',
-  '#ffffff',
-  '#d5ef64',
-  '#fa92da',
-  '#50c7ed',
-  '#ffa078',
-  '#49c99a',
-  '#e3bcf5',
-];
 export interface Member {
   slot: number;
   name: string;

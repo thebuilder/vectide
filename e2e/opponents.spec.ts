@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openGame } from './open';
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/src/main.ts*', async (route) => {
@@ -8,7 +9,7 @@ test.beforeEach(async ({ page }) => {
       body: (await response.text()) + '\nwindow.__testEngine=engine;',
     });
   });
-  await page.goto('/');
+  await openGame(page);
 });
 
 test('single-player races start at the back and retain that slot on reset; trials stay solo', async ({
@@ -57,8 +58,8 @@ test('Normal keeps two rivals competitive through a full rendered three-lap Port
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.locator('#open-setup').click();
-  await page.locator('[data-track="1"]').click();
-  await page.locator('[data-difficulty="normal"]').click();
+  await page.locator('#course [value="1"]').click();
+  await page.locator('#difficulty [value="normal"]').click();
   await page.locator('#pickups-toggle').click();
   await page.locator('#start').click();
   await expect(page.locator('#hud')).toBeVisible();

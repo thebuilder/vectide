@@ -1,3 +1,4 @@
+import { COLORS } from '../game/colors';
 import { PRACTICE } from './practice';
 import type Peer from 'peerjs';
 import type { DataConnection } from 'peerjs';
@@ -7,7 +8,6 @@ import { NetworkRace } from './race';
 import {
   cleanName,
   defaultRacerName,
-  COLORS,
   encodeMessage,
   MAX_RACERS,
   parseMessage,

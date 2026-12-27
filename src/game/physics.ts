@@ -396,6 +396,7 @@ export function collideRacers(a: Racer, b: Racer): boolean {
       r.pitchVelocity += sign * kick * (nx * fx + nz * fz);
       // The hit lands about halfway between the hulls. Off-center contact turns the bow.
       const other = r === a ? b : a;
+      r.body.impact = Math.max(r.body.impact, Math.min(9, impulse * 0.6));
       const lever = clamp((other.x - r.x) * fx + (other.z - r.z) * fz, -3, 3) / 2;
       spin(r, clamp(lever * sign * impulse * (nx * fz - nz * fx) * 0.12, -1.4, 1.4));
     }
