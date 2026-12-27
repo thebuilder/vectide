@@ -45,10 +45,13 @@ export interface PickupState {
 
 export function pickupRows(track: Track): Pickup[] {
   if (track.practiceRadius) return [];
+  // The riding school has a row on the start straight and one after the ramp.
+  const school = track.id === 'school';
   // Item rows belong to the route, independently of how many checkpoints it needs.
-  const lanes = track.id === 'palms' ? 5 : 3;
-  const fractions =
-    track.id === 'palms'
+  const lanes = school || track.id === 'palms' ? 5 : 3;
+  const fractions = school
+    ? [0.1, 0.72]
+    : track.id === 'palms'
       ? [0.125, 0.25, 0.4, 0.595, 0.92]
       : track.id === 'storm'
         ? [0.235, 0.405, 0.565, 0.725, 0.955]

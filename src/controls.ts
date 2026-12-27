@@ -136,6 +136,7 @@ export class Controls {
     const dialog = this.dialog;
     if (dialog?.id === 'pause-dialog') this.engine.pause();
     else if (dialog?.id === 'results') document.getElementById('result-exit')?.click();
+    else if (dialog?.id === 'school-done') document.getElementById('school-race')?.click();
     else if (this.engine.state === 'lobby') document.getElementById('leave-room')?.click();
     else if (dialog?.id === 'online-dialog') document.getElementById('cancel-online')?.click();
     else if (!dialog && this.engine.state === 'menu') {

@@ -19,7 +19,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { checkpointDistance, TRACKS, type Track } from './tracks';
+import { checkpointDistance, nearestPoint, TRACKS, type Track } from './tracks';
 import {
   aiInput,
   advanceFinishLap,
@@ -43,6 +43,7 @@ import { stepTows } from './slipstream';
 import { AirStream } from './air-stream';
 import { Shields } from './shields';
 import { guardBloom } from './finite';
+import { School, SCHOOL } from './school';
 import { GhostCraft, GhostRecorder, type Ghost } from './ghost';
 import { createJet, animateJet, inspectJet } from './jets';
 import { dark } from './geometry';
@@ -51,7 +52,7 @@ import { RaceAudio } from './audio';
 import { ItemSoundEvents } from './item-sound-events';
 
 const EXPOSURE = 1.05;
-export type Mode = 'race' | 'trial';
+export type Mode = 'race' | 'trial' | 'school';
 export type State = 'menu' | 'lobby' | 'freeride' | 'countdown' | 'racing' | 'paused' | 'finished';
 export interface Snapshot {
   state: State;
@@ -88,6 +89,9 @@ export class Engine {
   recorder?: GhostRecorder;
   private ghostCraft?: GhostCraft;
   private gap = { seconds: 0, until: 0 };
+  /** The riding school, while one is running. It can slow time down. */
+  school?: School;
+  private slow = 1;
   private resolution = new AdaptiveResolution(Math.min(devicePixelRatio, 1.5));
   private threatClock = 0;
   private struck = 0;
@@ -375,7 +379,7 @@ export class Engine {
       this.network?.racers ??
       (this.lobby
         ? createLobbyRacers(this.track, this.lobby.members)
-        : Array.from({ length: this.mode === 'race' ? 6 : 1 }, (_, i) =>
+        : Array.from({ length: { race: 6, trial: 1, school: 2 }[this.mode] }, (_, i) =>
             Object.assign(createRacer(this.track, i, this.gridSlot(i)), {
               color: fieldColor(i, this.riderColor),
             }),
@@ -534,10 +538,73 @@ export class Engine {
     this.onlineMenuOpen = false;
     this.start('race');
   }
+  startSchool() {
+    if (this.track !== SCHOOL) this.loadTrack(SCHOOL);
+    this.start('school');
+    const school = (this.school = new School());
+    this.schoolLesson = '';
+    this.placeCoach(this.track.points.length / 2);
+    school.onDone = () => this.audio.pickup();
+    school.onGrid = () => {
+      this.resetRacers(false);
+      this.placeCoach(this.track.points.length / 2);
+      this.items = new Pickups(this.track, false);
+      this.countdown = 3;
+      this.time = 0;
+      this.startTimer.reset();
+      this.state = 'countdown';
+      this.audio.countdownCue();
+    };
+  }
+  /** Hands the craft to the autopilot while the last screen is up. */
+  endSchool() {
+    this.player.finished = true;
+    this.state = 'finished';
+    this.audio.finish();
+  }
+  /** Sets the instructor down on the route, already moving, some meters ahead of the rider. */
+  private placeCoach(ahead: number) {
+    const [r, coach] = this.racers,
+      { points, gates } = this.track,
+      index = (nearestPoint(this.track, r) + ahead) % points.length,
+      at = points[index],
+      next = points[(index + 1) % points.length];
+    Object.assign(coach, {
+      x: at.x,
+      z: at.z,
+      y: waterHeight(at.x, at.z, this.visualTime, this.track) + restingHeight,
+      yaw: Math.atan2(next.x - at.x, next.z - at.z),
+      vx: (next.x - at.x) * 18,
+      vz: (next.z - at.z) * 18,
+      nextGate: Math.max(
+        0,
+        gates.findIndex((g) => g.routeIndex! > index),
+      ),
+    });
+  }
+  /** Brings the instructor in ahead of the rider, or hands out crates, as each lesson needs. */
+  private stepSchool(school: School, input: Input, held: number, dt: number) {
+    const [r, coach] = this.racers,
+      lesson = school.lesson;
+    // Every crate holds a seeking torpedo, which is hard to miss with.
+    if (r.item) r.item = 2;
+    // Holding one already keeps the instructor from taking the crates first.
+    coach.item = 2;
+    school.step(r, input, dt, { used: held > 0 && r.item === 0 });
+    if (school.lesson === lesson && this.schoolLesson === lesson) return;
+    this.schoolLesson = school.lesson;
+    if (school.lesson === 'tow') {
+      this.placeCoach(45);
+      this.spray.burst(coach.x, coach.y, coach.z, 0.6);
+    }
+    if (school.lesson === 'item') this.items = new Pickups(this.track, true);
+  }
+  private schoolLesson = '';
   start(mode: Mode) {
     this.camera.clearViewOffset();
     this.intro?.finish();
-    this.audio.selectCourse(TRACKS.indexOf(this.track));
+    this.school = undefined;
+    this.audio.selectCourse(Math.max(0, TRACKS.indexOf(this.track)));
     this.audio.setScene('race');
     this.mode = mode;
     this.time = 0;
@@ -629,6 +696,7 @@ export class Engine {
     this.presentation.clear();
     this.audio.setScene('title');
     this.state = 'menu';
+    this.school = undefined;
     this.items = new Pickups(this.track, false);
     if (this.network || this.lobby) {
       this.network = undefined;
@@ -774,27 +842,37 @@ export class Engine {
     stepTows(this.racers, dt);
     for (const r of this.racers) {
       const before = { x: r.x, z: r.z };
-      const power = r.id === 0 ? 1 : catchupPower(r, this.player, this.track);
+      const power = r.id === 0 || this.school ? 1 : catchupPower(r, this.player, this.track);
       const control =
         r.id === 0 && !r.finished
           ? input
-          : aiInput(r, this.track, this.racers, this.difficulty, power);
+          : this.school
+            ? this.school.coachInput(r, this.player)
+            : aiInput(r, this.track, this.racers, this.difficulty, power);
+      const held = r.item;
       this.items.use(
         r,
         r.id === 0
           ? !!control.use
-          : aiUsesItem(
-              r,
-              this.racers,
-              this.time,
-              dt,
-              r.item === 7 && !!incomingThreat(this.items, r),
-            ),
+          : !this.school &&
+              aiUsesItem(
+                r,
+                this.racers,
+                this.time,
+                dt,
+                r.item === 7 && !!incomingThreat(this.items, r),
+              ),
       );
       stepRacer(r, control, this.track, this.visualTime, dt, power, this.items.surface);
       advanceFinishLap(r, before, this.track);
       if (
-        updateProgress(r, before, this.track, this.time, this.mode === 'race' ? 3 : 1) &&
+        updateProgress(
+          r,
+          before,
+          this.track,
+          this.time,
+          { race: 3, trial: 1, school: Infinity }[this.mode],
+        ) &&
         r.id === 0
       ) {
         this.audio.tone(r.nextGate === 1 ? 880 : 660, 0.08);
@@ -803,6 +881,11 @@ export class Engine {
         this.recorder?.split(this.time);
       }
       if (r.id === 0 && !r.finished) this.recorder?.sample(r, this.time);
+      if (r.id === 0 && this.school) {
+        this.stepSchool(this.school, input, held, dt);
+        // A new countdown replaces every craft, so the rest of this step has nobody to move.
+        if (this.state !== 'racing') return;
+      }
       if (
         r.id > 0 &&
         !r.finished &&
@@ -864,7 +947,13 @@ export class Engine {
   private frame = (now: number) => {
     this.onFrame(now);
     const elapsed = (now - (this.previous || now)) / 1000,
-      dt = Math.min(elapsed, 0.1);
+      real = Math.min(elapsed, 0.1);
+    const running = this.state === 'racing';
+    if (running) this.school?.tick(real);
+    const pace = running ? (this.school?.pace ?? 1) : 1;
+    this.slow += (pace - this.slow) * (1 - Math.exp(-real * 9));
+    if (!this.school) this.slow = 1;
+    const dt = real * this.slow;
     this.previous = now;
     this.fpsElapsed += Math.min(elapsed, 1);
     this.frames++;
@@ -1078,7 +1167,7 @@ export class Engine {
     this.camera.position.y -= this.kick.y;
     this.camera.position.z -= this.kick.z;
     this.onRender();
-    this.hudElapsed += dt;
+    this.hudElapsed += real;
     if (this.hudElapsed > 0.08) {
       this.hudElapsed = 0;
       this.onUpdate(this.snapshot());

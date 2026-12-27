@@ -5,7 +5,7 @@ for (const [index, id] of [
   [1, 'harbor'],
   [2, 'storm'],
 ] as const) {
-  test(`${id} has spaced pickups, no ramps, and a complete rendered lap`, async ({ page }) => {
+  test(`${id} has spaced pickups, one ramp, and a complete rendered lap`, async ({ page }) => {
     test.setTimeout(100000);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -37,7 +37,7 @@ for (const [index, id] of [
           Math.cos(e.player.yaw) * e.track.gates[0].tz,
       };
     });
-    expect(setup.ramps).toBe(0);
+    expect(setup.ramps).toBe(1);
     expect(setup.crates).toBe(15);
     expect(setup.boat).toBe(id === 'storm');
     expect(setup.dragon).toBe(id === 'harbor');

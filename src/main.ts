@@ -33,6 +33,7 @@ import './title-gate.css';
 import './focus.css';
 import './checkpoint-guide.css';
 import { setupMenuScreens } from './menu';
+import { schoolHud, SchoolHud } from './school-hud';
 import { Engine, type Mode, type Snapshot } from './game/engine';
 import { TRACKS } from './game/tracks';
 import { parseGhost } from './game/ghost';
@@ -49,7 +50,7 @@ app.innerHTML = `
   <section id="menu-home" class="menu-screen is-active" aria-label="Main menu">
   <div class="hero"><h1><img src="/logo.svg" width="570" height="99" alt="Vectide"/></h1></div>
   <div class="home-actions"><p class="title-prompt" aria-hidden="true" data-keyboard="PRESS ANY KEY" data-touch="TAP TO START" data-gamepad="PRESS ANY BUTTON">PRESS ANY KEY</p><button id="open-setup" class="primary">RACE <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button>
-    <div class="multiplayer-launch"><button id="learn" hidden>LEARN TO RIDE</button><button id="help">CONTROLS</button><button id="host-online">HOST ONLINE</button><button id="join-online">JOIN ONLINE</button></div>
+    <div class="multiplayer-launch"><button id="learn">LEARN TO RIDE</button><button id="help">CONTROLS</button><button id="host-online">HOST ONLINE</button><button id="join-online">JOIN ONLINE</button></div>
   </div></section>
   <section id="race-setup" class="menu-screen" aria-label="Race setup" data-mode="race" inert>
   <div class="launch"><div class="setup-scroll"><div class="setup-heading"><button id="setup-back" class="quiet" aria-label="Back to main menu" title="Back to main menu"><svg width="34" height="28" viewBox="0 0 34 28" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M29 14H6M16 4 6 14l10 10"/></svg></button><h2 id="setup-title">Choose a course</h2></div>
@@ -97,6 +98,7 @@ app.innerHTML = `
 <p id="start-tip" hidden data-keyboard="Press W on GO for a faster start" data-touch="Hold BRAKE and let go on GO for a faster start" data-gamepad="Press RT on GO for a faster start">Press W on GO for a faster start</p>
 <dialog id="pause-dialog"><h2 id="pause-title">Paused</h2><p id="pause-note"></p><div class="pause-volume">${volumeSlider('sounds-volume', 'Sounds')}${volumeSlider('music-volume', 'Music')}</div><button autofocus id="resume" class="primary">RESUME <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button><button id="restart" class="secondary">RESTART RACE</button><button id="exit" class="quiet">BACK TO COURSES</button><button id="pause-help" class="quiet">CONTROLS</button></dialog>
 ${rideHelp}
+${schoolHud}
 <dialog id="results" aria-labelledby="result-title"><h2 id="result-title"></h2><div class="result-time" id="result-time"></div><div id="lap-results"></div><p id="best-result"></p><ol id="race-results" aria-label="Race positions" hidden></ol><button id="again" class="primary">RIDE AGAIN</button><button id="result-exit" class="quiet">BACK TO COURSES</button></dialog>
 `;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -158,12 +160,18 @@ pickupsToggle.addEventListener('checkedchange', (event) => {
 /** The controls line covers the first straight, then clears the view. */
 const HELP_SECONDS = 12;
 const threatHud = new ThreatHud($('threat'));
+const schoolCard = new SchoolHud();
 const stuntHud = new StuntHud($('stunt-hud'), $('stunt-announcement'));
 const pickupHud = new PickupHud($('item-hud'));
 const checkpointGuide = new CheckpointGuide($('checkpoint'));
 engine.onFrame = (now) => {
   controls.poll(now);
   threatHud.update(engine.threat);
+  schoolCard.update(engine.school, ['countdown', 'racing'].includes(engine.state));
+  if (engine.school?.complete && ['countdown', 'racing'].includes(engine.state)) {
+    engine.endSchool();
+    $<HTMLDialogElement>('school-done').showModal();
+  }
   stuntHud.update(
     engine.player,
     ['racing', 'freeride', 'paused'].includes(engine.state),
@@ -235,6 +243,19 @@ function readGhost() {
     return undefined;
   }
 }
+function learn() {
+  showRace();
+  cup = undefined;
+  document.body.classList.add('schooling');
+  $('restart').textContent = 'SKIP THIS STEP';
+  $('exit').textContent = 'BACK TO MENU';
+  engine.startSchool();
+}
+function leaveSchool() {
+  document.body.classList.remove('schooling');
+  $('restart').textContent = 'RESTART RACE';
+  $('exit').textContent = 'BACK TO COURSES';
+}
 function start() {
   showRace();
   engine.ghost = mode === 'trial' ? readGhost() : undefined;
@@ -270,6 +291,7 @@ function again() {
 function menu(screen: 'home' | 'setup' = 'setup') {
   multiplayer.room.close();
   showRiderColor();
+  leaveSchool();
   clearFinishPresentation();
   document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
   engine.menu();
@@ -286,11 +308,22 @@ $('start').onclick = () => {
   if (cup) startRound();
   else start();
 };
-$('restart').onclick = start;
+$('restart').onclick = () => {
+  if (!engine.school) return start();
+  engine.pause();
+  engine.school.skip();
+};
+$('learn').onclick = $('school-again').onclick = learn;
+$('school-skip').onclick = () => {
+  engine.school?.skip();
+  $('school-skip').blur();
+};
+$('school-race').onclick = () => menu('setup');
+$('school-done').addEventListener('cancel', (event) => event.preventDefault());
 $('again').onclick = again;
 const exitRace = () => {
   if (engine.network && multiplayer.room.host) multiplayer.room.returnToLobby();
-  else menu(engine.network ? 'home' : 'setup');
+  else menu(engine.network || engine.school ? 'home' : 'setup');
 };
 $('exit').onclick = exitRace;
 $('result-exit').onclick = exitRace;

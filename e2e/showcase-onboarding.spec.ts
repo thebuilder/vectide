@@ -9,7 +9,7 @@ test('controls open at the beginning and return to the still-paused race', async
   await expect(page.locator('#help-title')).toBeFocused();
   await expect(page.locator('#help-title')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.help-objective')).toBeInViewport({ ratio: 1 });
-  expect(await page.locator('#help-dialog').evaluate((el) => el.scrollTop)).toBe(0);
+  expect(await page.locator('.help-body').evaluate((el) => el.scrollTop)).toBe(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('#help')).toBeFocused();
   await page.locator('#open-setup').click();
@@ -18,8 +18,9 @@ test('controls open at the beginning and return to the still-paused race', async
   await page.locator('#pause').click();
   await page.locator('#pause-help').click();
   await expect(page.locator('#help-title')).toBeFocused();
-  await page.getByText('Jumps and stunts', { exact: true }).click();
-  await expect(page.locator('#help-dialog details')).toHaveAttribute('open', '');
+  await page.getByRole('radio', { name: 'Moves', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Flip and spin' })).toBeVisible();
+  await expect(page.locator('#help-controls')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.locator('#help-dialog')).toBeHidden();
   await expect(page.locator('#pause-dialog')).toBeVisible();
@@ -47,6 +48,7 @@ test.describe('small-screen setup', () => {
       await page.getByRole('radio', { name: 'Expert', exact: true }).tap();
       await expect(page.locator('#start')).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: `artifacts/setup-polished-${viewport.width}.png` });
+      await page.locator('#setup-back').tap();
       await page.locator('#help').tap();
       await expect(page.locator('#help-title')).toBeInViewport({ ratio: 1 });
       await expect(page.getByRole('heading', { name: 'Controls' })).toBeVisible();

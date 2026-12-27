@@ -150,6 +150,10 @@ The trailing third receives torpedoes and boosts only. Middle positions get a mi
 The host owns collection, random rewards, item use and hits in multiplayer; guests
 send only input and receive bounded item snapshots alongside the race state.
 
+## Riding school
+
+LEARN TO RIDE on the main menu teaches seven moves on a calm oval: steering, drifting, jumping, a backflip, slipstream, pickups and the start boost. Time slows while a new step is read, and again at the moment a move has to happen. A step repeats until it works, and each one can be skipped. The steps are in `src/game/school.ts` and their wording for keyboard, touch and gamepad is in `src/school-hud.ts`.
+
 ## Cup
 
 A cup is one race on each course with the same rivals. Places pay 10, 8, 6, 4, 2 and 1 points, and a tie goes to whoever finished higher in the last race. Leaving partway through ends the cup.
