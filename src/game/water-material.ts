@@ -5,17 +5,21 @@ import { MusicWater, musicWaterGLSL } from './music-water';
 import { MAX_WATER_PULSES, pulseGLSL, pulseUniformsGLSL } from './water-pulses';
 import { waterGLSL, waterHeight, type WaterProfile } from './water';
 import { sunDirection } from './sky';
-import { shoreGLSL } from './shore';
+import { breakerGLSL, shoreGLSL } from './shore';
 
 const MAX_HULLS = 12;
 
 export function createWaterMaterial(track: Track, music = new MusicWater()): T.ShaderMaterial {
   const field = track.shore;
+  const cells = field ? field.width * field.height : 4,
+    grid = new Float32Array(cells * 2);
+  for (let i = 0; i < cells; i++)
+    grid.set(field ? [field.distance[i], field.wall[i]] : [32, 0], i * 2);
   const shore = new T.DataTexture(
-    field?.distance ?? new Float32Array(4).fill(32),
+    grid,
     field?.width ?? 2,
     field?.height ?? 2,
-    T.RedFormat,
+    T.RGFormat,
     T.FloatType,
   );
   shore.needsUpdate = true;
@@ -56,15 +60,17 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
       varying vec2 vSlope;
       varying float vHeight;
       varying float vPulse;
-      varying float vShore;
+      varying float vShore, vWall;
       ${waterGLSL(track)}
       ${pulseGLSL}
       ${shoreGLSL}
       void main() {
         vec4 world = modelMatrix * vec4(position, 1.);
         vPulse = pulseHeightAt(world.xz);
-        vShore = shoreDistanceAt(world.xz);
-        world.y = coastalHeight(heightAt(world.xz) * uAmplitude + vPulse, vShore);
+        vec2 shore = shoreAt(world.xz);
+        vShore = shore.x;
+        vWall = shore.y;
+        world.y = coastalHeight(heightAt(world.xz) * uAmplitude + vPulse, shore, world.xz);
         // Interpolate the broad swell for lighting only. Keep the actual
         // four-metre contact mesh identical to the CPU water surface.
         vec2 dx = vec2(2.,0.);
@@ -93,8 +99,9 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
       varying vec2 vSlope;
       varying float vHeight;
       varying float vPulse;
-      varying float vShore;
+      varying float vShore, vWall;
       ${seaHazeGLSL}
+      ${breakerGLSL}
       vec2 gradient(vec2 p) {
         vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
         q+=dot(q,q.yzx+33.33);
@@ -172,16 +179,33 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
         float breaking=max(smoothstep(.78,1.15,vHeight/max(uAmplitude,.001)),smoothstep(.3,1.8,vPulse));
         float foam=breaking*smoothstep(.48,.74,broadNoise*.48+ripples*.52+slope.x);
         color=mix(color,vec3(.18,.50,.48),foam*.49);
-        // Shallow-water breakers run toward the actual shoreline and dissolve into broken foam.
+        // Foam near land. Breakers on beaches, slop against dock walls.
         if(vShore>-.3 && vShore<21.) {
-        float shoreBand=smoothstep(-.3,1.,vShore)*(1.-smoothstep(13.,21.,vShore));
-        float breaker=pow(max(0.,sin(vShore*.52+uTime*2.1)),6.);
-        float wash=(1.-smoothstep(.6,3.5,vShore))*.35;
-        float foamGrain=noise(vWorld.xz*2.8+vec2(uTime*.16,0.))*.55+noise(vWorld.xz*7.7)*.45;
-        float bubbles=cellWall(p*vec2(1.5,1.9)+foamGrain*1.6);
-        float torn=.3+.7*(1.-smoothstep(.12,.5,bubbles-.25*breaker));
-        float surf=shoreBand*(breaker*.85+wash)*smoothstep(.43,.65,foamGrain)*torn;
-        color=mix(color,vec3(.36,.64,.56),min(.85,surf));
+          float grain=noise(vWorld.xz*2.8+vec2(uTime*.16,0.))*.55+noise(vWorld.xz*7.7)*.45;
+          float bubbles=cellWall(p*vec2(1.5,1.9)+grain*1.6);
+          float patches=noise(vWorld.xz*.11+vec2(uTime*.05,-uTime*.03));
+          // Which crest this is, and how long ago it passed here, both counted in wavelengths.
+          float crests=(breakerPhase(vWorld.xz,vShore)+(patches-.5)*2.6)/6.2832-.25;
+          float number=floor(crests),since=crests-number;
+          // Every crest breaks along its own stretches of the shore, some hard and some not at all.
+          float strength=smoothstep(.34,.66,noise(vWorld.xz*.055+number*vec2(7.31,3.17)))*breakerSet(vWorld.xz);
+          float shallow=1.-smoothstep(9.,17.,vShore);
+          float front=smoothstep(.93,1.,since)+1.-smoothstep(0.,.07,since);
+          // It leaves a sheet of bubbles that opens into lace while the water draws back.
+          float trail=exp(-since*3.6);
+          float sheet=(1.-smoothstep(.1+.32*trail,.2+.42*trail,bubbles))*trail;
+          float surf=strength*shallow*(front*.7*smoothstep(.4,.62,grain)+sheet*.62*smoothstep(.3,.6,grain+trail*.2));
+          // The last of each wave runs up the beach, stops, and slides back down.
+          float arrival=fract((breakerPhase(vWorld.xz,1.)+(patches-.5)*2.6)/6.2832-.25);
+          float reach=(.7+2.6*smoothstep(0.,.22,arrival)*(1.-smoothstep(.3,1.,arrival)))*(.55+.75*patches);
+          float edge=1.-smoothstep(0.,.55,abs(vShore-reach));
+          float wash=(1.-smoothstep(reach-.4,reach+.1,vShore))*.3*(1.-smoothstep(.08,.45,bubbles))+edge*.5*smoothstep(.38,.6,grain);
+          // Water slaps along a wall in separate places. Loose foam collects there and stays.
+          float slap=smoothstep(.45,.75,noise(vWorld.xz*.21+vec2(uTime*.37,-uTime*.29)));
+          float lip=(1.-smoothstep(.2,1.1+1.7*slap,vShore+grain*.7))*(.25+.6*slap)*smoothstep(.36,.62,grain);
+          float loose=(1.-smoothstep(1.,6.,vShore))*smoothstep(.55,.8,patches)*(1.-smoothstep(.06,.3,bubbles))*.35;
+          float cover=smoothstep(-.3,.25,vShore)*mix(max(surf,wash),max(lip,loose),vWall);
+          color=mix(color,vec3(.36,.64,.56),min(.8,cover));
         }
         // Drifting foam left behind by breaking crests. It gathers in loose windrows, holds
         // together as a web of bubbles in the middle and thins to threads at the edges.

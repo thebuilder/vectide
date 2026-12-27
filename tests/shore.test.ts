@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createShoreField, shoreDistance, coastalHeight } from '../src/game/shore';
+import { createShoreField, shoreDistance, shoreWall, coastalHeight } from '../src/game/shore';
 import { TRACKS } from '../src/game/tracks';
 import { vertexHeight, waterHeight } from '../src/game/water';
 import { Pickups } from '../src/game/pickups';
@@ -52,4 +52,44 @@ it('carries the coast into item physics but removes it from open-water practice'
   const shore = TRACKS[0].land[0];
   const surface = { ...TRACKS[0], pulses: [{ kind: 4, x: shore.x, z: shore.z, yaw: 0, age: 0.1 }] };
   expect(vertexHeight(shore.x, shore.z, 0, surface)).toBeLessThanOrEqual(0);
+});
+
+it('gives beaches breakers that differ along the shore, and dock walls none that travel', () => {
+  const at = (x: number, distance: number, time: number, wall: number) =>
+    coastalHeight(0, distance, time, 1, { x, z: 0, wall });
+  // Along one stretch of beach the crests arrive at different times and in different strengths.
+  const arrivals = [0, 25, 50, 75].map((x) => {
+    let best = 0,
+      height = -1;
+    for (let t = 0; t < 3; t += 0.05)
+      if (at(x, 8, t, 0) > height) {
+        height = at(x, 8, t, 0);
+        best = t;
+      }
+    return best;
+  });
+  expect(new Set(arrivals.map((t) => t.toFixed(1))).size).toBeGreaterThan(2);
+  // A travelling wave looks the same a moment later and closer in. Slop at a wall does not.
+  const follows = (wall: number) => {
+    let error = 0;
+    for (let t = 0; t < 6; t += 0.1)
+      error += Math.abs(at(5, 9, t, wall) - at(5, 7, t + (2 * 0.52) / 2.1, wall));
+    return error;
+  };
+  let slop = 0;
+  for (let t = 0; t < 6; t += 0.1) slop = Math.max(slop, Math.abs(at(5, 3, t, 1)));
+  expect(follows(0)).toBeLessThan(2);
+  expect(slop).toBeGreaterThan(0.05);
+  expect(slop).toBeLessThan(0.21);
+});
+
+it('knows which shores are docks', () => {
+  const port = TRACKS[1];
+  const beside = (kind: string) => {
+    const land = port.land.find((l) => l.kind === kind)!;
+    return shoreWall(land.x, land.z, port.shore);
+  };
+  expect(beside('dock')).toBeGreaterThan(0.9);
+  const palm = TRACKS[0].land.find((l) => l.kind === 'island')!;
+  expect(shoreWall(palm.x, palm.z, TRACKS[0].shore)).toBeLessThan(0.1);
 });
