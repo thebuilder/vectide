@@ -253,13 +253,11 @@ function learn() {
   cup = undefined;
   document.body.classList.add('schooling');
   $('restart').textContent = 'SKIP THIS STEP';
-  $('exit').textContent = 'BACK TO MENU';
   engine.startSchool();
 }
 function leaveSchool() {
   document.body.classList.remove('schooling');
   $('restart').textContent = 'RESTART RACE';
-  $('exit').textContent = 'BACK TO COURSES';
 }
 function start() {
   showRace();

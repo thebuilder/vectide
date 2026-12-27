@@ -275,7 +275,9 @@ export function setupMultiplayer(
           ? room.host
             ? 'RETURN TO LOBBY'
             : 'LEAVE RACE'
-          : 'BACK TO COURSES';
+          : engine.school
+            ? 'BACK TO MENU'
+            : 'BACK TO COURSES';
       document.getElementById('pause-title')!.textContent = online ? 'Race menu' : 'Paused';
       document.getElementById('pause-note')!.textContent = online
         ? room.host
