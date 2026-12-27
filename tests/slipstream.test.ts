@@ -73,7 +73,8 @@ it('does not add to a boost', () => {
 
 it('lets normal and expert rivals use the extra speed, and leaves easy rivals alone', () => {
   const track = TRACKS[0],
-    r = createRacer(track, 1);
+    // Past the start line, so the next gate lies ahead.
+    r = Object.assign(createRacer(track, 1), { passed: 1, nextGate: 1 });
   const point = track.points[0],
     next = track.points[4];
   const yaw = Math.atan2(next.x - point.x, next.z - point.z);

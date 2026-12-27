@@ -23,7 +23,6 @@ import { checkpointDistance, nearestPoint, TRACKS, type Track } from './tracks';
 import {
   aiInput,
   advanceFinishLap,
-  catchupPower,
   clamp,
   collideRacers,
   createRacer,
@@ -35,9 +34,11 @@ import {
   type Difficulty,
   type Input,
   type Racer,
+  secondsBehind,
 } from './physics';
 import { createWorld, type World } from './visuals';
 import { VoxelSpray } from './spray';
+import { rivalDrive, rivalEffort } from './rival-pace';
 import { launch, LaunchTimer, rivalLaunch } from './launch';
 import { stepTows } from './slipstream';
 import { AirStream } from './air-stream';
@@ -842,13 +843,23 @@ export class Engine {
     stepTows(this.racers, dt);
     for (const r of this.racers) {
       const before = { x: r.x, z: r.z };
-      const power = r.id === 0 || this.school ? 1 : catchupPower(r, this.player, this.track);
+      const effort =
+          r.id === 0 || this.school
+            ? 0
+            : rivalEffort(
+                r,
+                this.player,
+                secondsBehind(r, this.player, this.track),
+                this.difficulty,
+                this.time,
+              ),
+        power = r.id === 0 || this.school ? 1 : rivalDrive(this.difficulty, effort).power;
       const control =
         r.id === 0 && !r.finished
           ? input
           : this.school
             ? this.school.coachInput(r, this.player)
-            : aiInput(r, this.track, this.racers, this.difficulty, power);
+            : aiInput(r, this.track, this.racers, this.difficulty, effort);
       const held = r.item;
       this.items.use(
         r,

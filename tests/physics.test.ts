@@ -3,7 +3,6 @@ import { TRACKS } from '../src/game/tracks';
 import { waterHeight, vertexHeight, CELL } from '../src/game/water';
 import {
   aiInput,
-  catchupPower,
   collideRacers,
   createRacer,
   crossesGate,
@@ -95,17 +94,6 @@ describe('fair racing', () => {
       false,
     );
     expect(r.passed).toBe(0);
-  });
-  it('limits catch-up to two trailing racers with a 12 percent power cap', () => {
-    const track = TRACKS[0],
-      p = createRacer(track, 0);
-    p.passed = 30;
-    for (let i = 1; i < 6; i++) {
-      const r = createRacer(track, i);
-      expect(catchupPower(r, p, track)).toBe(i < 3 ? 1.12 : 1);
-      r.passed = 40;
-      expect(catchupPower(r, p, track)).toBe(1);
-    }
   });
   it.each(TRACKS)('AI completes a real lap on $name without recovery', (track) => {
     const r = createRacer(track, 1);
