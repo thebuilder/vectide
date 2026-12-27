@@ -95,11 +95,8 @@ export function createDolphins(track: Track) {
         animals.forEach((a, i) => {
           a.side = swimmers[i].side;
           // Begin underwater in open ocean; the visible encounter starts only after the approach.
-          // The port approach is narrow. Start farther ahead along the
-          // channel to keep the pod in view at the new cruising speed.
-          const harbor = track.id === 'harbor';
-          const offshore = harbor ? 22 + i * 3 : 32 + i * 7;
-          const ahead = a.lead + (harbor ? 24 : 8);
+          const offshore = 32 + i * 7;
+          const ahead = a.lead + 8;
           for (const side of [Math.sign(a.side), -Math.sign(a.side)]) {
             a.x = player.x + fx * ahead + fz * offshore * side;
             a.z = player.z + fz * ahead - fx * offshore * side;

@@ -27,7 +27,7 @@ it('breaches on approach, departs, and resets for another lap or race', () => {
   expect(pod.group.children[0].visible).toBe(true);
 });
 
-it.each(TRACKS.filter((track) => track.id !== 'storm'))(
+it.each(TRACKS.filter((track) => track.id === 'palms'))(
   'makes short, staggered breaches beside a moving rider, clear of shore on $name',
   (track) => {
     const pod = createDolphins(track),

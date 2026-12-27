@@ -62,7 +62,8 @@ test('mines float, torpedoes run under the swell, and weapons cast red light on 
   await page.locator('#detonate').click();
   await expect.poll(() => page.evaluate(() => (window as any).noiseStarts)).toBe(1);
   const burst = await page.evaluate(() => (window as any).demo.spray.activeCount);
-  expect(burst).toBe(140);
+  // 140 drops outward and a 110-drop column.
+  expect(burst).toBe(250);
   await page.screenshot({ path: 'artifacts/weapon-explosion-spray.png' });
   await page.evaluate(() => {
     const { demo } = window as any;

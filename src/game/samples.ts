@@ -12,6 +12,7 @@ export const SAMPLES = [
   'knock',
   'dolphin',
   'breach',
+  'thunder',
 ] as const;
 export type SampleName = (typeof SAMPLES)[number];
 

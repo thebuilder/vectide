@@ -29,7 +29,8 @@ for (const [index, id] of [
       return {
         ramps: e.track.ramps.length,
         crates: e.items.boxes.length,
-        dolphins: !!e.scene.getObjectByName('dolphin-pod'),
+        dragon: !!e.scene.getObjectByName('light-dragon'),
+        waterspout: !!e.scene.getObjectByName('waterspout'),
         boat: !!e.scene.getObjectByName('offshore-cargo-boat'),
         heading:
           Math.sin(e.player.yaw) * e.track.gates[0].tx +
@@ -39,7 +40,8 @@ for (const [index, id] of [
     expect(setup.ramps).toBe(0);
     expect(setup.crates).toBe(15);
     expect(setup.boat).toBe(id === 'storm');
-    expect(setup.dolphins).toBe(id !== 'storm');
+    expect(setup.dragon).toBe(id === 'harbor');
+    expect(setup.waterspout).toBe(id === 'storm');
     expect(setup.heading).toBeGreaterThan(0.99);
     await page.waitForFunction(() => (window as any).__vectide.player.nextGate === 2);
     await page.screenshot({ path: `artifacts/${id}-pickup-spacing.png` });

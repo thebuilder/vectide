@@ -20,10 +20,9 @@ it('keeps Storm shipping distant throughout its continuous route', () => {
   expect(boat.group.position.distanceTo(start)).toBeGreaterThan(50);
 });
 
-it('replaces Storm dolphins with the cargo boat in the actual world', () => {
+it('sails the cargo boat on Storm only', () => {
   for (const track of TRACKS) {
     const world = createWorld(track);
-    expect(!!world.group.getObjectByName('dolphin-pod')).toBe(track.id !== 'storm');
     expect(!!world.group.getObjectByName('offshore-cargo-boat')).toBe(track.id === 'storm');
     world.dispose();
   }

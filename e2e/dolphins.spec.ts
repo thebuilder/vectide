@@ -3,7 +3,6 @@ import { openGame } from './open';
 
 for (const { name, track, viewport } of [
   { name: 'Palm desktop', track: 0, viewport: { width: 1280, height: 800 } },
-  { name: 'Harbor desktop', track: 1, viewport: { width: 1280, height: 800 } },
   { name: 'Palm phone', track: 0, viewport: { width: 844, height: 390 } },
 ])
   test(`${name} dolphins approach and make readable breaches beside the rider`, async ({

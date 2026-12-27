@@ -88,6 +88,11 @@ export class SoundEffects {
       0.94 + Math.random() * 0.12,
     );
   }
+  /** Distance rolls the crack off and leaves the rumble. */
+  thunder(distance: number) {
+    const near = Math.max(0, 1 - distance / 900);
+    this.sample('thunder', 0.12 + 0.34 * near * near, 0.72 + 0.26 * near);
+  }
   /** Returns false while a recording is unavailable, so the caller can synthesize the cue. */
   private sample(name: SampleName, level: number, rate = 1) {
     const buffer = this.recordings?.get(name);

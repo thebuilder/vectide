@@ -17,6 +17,9 @@ import { box, dark, glowing, outlined } from './geometry';
 import { addTerrain } from './terrain-visuals';
 import { createDolphins } from './dolphins';
 import { createCargoBoat } from './cargo-boat';
+import { createLightDragon } from './light-dragon';
+import { createLightning } from './lightning';
+import { createWaterspout } from './waterspout';
 import { createRampDeck } from './ramp-deck';
 import { createSky } from './sky';
 import { createMusicVisuals } from './music-visuals';
@@ -31,6 +34,9 @@ export interface World {
   ramps: T.Group;
   turbines: T.Group[];
   dolphins?: ReturnType<typeof createDolphins>;
+  lightning?: ReturnType<typeof createLightning>;
+  /** How strongly a lightning strike lights the scene right now, from 0 to 1. */
+  flash: () => number;
   update: (
     t: number,
     player: Racer,
@@ -295,11 +301,21 @@ export function createWorld(track: Track): World {
   } else addLandmarks(group, track);
   const musicVisuals = createMusicVisuals(track);
   group.add(musicVisuals.group);
-  const passing = track.id === 'storm' ? createCargoBoat(track) : createDolphins(track);
-  group.add(passing.group);
+  // Each course has its own showpiece.
+  const dolphins = track.id === 'palms' ? createDolphins(track) : undefined;
+  const dragon = track.id === 'harbor' ? createLightDragon(track) : undefined;
+  const boat = track.id === 'storm' ? createCargoBoat(track) : undefined;
+  const spout = track.id === 'storm' ? createWaterspout(track) : undefined;
+  const lightning = track.id === 'storm' ? createLightning() : undefined;
+  const moving: T.Object3D[] = [dolphins, dragon, boat, spout].flatMap(
+    (piece) => piece?.group ?? [],
+  );
+  if (lightning) moving.push(lightning.object);
+  if (moving.length) group.add(...moving);
+  let flash = 0;
   batchStatic(ramps, []);
-  batchStatic(group, [water, ramps, ...gates, ...turbines, passing.group, musicVisuals.group]);
-  if ('waterEffects' in passing) group.add(passing.waterEffects);
+  batchStatic(group, [water, ramps, ...gates, ...turbines, ...moving, musicVisuals.group]);
+  if (dolphins) group.add(dolphins.waterEffects);
   const pulseMaterials = new Map<T.MeshStandardMaterial, number>();
   const outlines = new Map<T.LineBasicMaterial, { color: T.Color; opacity: number }>();
   group.traverse((object) => {
@@ -323,7 +339,9 @@ export function createWorld(track: Track): World {
     gates,
     ramps,
     turbines,
-    dolphins: 'waterEffects' in passing ? passing : undefined,
+    dolphins,
+    lightning,
+    flash: () => flash,
     update(
       t,
       player,
@@ -351,8 +369,15 @@ export function createWorld(track: Track): World {
       sky.material.uniforms.time.value = reducedMotion ? 0 : t;
       for (const deck of decks) deck.material.uniforms.time.value = reducedMotion ? 0 : t;
       waterMaterial.uniforms.uMusic.value.set(bands.low, bands.mid, bands.high);
-      if ('waterEffects' in passing) passing.update(t, player, racers, surface);
-      else passing.update(t);
+      dolphins?.update(t, player, racers, surface);
+      dragon?.update(t, player, bands, music, reducedMotion);
+      boat?.update(t);
+      if (lightning) {
+        flash = lightning.update(t, player, reducedMotion);
+        const { x, y, z } = lightning.foot;
+        sky.material.uniforms.flash.value.set(x - player.x, y + 110, z - player.z, flash);
+      }
+      spout?.update(t, player, flash, reducedMotion);
       waterMaterial.uniforms.uTime.value = t;
       water.position.x = Math.floor(player.x / CELL) * CELL;
       water.position.z = Math.floor(player.z / CELL) * CELL;

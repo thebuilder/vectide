@@ -43,6 +43,8 @@ import { dark } from './geometry';
 import { waterHeight } from './water';
 import { RaceAudio } from './audio';
 import { ItemSoundEvents } from './item-sound-events';
+
+const EXPOSURE = 1.05;
 export type Mode = 'race' | 'trial';
 export type State = 'menu' | 'lobby' | 'freeride' | 'countdown' | 'racing' | 'paused' | 'finished';
 export interface Snapshot {
@@ -174,7 +176,7 @@ export class Engine {
     });
     this.renderer.setPixelRatio(this.resolution.value);
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = EXPOSURE;
     this.renderer.info.autoReset = false;
     this.scene.add(new T.HemisphereLight(0xb5cce5, 0x237b78, 1.25));
     const sun = new T.DirectionalLight(0xffad86, 2.8);
@@ -400,6 +402,10 @@ export class Engine {
       world.dolphins.onSound = (sound, x, z) => {
         if (this.state !== 'menu')
           this.audio.dolphin(sound, Math.hypot(this.player.x - x, this.player.z - z));
+      };
+    if (world.lightning)
+      world.lightning.onThunder = (distance) => {
+        if (this.state !== 'menu') this.audio.thunder(distance);
       };
     return world;
   }
@@ -859,6 +865,8 @@ export class Engine {
       music,
       rendered,
     );
+    // A strike lights everything for a moment, not only the sky behind it.
+    this.renderer.toneMappingExposure = EXPOSURE * (1 + 0.3 * this.world.flash());
     this.wake.reactToMusic(bands, dt, !this.reducedMotion.matches);
     this.pickupVisuals.update(
       this.network?.items ?? this.items,

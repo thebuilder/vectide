@@ -150,9 +150,11 @@ send only input and receive bounded item snapshots alongside the race state.
 
 ## Courses
 
-- **Palm Circuit**: rolling swells, palm islands, a coastal arch, and a direct return to the checkered finish.
-- **Port Afterdark**: choppy water, narrow docks, cranes, and a container carrier.
-- **Storm Signal**: heavy swell, offshore turbines, angular mountains, and a signal platform.
+- **Palm Circuit**: rolling swells, palm islands, a coastal arch, and a direct return to the checkered finish. A pod of dolphins jumps beside you once a lap.
+- **Port Afterdark**: choppy water, narrow docks, cranes, and a container carrier. Drones fly over the harbor in formation as a dragon of light. It circles against the race at your own pace, so you meet it at the same places each lap, and a pulse runs down its body on the beat.
+- **Storm Signal**: heavy swell, offshore turbines, angular mountains, and a signal platform. A waterspout drifts along the seaward side of the course ahead of you. Lightning strikes every 7 to 15 seconds, and the thunder follows at the speed of sound.
+
+The showpieces never touch the racing water, and rivals ignore them. With reduced motion there are no lightning flashes, and the dragon and the waterspout hold their shape.
 
 Palm and Storm each have five named checkpoints, including the finish. Port has seven, with inner-basin and southwest-basin gates that prevent the broad diagonal shortcuts. They guard route choices instead of dividing every straight into equal sections. Islands, reefs and breakwaters block the main cuts, while gate angles follow the water route, with Port’s basin gates facing the incoming leg. Ranking and AI recovery account for the longer sections. Storm's start line faces its first checkpoint across an open launch straight. Palm sweeps toward a reef-entry gate before meeting the main wave train, then settles on calm water before passing the exit gate. Its nearby headlands leave room to line up for the waves. It has a pair of linked optional ramps plus a smaller opening ramp, and turns directly toward the finish after the jump straight. Port has no ramps: its dock passages and sheltered basins lead into a direct final approach. Storm runs counterclockwise, with a west wave train, an open-water weave, and broad sweeps through the east-channel swell instead of ramps. Its western reef and shore leave open checkpoint approaches, the weave checkpoint sits before the turn, and the signal platform sits farther offshore. Each buoy follows its own local wave height. Eight-meter masts, bright pink/cyan pennants and larger overhead arrows keep the next opening readable above the swell. Palm's early bends have wider gates and shore clearance for weapon knockback; the eastern channel puts a sustained wave train across the racing line. Normal AI laps take roughly 45–50 seconds, with a three-lap race lasting about two and a half minutes. Race traffic and waves change lap times. Easy, Normal, and Expert change opponent pace; player handling stays consistent. Normal uses full throttle on open water and firmer braking in tight turns, while Expert carries more pace on calm courses and manages rough-water turns more conservatively. Flat-water cruising speed is approximately 95 km/h.
 
@@ -224,6 +226,7 @@ The effects in `public/sounds` were generated with ElevenLabs, then trimmed, lev
 | `dolphin.mp3` | `kmDwOruDOcjoGWdAdgpy` |
 | `knock.mp3`   | `eBVCNsuJJq8BL9PGxBf7` |
 | `breach.mp3`  | `jB9T5B9oVIGQ1on4jLLU` |
+| `thunder.mp3` | `YeZYnnB2Cilr8wi2tEDC` |
 
 ## Interface
 

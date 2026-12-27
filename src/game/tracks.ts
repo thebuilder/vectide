@@ -218,7 +218,7 @@ export const TRACKS: Track[] = definitions.map((d) => {
     land: layout.land,
     turnSigns: layout.turnSigns,
     landmark,
-    dolphin: at(d.id === 'harbor' ? 0.2 : 0.22),
+    dolphin: at(0.22),
     obstacles: landmarkObstacles(d.id, landmark),
     length: curve.getLength(),
   };

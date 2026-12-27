@@ -228,6 +228,9 @@ export class RaceAudio {
   dolphin(sound: 'dolphin' | 'breach', distance: number) {
     if (this.enabled && !this.suspended) this.effects?.dolphin(sound, distance);
   }
+  thunder(distance: number) {
+    if (this.enabled && !this.suspended) this.effects?.thunder(distance);
+  }
   explosion(distance = 0) {
     if (this.enabled && !this.suspended) this.effects?.explosion(distance);
   }

@@ -188,7 +188,7 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
         if(distanceToCamera<140.){
           vec2 lane=p+vec2(uTime*.22,uTime*.05);
           float gather=noise(lane*vec2(.022,.055)+7.3)*.62+noise(lane*vec2(.075,.15)+2.1)*.38;
-          float density=smoothstep(.47,.8,gather+.12*(crest-.5));
+          float density=smoothstep(.55,.88,gather+.14*(crest-.5));
           if(density>0.){
             vec2 web=lane*vec2(1.05,1.5)+vec2(noise(lane*.7),noise(lane*.7+19.))*2.2
                     +vec2(noise(lane*2.9+5.),noise(lane*2.9+31.))*.75;
