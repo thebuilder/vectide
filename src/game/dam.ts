@@ -2,6 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Landform, Sluice } from './course-layout';
 import { box, dark, glowing } from './geometry';
+import type { ShoreField } from './shore';
 import { SLUICE_DRAFT } from './sluice';
 import type { Point, Track } from './tracks';
 
@@ -64,24 +65,47 @@ export function damLamps(track: Track): Lamp[] {
   );
 }
 
-/** Lamplight and churned water at a point of the sea, both from 0 to 1. */
-export function damWater(track: Track, lamps: Lamp[], x: number, z: number) {
-  let light = 0;
-  for (const lamp of lamps) {
-    const dx = x - lamp.x - lamp.nx * 5,
-      dz = z - lamp.z - lamp.nz * 5;
-    light += Math.exp(-(dx * dx + dz * dz) / 90);
+/**
+ * Lamplight and churned water for every cell of the shore grid, two values from 0 to 1 each.
+ * Each source paints only the cells near it, which keeps this under a frame on a phone.
+ */
+export function damWater(track: Track, field: ShoreField): Float32Array {
+  const cells = new Float32Array(field.width * field.height * 2);
+  const paint = (
+    [x0, x1]: number[],
+    [z0, z1]: number[],
+    channel: 0 | 1,
+    value: (x: number, z: number, before: number) => number,
+  ) => {
+    const column = (x: number) =>
+        T.MathUtils.clamp(Math.round((x - field.x) / field.spacing), 0, field.width - 1),
+      row = (z: number) =>
+        T.MathUtils.clamp(Math.round((z - field.z) / field.spacing), 0, field.height - 1);
+    for (let j = row(z0); j <= row(z1); j++)
+      for (let i = column(x0); i <= column(x1); i++) {
+        const at = (j * field.width + i) * 2 + channel;
+        cells[at] = value(field.x + i * field.spacing, field.z + j * field.spacing, cells[at]);
+      }
+  };
+  for (const lamp of damLamps(track)) {
+    const x0 = lamp.x + lamp.nx * 5,
+      z0 = lamp.z + lamp.nz * 5;
+    paint([x0 - 22, x0 + 22], [z0 - 22, z0 + 22], 0, (x, z, before) =>
+      Math.min(1, before + Math.exp(-((x - x0) ** 2 + (z - z0) ** 2) / 90)),
+    );
   }
-  const face = Math.max(...damOf(track).outline.map((p) => p.z)),
-    away = z - face - THROW + 3;
-  let froth = 0;
-  for (const bay of BAYS) {
-    const beside = Math.max(0, Math.abs(x - bay) - BAY_WIDTH / 2 + 2);
-    froth = Math.max(froth, Math.exp(-((beside / 5) ** 2) - (Math.max(0, away) / 32) ** 2));
-  }
+  const foot = damOf(track).outline[2].z + THROW - 3;
+  for (const bay of BAYS)
+    paint([bay - 28, bay + 28], [foot - THROW, foot + 70], 1, (x, z, before) => {
+      const beside = Math.max(0, Math.abs(x - bay) - BAY_WIDTH / 2 + 2),
+        away = Math.max(0, z - foot);
+      return Math.max(before, Math.exp(-((beside / 5) ** 2) - (away / 32) ** 2));
+    });
   // The turbines let their water out under the hall's east side.
-  const pool = Math.hypot((x - 172) / 34, (z + 222) / 52);
-  return { light: Math.min(1, light), froth: Math.max(froth, 0.42 * Math.exp(-(pool ** 4))) };
+  paint([118, 226], [-306, -138], 1, (x, z, before) =>
+    Math.max(before, 0.42 * Math.exp(-(Math.hypot((x - 172) / 34, (z + 222) / 52) ** 4))),
+  );
+  return cells;
 }
 
 /** Concrete that is pale at the top and dark with weed at the waterline. */

@@ -160,7 +160,15 @@ it('gives every course a complete style with a song that exists', () => {
 });
 
 it('stands every lamp on a wall, lighting water', () => {
-  const lamps = damLamps(track);
+  const lamps = damLamps(track),
+    field = track.shore!,
+    cells = damWater(track, field);
+  const water = (x: number, z: number) => {
+    const column = Math.round((x - field.x) / field.spacing),
+      row = Math.round((z - field.z) / field.spacing),
+      at = (row * field.width + column) * 2;
+    return { light: cells[at], froth: cells[at + 1] };
+  };
   expect(lamps.length).toBeGreaterThan(20);
   for (const lamp of lamps) {
     const spot = (distance: number) => {
@@ -180,12 +188,10 @@ it('stands every lamp on a wall, lighting water', () => {
     };
     expect(spot(-0.8)).toBe(true);
     expect(spot(3)).toBe(false);
-    expect(
-      damWater(track, lamps, lamp.x + lamp.nx * 5, lamp.z + lamp.nz * 5).light,
-    ).toBeGreaterThan(0.9);
+    expect(water(lamp.x + lamp.nx * 5, lamp.z + lamp.nz * 5).light).toBeGreaterThan(0.9);
   }
-  expect(damWater(track, lamps, 62, -480).froth).toBeGreaterThan(0.7);
-  expect(damWater(track, lamps, 0, 0).froth).toBeLessThan(0.05);
+  expect(water(62, -480).froth).toBeGreaterThan(0.7);
+  expect(water(0, 0).froth).toBeLessThan(0.05);
 });
 
 it('slows the falls down for reduced motion', () => {

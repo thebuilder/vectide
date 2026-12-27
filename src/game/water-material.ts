@@ -7,7 +7,7 @@ import { MusicWater, musicWaterGLSL } from './music-water';
 import { MAX_WATER_PULSES, pulseGLSL, pulseUniformsGLSL } from './water-pulses';
 import { waterGLSL, waterHeight, type WaterProfile } from './water';
 import { sunDirection } from './sky';
-import { damLamps, damWater } from './dam';
+import { damWater } from './dam';
 import { breakerGLSL, shoreGLSL } from './shore';
 
 const MAX_HULLS = 12;
@@ -17,17 +17,14 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
   const cells = field ? field.width * field.height : 4,
     grid = new Float32Array(cells * 4),
     // Below the dam the same grid also carries lamplight and churned water.
-    lamps = field && courseStyle(track.id).showpieces.includes('dam') ? damLamps(track) : undefined;
+    dam =
+      field && courseStyle(track.id).showpieces.includes('dam')
+        ? damWater(track, field)
+        : undefined;
   for (let i = 0; i < cells; i++) {
-    grid.set(field ? [field.distance[i], field.wall[i]] : [32, 0], i * 4);
-    if (!field || !lamps) continue;
-    const { light, froth } = damWater(
-      track,
-      lamps,
-      field.x + (i % field.width) * field.spacing,
-      field.z + Math.floor(i / field.width) * field.spacing,
-    );
-    grid.set([light, froth], i * 4 + 2);
+    grid[i * 4] = field ? field.distance[i] : 32;
+    grid[i * 4 + 1] = field ? field.wall[i] : 0;
+    if (dam) grid.set([dam[i * 2], dam[i * 2 + 1]], i * 4 + 2);
   }
   const shore = new T.DataTexture(
     grid,
