@@ -110,8 +110,9 @@ const beside = (land: Landform, tunnel: Sluice, side: 1 | -1): Landform => {
 };
 /** A low jump in front of an opening. A dive needs the height, and starts where this one lands. */
 const kicker = ({ x, z, tx, tz, thickness }: Sluice): number[] => {
-  const back = thickness / 2 + 43;
-  return [x - tx * back, z - tz * back, tx, tz, 14, 2.9, 11, -1];
+  // It starts deep enough that no trough bares the front edge, which would stop a craft dead.
+  const back = thickness / 2 + 47;
+  return [x - tx * back, z - tz * back, tx, tz, 22, 4.5, 11, -2.6];
 };
 const SLUICE: Sluice = { x: 75, z: 106, tx: -1, tz: 0, width: 16, thickness: 5, height: 9 };
 /** Lined up on the start gate, past the end of the floe that everyone else rides around. */

@@ -1,0 +1,72 @@
+/* Craft color: a small button with the color on it, and a grid of all twelve above. */
+.color-picker {
+  display: block;
+}
+.color-picker button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 124px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  background: var(--void);
+  color: #e9f6f1;
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 900;
+}
+.color-picker ui-select-value {
+  flex: 1;
+  text-align: left;
+}
+.color-picker button svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--phosphor);
+}
+.swatch {
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: var(--craft-color);
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 70% 100%, 0 100%);
+}
+.color-grid {
+  box-sizing: border-box;
+  width: min(372px, 100vw - 24px);
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--phosphor);
+  background: #07171ef7;
+}
+.color-grid:not([data-closed]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+}
+.color-grid ui-select-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: #c9d8d2;
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 900;
+  cursor: pointer;
+  outline: 0;
+}
+.color-grid ui-select-item[data-highlighted] {
+  background: #153c36;
+  color: #fff;
+}
+/* The same mark as the chosen mode. A filled cell would swallow a swatch of its own color. */
+.color-grid ui-select-item[data-selected] {
+  background: #12302b;
+  box-shadow: inset 0 -3px var(--phosphor);
+  color: var(--phosphor);
+}

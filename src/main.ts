@@ -23,7 +23,7 @@ import { Controls } from './controls';
 import { setupPress } from './press';
 import { TitleGate } from './title-gate';
 import { choice, onChoice, showChoice, toggle, toggleElement } from './choice';
-import { colorPicker } from './color-picker';
+import { colorPicker, onColor, showColor } from './color-picker';
 import { loadSettings, saveSettings } from './settings';
 import './style.css';
 import './touch.css';
@@ -58,6 +58,7 @@ app.innerHTML = `
   </div></section>
   <section id="race-setup" class="menu-screen" aria-label="Race setup" data-mode="race" inert>
   <div class="launch"><div class="setup-scroll"><div class="setup-heading"><button id="setup-back" class="quiet" aria-label="Back to main menu" title="Back to main menu"><svg width="34" height="28" viewBox="0 0 34 28" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M29 14H6M16 4 6 14l10 10"/></svg></button><h2 id="setup-title">Choose a course</h2></div>
+    <p id="chosen-course" class="course-name" aria-hidden="true"></p>
     ${courseCards('course')}
     <div class="setup-options">
       <div class="setup-option"><span aria-hidden="true">Rivals</span>${choice(
@@ -199,28 +200,39 @@ onChoice('difficulty', (value) => {
   engine.difficulty = value as typeof engine.difficulty;
   saveSettings({ difficulty: engine.difficulty });
 });
-const showRiderColor = () => showChoice('rider-color', loadSettings().color ?? 0);
+const showRiderColor = () => showColor('rider-color', loadSettings().color ?? 0);
 showRiderColor();
-onChoice('rider-color', (value) => {
-  engine.setRiderColor(Number(value));
-  saveSettings({ color: Number(value) });
+onColor('rider-color', (color) => {
+  engine.setRiderColor(color);
+  saveSettings({ color });
 });
+/** Phones show the course itself above small cards, with its name in large type. */
+function nameChosenCourse() {
+  const name = $('chosen-course'),
+    card = $('course').querySelectorAll<HTMLElement>('ui-segmented-control-item')[selectedTrack];
+  name.style.setProperty('--course-accent', TRACKS[selectedTrack].accent);
+  if (mode === 'cup') name.textContent = 'Every course';
+  else name.replaceChildren(...card.querySelector('.course-name')!.cloneNode(true).childNodes);
+}
 /** Cup rounds are races, so they share those records. */
-const showBests = () =>
+function showBests() {
   showBestLaps(
     $('course'),
     mode === 'trial' ? 'trial' : 'race',
     mode !== 'trial' && engine.pickupsEnabled,
   );
+  nameChosenCourse();
+}
+let selectedTrack = 0;
 const menuScreens = setupMenuScreens((screen) => {
   engine.showCraft = screen === 'setup';
   if (screen === 'setup') showBests();
 });
-let selectedTrack = 0;
 showChoice('course', selectedTrack);
 onChoice('course', (value) => {
   selectedTrack = Number(value);
   engine.selectTrack(selectedTrack);
+  nameChosenCourse();
 });
 showChoice('mode', mode);
 onChoice('mode', (value) => {

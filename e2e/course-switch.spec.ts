@@ -19,7 +19,7 @@ test('a prepared course draws itself in without compiling a shader', async ({ pa
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await openSetup(page);
-  await page.waitForFunction(() => (window as any).__testEngine.courses.drawings.size === 4, null, {
+  await page.waitForFunction(() => (window as any).__testEngine.courses.drawings.size === 5, null, {
     timeout: 60000,
   });
   const programs = () =>
@@ -31,6 +31,7 @@ test('a prepared course draws itself in without compiling a shader', async ({ pa
     [1, 'harbor'],
     [2, 'storm'],
     [3, 'spillway'],
+    [4, 'floes'],
     [0, 'palms'],
   ] as const) {
     await page.locator(`#course [value="${index}"]`).click();

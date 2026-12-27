@@ -3,6 +3,7 @@ import { PHYSICS_STEP, RacerPresentation } from './racer-presentation';
 import { CameraShake, RideCamera } from './ride-camera';
 import { AdaptiveResolution } from './resolution';
 import { SpeedPass } from './speed-pass';
+import { auroraPainter } from './aurora';
 import { Rain } from './rain';
 import { incomingThreat, type Threat } from './threat';
 import { Wake } from './wake';
@@ -243,7 +244,7 @@ export class Engine {
       this.renderer,
       this.scene.children.filter((o) => o instanceof T.Light),
       new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType }),
-      [this.rain.object],
+      [this.rain.object, auroraPainter],
     );
     this.world = this.buildWorld();
     this.scene.add(
@@ -453,8 +454,9 @@ export class Engine {
   showCraft = false;
   private craftShift = 0;
   private frameMenu(dt: number) {
-    const roomy = innerWidth >= 1000 && innerHeight >= 640;
-    const target = Number(this.showCraft && roomy);
+    const roomy = innerWidth >= 1000 && innerHeight >= 640,
+      upright = this.camera.aspect < 1;
+    const target = Number(this.showCraft && (roomy || upright));
     this.craftShift += this.reducedMotion.matches
       ? target - this.craftShift
       : (target - this.craftShift) * (1 - Math.exp(-dt * 5));
@@ -465,8 +467,8 @@ export class Engine {
     this.camera.setViewOffset(
       innerWidth,
       innerHeight,
-      innerWidth * 0.2 * this.craftShift,
-      innerHeight * -0.28 * this.craftShift,
+      innerWidth * (upright ? 0 : 0.2) * this.craftShift,
+      innerHeight * (upright ? 0.08 : -0.28) * this.craftShift,
       innerWidth,
       innerHeight,
     );
@@ -1210,16 +1212,18 @@ export class Engine {
       const x = p.x + Math.cos(a) * offset,
         z = p.z - Math.sin(a) * offset,
         distance = portrait ? 22 : 12,
-        lead = portrait ? 36 : 0;
+        lead = portrait ? 36 : 0,
+        // Setup covers the lower half of a phone, so the rider moves up toward the horizon.
+        lower = portrait ? 3.5 * this.craftShift : 0;
       const desired = new T.Vector3(
         x - Math.sin(a) * distance,
-        p.y + (portrait ? 9 : 4),
+        p.y + (portrait ? 9 - lower : 4),
         z - Math.cos(a) * distance,
       );
       this.camera.position.lerp(desired, this.reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 2));
       this.camTarget.set(
         x + Math.sin(a) * lead,
-        p.y + (portrait ? -3.3 : 1),
+        p.y + (portrait ? -3.3 - lower : 1),
         z + Math.cos(a) * lead,
       );
       this.frameMenu(dt);

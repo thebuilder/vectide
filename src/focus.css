@@ -7,10 +7,21 @@
   select,
   textarea,
   [role='radio'],
+  [role='option'],
   [role='switch']
 ):focus-visible,
 body[data-input='gamepad']
-  :is(button, summary, a[href], input, select, textarea, [role='radio'], [role='switch']):focus {
+  :is(
+    button,
+    summary,
+    a[href],
+    input,
+    select,
+    textarea,
+    [role='radio'],
+    [role='option'],
+    [role='switch']
+  ):focus {
   outline: 3px solid #e9fff8;
   outline-offset: -3px;
   box-shadow:
@@ -18,20 +29,6 @@ body[data-input='gamepad']
     0 0 0 2px var(--phosphor),
     0 0 22px #86fadd80;
   animation: focus-pulse 1600ms ease-in-out infinite;
-}
-/* Color swatches are round, so the cursor is a ring around the dot. */
-body .color-picker [role='radio']:focus-visible,
-body[data-input='gamepad'] .color-picker [role='radio']:focus {
-  outline: 0;
-  box-shadow: none;
-  animation: none;
-}
-body .color-picker [role='radio']:focus-visible::before,
-body[data-input='gamepad'] .color-picker [role='radio']:focus::before {
-  box-shadow:
-    0 0 0 3px #07171e,
-    0 0 0 6px #e9fff8,
-    0 0 14px 6px #86faddaa;
 }
 /* A slider's focus sits on a hidden input, so its thumb shows the ring. */
 ui-slider-thumb:has(:focus-visible),
@@ -81,10 +78,21 @@ body[data-input='gamepad'] ui-slider-thumb:has(:focus) {
     select,
     textarea,
     [role='radio'],
+    [role='option'],
     [role='switch']
   ):focus-visible,
   body[data-input='gamepad']
-    :is(button, summary, a[href], input, select, textarea, [role='radio'], [role='switch']):focus,
+    :is(
+      button,
+      summary,
+      a[href],
+      input,
+      select,
+      textarea,
+      [role='radio'],
+      [role='option'],
+      [role='switch']
+    ):focus,
   ui-slider-thumb:has(:focus) {
     animation: none;
   }

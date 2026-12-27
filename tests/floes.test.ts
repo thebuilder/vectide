@@ -1,47 +1,47 @@
 import { describe, expect, it } from 'vitest';
 import { CALVED, CALVING, calvingAt, calvingWave } from '../src/game/calving';
 import { blockPose, iceGeometry } from '../src/game/ice';
-import { aiInput, createRacer, stepRacer, updateProgress, type Input } from '../src/game/physics';
+import { aiInput, createRacer, stepRacer, updateProgress } from '../src/game/physics';
 import { Pickups } from '../src/game/pickups';
 import { nearestOnLeg, nearestPoint, TRACKS } from '../src/game/tracks';
+import { waterHeight } from '../src/game/water';
 import { pulseHeight } from '../src/game/water-pulses';
 
 const track = TRACKS.find((t) => t.id === 'floes')!,
   tunnel = track.sluices![0];
 
-/** From open water to the finish, over the low jump and at the ice, with or without a dive. */
-function approach(dive: boolean, limit = 12) {
-  const r = createRacer(track, 0),
-    start = 105;
+/** Straight at the ice bridge and the low jump before it, 80 m out, at racing speed. */
+function approach(lean: number, start: number, side = 0) {
+  const r = createRacer(track, 0);
   Object.assign(r, {
-    x: tunnel.x - tunnel.tx * start,
-    z: tunnel.z - tunnel.tz * start,
+    x: tunnel.x - tunnel.tx * 80 - tunnel.tz * side,
+    z: tunnel.z - tunnel.tz * 80 + tunnel.tx * side,
     yaw: Math.atan2(tunnel.tx, tunnel.tz),
-    vx: tunnel.tx * 24,
-    vz: tunnel.tz * 24,
-    nextGate: 0,
-    passed: 6,
+    vx: tunnel.tx * 26,
+    vz: tunnel.tz * 26,
   });
-  let deepest = 0,
-    through = false;
-  for (let f = 0; f < 120 * limit && !r.finished; f++) {
-    const before = { x: r.x, z: r.z },
-      along = (r.x - tunnel.x) * tunnel.tx + (r.z - tunnel.z) * tunnel.tz,
-      input: Input = { throttle: 1, brake: 0, steer: 0, lean: dive && along < 6 ? 1 : 0 };
-    const heading = Math.atan2(tunnel.tx, tunnel.tz) - r.yaw;
-    input.steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(heading), Math.cos(heading)) * 2));
-    stepRacer(r, input, track, f / 120, 1 / 120);
-    updateProgress(r, before, track, f / 120, 1);
-    through ||= along > tunnel.thickness / 2 + 2;
-    deepest = Math.min(deepest, r.y);
+  r.y = waterHeight(r.x, r.z, start, track);
+  const past = () => (r.x - tunnel.x) * tunnel.tx + (r.z - tunnel.z) * tunnel.tz;
+  let furthest = -Infinity;
+  for (let f = 0; f < 120 * 5; f++) {
+    const under = past() > -44 && past() < 8;
+    const input = { throttle: 1, brake: 0, steer: 0, lean: under ? lean : 0 };
+    stepRacer(r, input, track, start + f / 120, 1 / 120);
+    furthest = Math.max(furthest, past());
   }
-  return { r, through, deepest };
+  return { r, furthest };
 }
 
 describe('Ice Floes', () => {
   it('lets a diver under the ice bridge and stops everyone on the surface', () => {
-    expect(approach(true).through).toBe(true);
-    expect(approach(false).through).toBe(false);
+    for (const start of [0, 3, 11]) {
+      expect(approach(0, start).furthest, `on the surface from ${start} s`).toBeLessThan(0);
+      for (const side of [-2, 0, 3]) {
+        const { furthest, r } = approach(-1, start, side);
+        expect(furthest, `from ${start} s, ${side} m off center`).toBeGreaterThan(15);
+        expect(r.recovery.crashes).toBe(0);
+      }
+    }
   });
 
   it('keeps rivals on their own lane between the floes, where two lanes run side by side', () => {
@@ -77,18 +77,17 @@ describe('Ice Floes', () => {
         cracks.push(t);
         last = slot;
       }
+      // The wave starts when the block meets the water, and counts down to it until then.
       const wave = calvingWave(t);
-      if (wave) {
-        expect(wave.kind).toBe(CALVED);
-        expect(age).toBeGreaterThanOrEqual(CALVING.lands);
-      }
+      expect(wave.kind).toBe(CALVED);
+      expect(wave.age).toBeCloseTo(age - CALVING.lands);
+      if (wave.age < 0) expect(pulseHeight(wave.x, wave.z + 20, wave.age, wave)).toBe(0);
     }
     expect(cracks.length).toBeGreaterThanOrEqual(5);
     for (let i = 1; i < cracks.length; i++) {
       expect(cracks[i] - cracks[i - 1]).toBeGreaterThan(15);
       expect(cracks[i] - cracks[i - 1]).toBeLessThan(40);
     }
-    // The block meets the water when the wave starts.
     expect(blockPose(0).y).toBeGreaterThan(8);
     expect(blockPose(CALVING.lands - 0.01).y).toBeLessThan(0.5);
     expect(blockPose(CALVING.lands - 0.01).y).toBeGreaterThan(-0.5);
@@ -96,16 +95,15 @@ describe('Ice Floes', () => {
 
   it('raises one crest that rolls across the course and lifts a craft', () => {
     let t = 0;
-    while (calvingAt(t).age < CALVING.lands || !calvingWave(t)) t += 0.05;
+    while (calvingWave(t).age < 0) t += 0.05;
     const { x } = calvingAt(t);
     const highest = (seconds: number) => {
       const wave = calvingWave(t + seconds);
       let top = { height: 0, away: 0 };
-      if (wave)
-        for (let away = 2; away < 140; away++) {
-          const height = pulseHeight(x, CALVING.z + away, wave.age, wave);
-          if (height > top.height) top = { height, away };
-        }
+      for (let away = 2; away < 140; away++) {
+        const height = pulseHeight(x, CALVING.z + away, wave.age, wave);
+        if (height > top.height) top = { height, away };
+      }
       return top;
     };
     const [near, far] = [highest(2), highest(5)];
@@ -113,16 +111,17 @@ describe('Ice Floes', () => {
     expect(near.height).toBeLessThan(3);
     expect(far.away).toBeGreaterThan(near.away + 30);
     expect(far.height).toBeLessThan(near.height);
-    expect(calvingWave(t + 20)?.age ?? Infinity).not.toBeLessThan(9);
+    expect(highest(10).height).toBe(0);
 
     const items = new Pickups(track, false);
+    const calm = { ...items.surface, pulses: [] };
     const ride = (withWave: boolean) => {
       const r = createRacer(track, 0);
       Object.assign(r, { x, z: CALVING.z + 45, yaw: Math.PI, vx: 0, vz: -5 });
       let top = -Infinity;
       for (let f = 0; f < 120 * 5; f++) {
         items.waterTime = t + f / 120;
-        const surface = withWave ? items.surface : track.wave;
+        const surface = withWave ? items.surface : calm;
         stepRacer(
           r,
           { throttle: 0.2, brake: 0, steer: 0, lean: 0 },

@@ -97,7 +97,10 @@ const material = new T.ShaderMaterial({
       gl_FragColor=vec4(sqrt(light),1.);
     }`,
 });
-const scene = new T.Scene(),
+/** What paints the maps. The course loader compiles its shader ahead of time. */
+export const auroraPainter = new T.Mesh(new T.PlaneGeometry(2, 2), material);
+auroraPainter.frustumCulled = false;
+const scene = new T.Scene().add(auroraPainter),
   camera = new T.Camera();
 let targets: T.WebGLRenderTarget[] = [],
   strip = 0,
@@ -112,9 +115,6 @@ let targets: T.WebGLRenderTarget[] = [],
 function advance(renderer: T.WebGLRenderer) {
   const { uAuroraOld, uAuroraNew, uAuroraBlend } = auroraUniforms;
   if (!targets.length) {
-    const quad = new T.Mesh(new T.PlaneGeometry(2, 2), material);
-    quad.frustumCulled = false;
-    scene.add(quad);
     targets = [0, 1, 2].map(
       () => new T.WebGLRenderTarget(SIZE, SIZE, { depthBuffer: false, generateMipmaps: false }),
     );

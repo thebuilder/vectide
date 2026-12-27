@@ -13,12 +13,3 @@ body .is-pressed.is-pressed {
     color: var(--phosphor);
   }
 }
-/* Color swatches show the craft color, so they grow instead. */
-body .color-picker .is-pressed.is-pressed {
-  animation: press-swatch 240ms ease-out;
-}
-@keyframes press-swatch {
-  40% {
-    transform: scale(1.35);
-  }
-}
