@@ -1,6 +1,7 @@
 import { clamp, angle } from './math';
 export { clamp, angle } from './math';
 import { calculateHandling } from './handling';
+import { DIVE_DRAG, diveForce, stepDive } from './dive';
 import { createAerialState, stepAerial, landAerial, type AerialState } from './aerial';
 import { createRecoveryState, stepRecovery, type RecoveryState } from './recovery';
 import { hullPoints, polygonContact } from './hull-contact';
@@ -158,6 +159,7 @@ export function stepRacer(
     fz = Math.cos(r.yaw),
     rx = fz,
     rz = -fx;
+  stepDive(r, input, speed, dt);
   r.air.dive *= Math.exp(-dt * 3);
   if (
     !r.air.armed &&
@@ -228,7 +230,15 @@ export function stepRacer(
   if (r.wet === 0 && !r.onRamp) r.body.airtime += dt;
   else r.body.airtime = 0;
   r.steer += (input.steer - r.steer) * (1 - Math.exp(-dt * 11));
-  const handling = calculateHandling(r, input.brake, speed, slopeX * fx + slopeZ * fz, force);
+  const diving = r.air.under > 0 || r.air.rising;
+  if (diving) force = diveForce(r, r.lean, force, height + restingHeight, surfaceV, surface);
+  const handling = calculateHandling(
+    r,
+    input.brake,
+    speed,
+    diving ? 0 : slopeX * fx + slopeZ * fz,
+    force,
+  );
   const retained = Math.exp(-handling.airDrag * dt);
   r.vx *= retained;
   r.vz *= retained;
@@ -237,7 +247,12 @@ export function stepRacer(
   // Set up the landing bank in flight without steering the velocity vector.
   const airBank = r.body.airtime > 0 && !stunt;
   const targetBank = -r.body.side * (airBank ? 0.54 : 0.82);
-  r.pitchVelocity += ((front - back) * 0.19 + handling.pitchAcceleration) * dt;
+  if (diving) {
+    // Under water the bow leads: down on the way in, level at depth, up on the way out.
+    const climb = Math.atan2(r.vy, Math.max(speed, 8));
+    const target = clamp(climb * (climb < 0 ? 2.4 : 1.35), -0.6, 0.55);
+    r.pitchVelocity += ((target - r.pitch) * 46 - r.pitchVelocity * 11) * dt;
+  } else r.pitchVelocity += ((front - back) * 0.19 + handling.pitchAcceleration) * dt;
   r.rollVelocity +=
     ((right - left) * 0.25 +
       (targetBank - r.roll) * (airBank ? 32 : 15) -
@@ -267,7 +282,8 @@ export function stepRacer(
   const drag =
     (0.03 * forward * Math.abs(forward) * relief * (0.15 + (response - 0.15) * input.throttle) +
       input.brake * forward * handling.braking +
-      r.air.dive * clamp((height + 0.25 - r.y) / 0.75, 0, 1) * forward * 1.4 +
+      r.air.dive * (1 - r.air.under) * clamp((height + 0.25 - r.y) / 0.75, 0, 1) * forward * 1.4 +
+      r.air.under * forward * DIVE_DRAG +
       (1 - input.throttle) * forward * (0.08 + 0.8 * clamp((8 - speed) / 6, 0, 1))) *
     grip;
   // Powered carves track the bow. Lifting or braking still frees the stern.

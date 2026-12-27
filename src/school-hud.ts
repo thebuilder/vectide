@@ -13,6 +13,7 @@ const TITLES = {
   drift: 'Drift',
   jump: 'Big air',
   flip: 'Backflip',
+  dive: 'Dive',
   tow: 'Slipstream',
   item: 'Pickups',
   start: 'Start boost',
@@ -58,6 +59,17 @@ const CUES: Record<Cue, Record<Device, string>> = {
     gamepad: `Let go of the ${k('LEFT STICK')} and land`,
   },
   'flip-again': same('Not quite. Come around and try it again.'),
+  dive: same('Ride straight and build up speed.'),
+  'dive-hold': {
+    keyboard: `Lean forward. Hold ${k('C')}`,
+    touch: `Push the ${k('STICK')} straight up and hold`,
+    gamepad: `Push the ${k('LEFT STICK')} up and hold`,
+  },
+  'dive-release': {
+    keyboard: `Let go of ${k('C')} to leap out`,
+    touch: `Let go of the ${k('STICK')} to leap out`,
+    gamepad: `Let go of the ${k('LEFT STICK')} to leap out`,
+  },
   tow: same('Follow close behind the rider ahead. Their wake pulls you past top speed.'),
   item: same('Ride through one of the glowing crates.'),
   'item-use': {

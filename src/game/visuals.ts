@@ -7,6 +7,7 @@ import {
   createFarWaterMaterial,
   createWaterMaterial,
   updateFlightShadows,
+  updateFloatFoam,
   updateHullContacts,
   updateWaterPulses,
 } from './water-material';
@@ -28,6 +29,7 @@ import { createMusicVisuals } from './music-visuals';
 import { addLandmarks } from './landmarks';
 import { createCheckpointPost } from './checkpoint-model';
 import { addCourseGuidance } from './course-guidance';
+import { GateFloats, type Float } from './floats';
 export interface World {
   group: T.Group;
   water: T.Mesh;
@@ -39,6 +41,8 @@ export interface World {
   lightning?: ReturnType<typeof createLightning>;
   /** How strongly a lightning strike lights the scene right now, from 0 to 1. */
   flash: () => number;
+  /** The floats of every gate on show. */
+  floats: () => Float[];
   update: (
     t: number,
     player: Racer,
@@ -76,6 +80,7 @@ export function* worldSteps(track: Track): Steps<World> {
   );
   farWater.position.y = -4;
   group.add(farWater);
+  const floats: GateFloats[] = [];
   const checkpointPosts: ReturnType<typeof createCheckpointPost>[][] = [];
   yield;
   // The course is marked along both banks, leaving the middle open for racing lines.
@@ -90,9 +95,10 @@ export function* worldSteps(track: Track): Steps<World> {
       return post;
     });
     checkpointPosts.push(posts);
-    if (i === 0) {
+    const arch = i === 0 ? new T.Group() : undefined;
+    if (arch) {
       const bar = box(
-        gate,
+        arch,
         g.width + 2,
         0.3,
         0.3,
@@ -105,7 +111,7 @@ export function* worldSteps(track: Track): Steps<World> {
       bar.rotation.y = Math.atan2(-g.tx, -g.tz);
       for (const side of [-1, 1])
         box(
-          gate,
+          arch,
           0.3,
           11,
           0.3,
@@ -115,8 +121,6 @@ export function* worldSteps(track: Track): Steps<World> {
           track.accent,
           glowing(track.accent, 0.15),
         );
-    }
-    if (i === 0) {
       const banner = new T.Group();
       banner.position.y = 10;
       banner.rotation.y = Math.atan2(g.tx, g.tz);
@@ -133,8 +137,19 @@ export function* worldSteps(track: Track): Steps<World> {
           tile.position.set(((x - 7.5) * g.width) / 16, y * 0.7, 0);
           banner.add(tile);
         }
-      gate.add(banner);
+      arch.add(banner);
+      batchStatic(arch, []);
+      arch.name = 'arch';
+      gate.add(arch);
     }
+    floats.push(
+      new GateFloats(
+        g,
+        gate,
+        posts.map((post) => post.group),
+        arch,
+      ),
+    );
     const marker = new T.Group();
     marker.name = 'next';
     const chevron = new T.Shape();
@@ -324,6 +339,7 @@ export function* worldSteps(track: Track): Steps<World> {
   if (lightning) moving.push(lightning.object);
   if (moving.length) group.add(...moving);
   let flash = 0;
+  const afloat = () => floats.flatMap((gate, i) => (gates[i].visible ? gate.floats : []));
   yield;
   batchStatic(ramps, []);
   yield* batchSteps(group, [water, ramps, ...gates, ...turbines, ...moving, musicVisuals.group]);
@@ -354,6 +370,7 @@ export function* worldSteps(track: Track): Steps<World> {
     dolphins,
     lightning,
     flash: () => flash,
+    floats: afloat,
     update(
       t,
       player,
@@ -395,14 +412,7 @@ export function* worldSteps(track: Track): Steps<World> {
       water.position.x = Math.floor(player.x / CELL) * CELL;
       water.position.z = Math.floor(player.z / CELL) * CELL;
       gates.forEach((g, i) => {
-        const p = track.gates[i];
-        g.position.y = i === 0 ? 0 : waterHeight(p.x, p.z, t, surface);
-        g.children
-          .filter((child) => child.name === 'buoy')
-          .forEach((buoy) => {
-            buoy.position.y =
-              waterHeight(p.x + buoy.position.x, p.z + buoy.position.z, t, surface) - g.position.y;
-          });
+        if (g.visible) floats[i].update(t, surface, racers, reducedMotion);
         const active = g.visible && i === player.nextGate;
         checkpointPosts[i].forEach((post) =>
           post.update(t, active, music?.beatStrength ?? 0, reducedMotion),
@@ -411,6 +421,7 @@ export function* worldSteps(track: Track): Steps<World> {
         marker.visible = i !== 0 && i === player.nextGate;
         marker.position.y = reducedMotion ? 0 : (Math.sin(t * 4) + 1) * 0.5;
       });
+      updateFloatFoam(waterMaterial, afloat());
       turbines.forEach((r, i) => (r.rotation.z = t * 0.3 + i));
     },
     dispose() {

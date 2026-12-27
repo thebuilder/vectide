@@ -3,6 +3,7 @@ import { angle, clamp, racePosition, rampSurface, type Racer } from './physics';
 import type { Track } from './tracks';
 import { waterHeight, type WaterProfile } from './water';
 import { spin } from './deflection';
+import { submerged } from './dive';
 import { wakeFront, wakeWidth } from './water-pulses';
 import { createTorpedoCollider, segmentCircleHit, TORPEDO_DEPTH } from './projectile-collision';
 
@@ -269,6 +270,8 @@ export class Pickups {
     for (const r of racers) {
       if (
         (r.id === e.owner && e.kind !== 3) ||
+        // A mine floats, so a craft can pass beneath it.
+        (e.kind === 3 && submerged(r, waterHeight(r.x, r.z, time, this.surface))) ||
         Math.abs(r.y - projectileHeight(e, time, this.surface)) > (e.kind === 3 ? 4 : 1.25)
       )
         continue;
@@ -313,6 +316,8 @@ export class Pickups {
       // The initial wake shove and travelling explosion shockwave require hull contact.
       // Buoyancy owns vertical lift; neither can kick an airborne or ramp-supported rider.
       if (r.wet === 0 || r.onRamp || r.shield > 0) continue;
+      // They run along the surface and pass over anyone who has ducked under it.
+      if (submerged(r, waterHeight(r.x, r.z, this.waterTime, this.track))) continue;
       const dx = r.x - e.x,
         dz = r.z - e.z;
       const d = Math.hypot(dx, dz);

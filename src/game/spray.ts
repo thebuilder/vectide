@@ -101,6 +101,10 @@ export class VoxelSpray {
   private lastVy = new Map<number, number>();
   private splashes = new Map<number, { strength: number; age: number; emitted: number }>();
   onLanding?: (id: number, strength: number) => void;
+  /** The hull goes under, or comes back out with this upward speed. */
+  onDive?: (id: number, out: number) => void;
+  private sunk = new Set<number>();
+  private streaming = new Map<number, number>();
   private dummy = new T.Object3D();
   private white = new T.Color('#ddfff3');
   private blue = new T.Color('#87dfcf');
@@ -145,6 +149,8 @@ export class VoxelSpray {
     this.lastVy.clear();
     this.splashes.clear();
     this.emission.clear();
+    this.sunk.clear();
+    this.streaming.clear();
     this.activeCount = 0;
     this.dummy.position.set(0, -999, 0);
     this.dummy.scale.setScalar(0);
@@ -224,6 +230,95 @@ export class VoxelSpray {
       this.object.setColorAt(i, this.white);
     }
   }
+  /** Air dragged under with the hull rises behind it and spreads over the surface. */
+  private boil(r: Racer, wide: number) {
+    const i = this.cursor++ % this.capacity,
+      j = i * 3,
+      fx = Math.sin(r.yaw),
+      fz = Math.cos(r.yaw),
+      aft = Math.random() * 3.4 - 0.6,
+      beam = (Math.random() - 0.5) * (1.1 + aft * 0.5) * wide;
+    this.foam[i] = 1;
+    this.life[i] = 0.5 + Math.random() * 1.1;
+    this.sizes[i] = 0.35 + Math.random() * 0.75;
+    this.positions[j] = r.x - fx * aft + fz * beam;
+    this.positions[j + 2] = r.z - fz * aft - fx * beam;
+    this.velocities[j] = r.vx * 0.12 + fz * beam * 1.6;
+    this.velocities[j + 1] = 0;
+    this.velocities[j + 2] = r.vz * 0.12 - fx * beam * 1.6;
+    this.object.setColorAt(i, Math.random() > 0.3 ? this.white : this.blue);
+  }
+  /** The sheet of water a leaping hull pulls up with it. */
+  private breach(r: Racer, strength: number, count: number) {
+    const fx = Math.sin(r.yaw),
+      fz = Math.cos(r.yaw);
+    for (let n = 0; n < count; n++) {
+      const i = this.cursor++ % this.capacity,
+        j = i * 3,
+        side = n % 2 ? 1 : -1,
+        fan = Math.random(),
+        along = Math.random() * 3.6 - 1.7,
+        out = side * (0.35 + fan * 0.5),
+        spread = side * (0.6 + fan * 4.2) * strength,
+        carry = 0.45 + Math.random() * 0.45;
+      const mist = Math.random() < 0.3;
+      this.foam[i] = 0;
+      this.life[i] = mist ? 0.35 + Math.random() * 0.3 : 0.55 + Math.random() * 0.75;
+      this.sizes[i] = mist ? 0.6 + Math.random() * 0.4 : 0.04 + Math.random() * 0.13;
+      this.positions[j] = r.x + fx * along + fz * out;
+      this.positions[j + 1] = r.y + 0.1;
+      this.positions[j + 2] = r.z + fz * along - fx * out;
+      this.velocities[j] = r.vx * carry + fz * spread;
+      this.velocities[j + 1] = (1.5 + Math.random() * 6.5 * (1.1 - fan * 0.5)) * strength;
+      this.velocities[j + 2] = r.vz * carry - fx * spread;
+      this.object.setColorAt(i, Math.random() > 0.25 ? this.white : this.blue);
+    }
+  }
+  /** Follows a craft through the surface both ways. Returns true while it is under. */
+  private dive(r: Racer, dt: number, time: number, water: WaterProfile, detail: number): boolean {
+    const riding = r.recovery.phase === 'riding';
+    // Only a dive takes the hull this deep, so skip the water lookup for everyone else.
+    const was = this.sunk.has(r.id),
+      depth =
+        riding && (was || r.air.diving || r.air.rising)
+          ? waterHeight(r.x, r.z, time, water) - r.y
+          : 0;
+    const under = riding && depth > (was ? 0.35 : 0.75);
+    if (under && !was) {
+      this.sunk.add(r.id);
+      this.splashes.set(r.id, { strength: 0.62, age: 0, emitted: 0 });
+      this.onDive?.(r.id, 0);
+    } else if (was && !under) {
+      this.sunk.delete(r.id);
+      if (riding && r.vy > 2.5) {
+        const strength = Math.min(1.25, r.vy / 6);
+        this.breach(r, strength, Math.round(330 * strength * detail));
+        this.streaming.set(r.id, 0.75);
+        this.onDive?.(r.id, r.vy);
+      }
+    }
+    if (under) {
+      let count = (this.emission.get(r.id) ?? 0) + dt * 260 * detail;
+      for (; count >= 1; count--) this.boil(r, 1.4);
+      this.emission.set(r.id, count);
+    }
+    // Water keeps running off the hull for a moment after it leaves the sea.
+    const left = this.streaming.get(r.id) ?? 0;
+    if (left > 0 && r.wet === 0) {
+      for (let n = 0; n < dt * 260 * left * detail; n++) {
+        const along = Math.random() * 3.2 - 1.6;
+        this.drip(
+          r.x + Math.sin(r.yaw) * along,
+          r.y + Math.sin(r.pitch) * along,
+          r.z + Math.cos(r.yaw) * along,
+          r.vx,
+          r.vz,
+        );
+      }
+    }
+    this.streaming.set(r.id, r.wet > 0 && left < 0.7 ? 0 : Math.max(0, left - dt));
+    return under;
+  }
   private emit(
     r: Racer,
     side: number,
@@ -299,6 +394,7 @@ export class VoxelSpray {
         this.splashes.set(r.id, { strength: landing, age: 0, emitted: 0 });
         this.onLanding?.(r.id, landing);
       }
+      const under = this.dive(r, dt, time, water, local ? 1 : 0.5);
       const splash = this.splashes.get(r.id);
       if (splash) {
         splash.age += dt;
@@ -319,7 +415,7 @@ export class VoxelSpray {
         }
         if (t >= 1) this.splashes.delete(r.id);
       }
-      if (r.wet > 0 && !r.onRamp && r.recovery.phase === 'riding' && speed > 0.5) {
+      if (r.wet > 0 && !r.onRamp && !under && r.recovery.phase === 'riding' && speed > 0.5) {
         let count =
           (this.emission.get(r.id) ?? 0) +
           dt *

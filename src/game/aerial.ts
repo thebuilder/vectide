@@ -3,7 +3,15 @@ import { beginRecovery } from './recovery';
 
 export interface AerialState {
   armed: boolean;
+  /** How cleanly the bow pierced the water on the last entry, from 0 to 1. */
   dive: number;
+  /** Being held under by the rider, and how far that has taken effect. */
+  diving: boolean;
+  under: number;
+  /** On the way back up from a dive. */
+  rising: boolean;
+  /** Seconds into the push or the dive. Below zero until the rider lets go. */
+  diveClock: number;
   pitch: number;
   yaw: number;
   pitchVelocity: number;
@@ -20,6 +28,10 @@ export function createAerialState(): AerialState {
   return {
     armed: false,
     dive: 0,
+    diving: false,
+    under: 0,
+    rising: false,
+    diveClock: 0,
     pitch: 0,
     yaw: 0,
     pitchVelocity: 0,

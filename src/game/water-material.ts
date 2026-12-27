@@ -1,3 +1,4 @@
+import { MAX_FLOATS, type Float } from './floats';
 import * as T from 'three';
 import type { Racer } from './physics';
 import type { Track } from './tracks';
@@ -33,6 +34,8 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
       },
       uTime: { value: 0 },
       uHullCount: { value: 0 },
+      uFloatCount: { value: 0 },
+      uFloats: { value: Array.from({ length: MAX_FLOATS }, () => new T.Vector4()) },
       uHull: { value: Array.from({ length: MAX_HULLS }, () => new T.Vector4()) },
       uHeading: { value: Array.from({ length: MAX_HULLS }, () => new T.Vector4()) },
       uShadowCount: { value: 0 },
@@ -87,7 +90,8 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
       uniform float uIntro;
       uniform vec3 uMusic;
       uniform vec3 sunDir, sunTint;
-      uniform int uHullCount;
+      uniform int uHullCount, uFloatCount;
+      uniform vec4 uFloats[${MAX_FLOATS}];
       uniform vec4 uHull[${MAX_HULLS}], uHeading[${MAX_HULLS}];
       uniform int uShadowCount;
       uniform vec4 uShadow[${MAX_HULLS}], uLanding;
@@ -264,16 +268,33 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
           }
           color+=tint*glow*(.65+normal.y*.35);
         }
+        // How clearly the sea shows what is below it here.
+        float clear=0.;
         // Local waterline, evaluated on the wave itself so it follows the
         // banked hull and disappears as each part of the keel clears a crest.
         if(distanceToCamera < 55.){
           for(int i=0;i<${MAX_HULLS};i++){
             if(i>=uHullCount) break;
             vec3 delta = vWorld-uHull[i].xyz;
-            if(dot(delta.xz,delta.xz)>8.) continue;
+            float sunk = smoothstep(.55,1.5,delta.y);
+            if(dot(delta.xz,delta.xz)>mix(8.,60.,sunk)) continue;
             vec4 axis = uHeading[i];
             float along = dot(delta.xz,axis.xy);
             float across = dot(delta.xz,vec2(axis.y,-axis.x));
+            if(sunk>0.){
+              // A diving craft shows through a window of smooth water, with the air it
+              // took down boiling up around the edges and behind it.
+              vec2 window=vec2(across/1.5,(along+.1)/2.5);
+              vec2 plume=vec2(across/(1.05-along*.13),(along+2.5)/2.7);
+              float open=exp(-dot(window,window));
+              float rise=exp(-dot(plume,plume));
+              vec2 drift=vWorld.xz+vec2(noise(vWorld.xz*.9+uTime),noise(vWorld.xz*.9-uTime))*.8;
+              float froth=noise(drift*2.3)*.5+noise(drift*6.1-uTime*1.1)*.3+noise(drift*15.)*.2;
+              float boil=smoothstep(.52,.86,froth+rise*.5-open*.3-.12)*smoothstep(.1,.5,rise);
+              color=mix(color,vec3(.02,.2,.22),open*sunk*.4);
+              color=mix(color,vec3(.36,.68,.69),boil*sunk*(.45+.4*froth));
+              clear=max(clear,open*sunk*(1.-boil*.7));
+            }
             float level = delta.y - along*axis.z - across*axis.w;
             float bow = smoothstep(.1,1.8,along);
             float wet = smoothstep(-.51,-.27,level-bow*.38)*(1.-smoothstep(.06,.43,level));
@@ -294,6 +315,23 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
               float froth=contact*drive*taper*fan*smoothstep(.31,.77,bubbles);
               color=mix(color,vec3(.32,.65,.66),froth*.76);
             }
+          }
+        }
+        // Foam collects around each moored float and breaks up as it spreads.
+        if(distanceToCamera < 170.){
+          for(int i=0;i<${MAX_FLOATS};i++){
+            if(i>=uFloatCount) break;
+            vec2 offset=vWorld.xz-uFloats[i].xy;
+            float away=length(offset), stir=uFloats[i].z;
+            if(away>6.5) continue;
+            float detail=1.-smoothstep(60.,170.,distanceToCamera);
+            vec2 swirl=vWorld.xz+vec2(noise(vWorld.xz*.8+uTime*.35),noise(vWorld.xz*.8-uTime*.3))*1.3;
+            float froth=noise(swirl*1.9)*.5+noise(swirl*4.7+uTime*.4)*.3+noise(swirl*11.)*.2;
+            float collar=1.-smoothstep(1.2,2.3+stir*1.1,away);
+            float skirt=(1.-smoothstep(1.6,4.+stir*2.4,away))*(.5+stir*.5);
+            float foam=max(smoothstep(.3,.62,froth+collar*.45-.2)*collar,smoothstep(.55,.8,froth+skirt*.3)*skirt);
+            color*=1.-.3*(1.-smoothstep(.8,2.3,away));
+            color=mix(color,vec3(.38,.7,.71),foam*(.72+.2*stir)*detail);
           }
         }
         // Airborne craft darken the sea below them, softer and wider with height.
@@ -325,6 +363,7 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
         }
         // A faint view of nearby submerged hulls and wildlife keeps the waterline readable.
         float opacity=mix(.86+fresnel*.1,1.,smoothstep(20.,85.,distanceToCamera));
+        opacity=mix(opacity,.34,clear);
         gl_FragColor=vec4(color,uIntro<.99 ? 1. : opacity);
       }`,
   });
@@ -404,6 +443,16 @@ export function updateWaterPulses(material: T.ShaderMaterial, profile: WaterProf
     );
     material.uniforms.uPulseKinds.value[i] = p.kind;
   });
+}
+
+export function updateFloatFoam(material: T.ShaderMaterial, floats: readonly Float[]) {
+  const { uFloats, uFloatCount } = material.uniforms;
+  const count = Math.min(MAX_FLOATS, floats.length);
+  for (let i = 0; i < count; i++) {
+    const { x, z, dx, dz, stir } = floats[i];
+    uFloats.value[i].set(x + dx, z + dz, stir, 0);
+  }
+  uFloatCount.value = count;
 }
 
 export function updateHullContacts(material: T.ShaderMaterial, racers: readonly Racer[]) {

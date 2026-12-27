@@ -150,9 +150,17 @@ The trailing third receives torpedoes and boosts only. Middle positions get a mi
 The host owns collection, random rewards, item use and hits in multiplayer; guests
 send only input and receive bounded item snapshots alongside the race state.
 
+## Diving
+
+Lean forward and hold it at speed, going straight, and the craft pushes under the water for up to 1.7 seconds. Let go to leap out, or pull back on the way up to jump higher. Coming down nose first goes straight into a dive. Mines, wakes and shockwaves pass overhead while you are under. A dive costs a little speed, so it is never faster than riding flat on open water. Forward lean with hard steering is still a tight carve. The rules are in `src/game/dive.ts`.
+
+## Floating gates
+
+Every gate buoy, and the finish arch across its two buoys, floats with its own weight: it bobs, sways and drifts on a mooring line, and gives way to craft that pass close or hit it. This is only for show. The gate line that counts stays where it is, so it needs no network traffic. With reduced motion the buoys stay upright. See `src/game/floats.ts`.
+
 ## Riding school
 
-LEARN TO RIDE on the main menu teaches seven moves on a calm oval: steering, drifting, jumping, a backflip, slipstream, pickups and the start boost. Time slows while a new step is read, and again at the moment a move has to happen. A step repeats until it works, and each one can be skipped. The steps are in `src/game/school.ts` and their wording for keyboard, touch and gamepad is in `src/school-hud.ts`.
+LEARN TO RIDE on the main menu teaches eight moves on a calm oval: steering, drifting, jumping, a backflip, diving, slipstream, pickups and the start boost. Time slows while a new step is read, and again at the moment a move has to happen. A step repeats until it works, and each one can be skipped. The steps are in `src/game/school.ts` and their wording for keyboard, touch and gamepad is in `src/school-hud.ts`.
 
 ## Cup
 

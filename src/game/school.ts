@@ -75,7 +75,7 @@ export const SCHOOL: Track = {
   length: points.length,
 };
 
-export const LESSONS = ['steer', 'drift', 'jump', 'flip', 'tow', 'item', 'start'] as const;
+export const LESSONS = ['steer', 'drift', 'jump', 'flip', 'dive', 'tow', 'item', 'start'] as const;
 export type Lesson = (typeof LESSONS)[number];
 /** What the rider should do right now. The screen turns each one into words for their device. */
 export type Cue =
@@ -91,6 +91,9 @@ export type Cue =
   | 'flip-lean'
   | 'flip-level'
   | 'flip-again'
+  | 'dive'
+  | 'dive-hold'
+  | 'dive-release'
   | 'tow'
   | 'item'
   | 'item-use'
@@ -189,6 +192,9 @@ export class School {
       case 'flip':
         this.ramp(r, input);
         break;
+      case 'dive':
+        this.dive(r, input, speed);
+        break;
       case 'tow':
         if (r.tow > 0.75) this.clock += dt;
         this.progress = this.clock / 2;
@@ -261,6 +267,30 @@ export class School {
     this.leaned = this.held = false;
     this.progress = 0;
     this.cue = flip ? 'flip-again' : 'jump-again';
+  }
+  /** Any straight will do, as long as the craft is up to speed and nearly level. */
+  private dive(r: Racer, input: Input, speed: number) {
+    if (this.flying) {
+      // The leap back out is the reward, so let them see it before moving on.
+      if (r.wet === 0) this.pass();
+      else if (!r.air.diving && !r.air.rising) this.flying = false;
+      return;
+    }
+    if (r.air.diving) {
+      const deep = r.air.under > 0.97;
+      this.cue = deep ? 'dive-release' : 'dive-hold';
+      this.progress = r.air.under * 0.8;
+      if (deep) this.pace = 0.45;
+      return;
+    }
+    if (r.air.rising) {
+      this.flying = true;
+      return;
+    }
+    this.progress = 0;
+    const ready = speed > 18 && r.wet === 1 && !r.onRamp && Math.abs(r.steer) < 0.25;
+    this.cue = ready ? 'dive-hold' : 'dive';
+    if (ready && input.lean > -0.7) this.pace = 0.4;
   }
   private grid(r: Racer, dt: number) {
     if (r.launched) return this.pass();
