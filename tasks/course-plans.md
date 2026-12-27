@@ -1,8 +1,8 @@
 # Course review and three new courses
 
-Status: plan. Nothing here is in the game yet. The three layouts exist as data in `course-maps/courses.json` and were raced in the real physics, with six rivals over three laps, so the numbers below are measured and not guessed. No person has ridden them.
+Status: Spillway is in the game. Estuary Run and Ice Floes are plans. Their layouts exist as data in `course-maps/courses.json` and were raced in the real physics, with six rivals over three laps, so the numbers below are measured and not guessed. No person has ridden them.
 
-## The three courses we have
+## The first three courses
 
 |                | Lap length | Lap, normal | km/h slowest 10% / median / fastest 10% | Longest straight | Flights over 1 s in 3 laps | Ramps |
 | -------------- | ---------- | ----------- | --------------------------------------- | ---------------- | -------------------------- | ----- |
@@ -46,12 +46,15 @@ A river mouth at first light, with a road bridge over the main channel. Wide wat
 
 A hydro dam at night, sodium lamps on concrete, spray in the light. Three steps down the spillway, each longer than the last.
 
-- 1323 m lap, 57 s on normal, 55 to 56 s on expert. 76 / 86 / 91 km/h.
-- Ramps one to three give 1.1, 1.7 and 2.1 s, about 90 and 100 m apart. Each landing leaves over a second to line up the next. The fourth, on the way back, gives 1.9 s.
-- The ramps are 12 m wide in a 46 m channel, so there is flat water on both sides for anyone who wants to skip them. Skipping costs no distance. Landing tricks is faster.
-- The turbine pool boils upward: 1.6 flights over a second per rider and lap, at moments you have to read.
-- Rivals landed 19 backflips and fell once. The fall was on the first ramp, because rivals flip off any ramp. **They must check the slope first** and leave short ramps alone.
-- Handling tricks: the reward is speed on landing, as today. No points and no combo counter. The course itself is the teacher: 180, then flip, then double.
+**Built.** The map and the numbers show the finished course.
+
+- 1400 m lap, 61 s for a rival riding alone on normal, 56 s on expert. In a race, where they draft and keep up with you, 50 to 57 s. 78 / 84 / 86 km/h on normal, 83 / 92 / 95 on expert.
+- Ramps one to three give 1.2, 1.7 and 2.1 s, about 90 and 100 m apart. The fourth, on the way back, gives 2.0 s.
+- The ramps are 12 m wide in a 46 m channel, so there is flat water on both sides for anyone who wants to skip them.
+- The turbine pool boils upward. A rival spends over a second in the air five or six times a lap.
+- The last bend changed. A training wall now stands inside it, with a sluice gate that reaches 0.6 m into the water. Ride around it, or dive under. The dive saves about two seconds when it works, stops you dead when it does not, and skips a pickup row. Rivals always take the long way.
+- 18 simulated races on all three difficulties ended without a single fall, and the first three riders stay close on Normal and Expert.
+- The trick reward is speed on landing, as everywhere. No points and no combo counter.
 
 ## 3. Ice Floes: precision
 
@@ -68,16 +71,20 @@ A glacier lagoon under aurora. Three hairpins between flat floes, then open sea 
 
 ## Before any of them
 
-Course facts are spread over the code. Fix this once, in this order:
+Done with Spillway:
 
-1. Move per-course data into one record: gate widths, ramp sizes, landmark, dolphin place, pickup rows, lap count, sky, water tint, song and visualizer. Today these are `id ===` checks or fixed positions in `tracks.ts`, `pickups.ts`, `sky.ts`, `water-material.ts`, `visuals.ts`, `landmarks.ts`, `audio.ts` and `music-visuals.ts`.
-2. Space route points by distance (1 m), not 960 per lap. Rivals look ahead a number of points, so on a 1600 m lap they would look nearly twice as far.
-3. The multiplayer packet holds three fixed pickup row lengths. Send the length instead, and raise the protocol version.
-4. Rivals judge a ramp by its slope.
-5. The course picker shows three cards in a row. Six need two rows on desktop and a scroll on phones.
+1. Light, scenery, music, pickup rows and the record version of each course sit in one record in `src/game/course-style.ts`. Its map is in `course-layout.ts`.
+2. Courses over 1066 m get a route point every 1.11 m, so rivals look the same distance ahead on all of them.
+3. The multiplayer packet accepts the pickup counts of the courses that exist.
+4. The course picker shows four cards in a row, and two by two on phones.
+
+Still to do:
+
+1. Laps per race are fixed at three. Estuary Run needs two.
+2. Six cards need two rows on desktop, and smaller ones on phones.
 
 ## Order
 
-Spillway first: it needs no new physics and gives the trick system a home. Then Ice Floes, which needs only art and the swell. Estuary last, once it has been measured again with slipstream.
+Next is Ice Floes, which needs only art and the swell. A dive under a floe would fit it. Estuary last, once it has been measured again with slipstream.
 
 Each course is done when: six rivals finish three laps on every difficulty with no more than one fall between them, a race on it renders in budget on a real phone, and someone who has not seen the map finds every gate on their first lap.
