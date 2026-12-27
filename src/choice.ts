@@ -21,7 +21,14 @@ const group = (id: string) =>
 
 /** Shows a value without reporting it back as a choice. */
 export function showChoice(id: string, value: string | number) {
-  if (group(id).value !== String(value)) group(id).value = String(value);
+  const control = group(id),
+    next = String(value);
+  if (control.value === next) return;
+  // A disabled group ignores new values, but guests must still see what the host picks.
+  const { disabled } = control;
+  control.disabled = false;
+  control.value = next;
+  control.disabled = disabled;
 }
 
 export function onChoice(id: string, pick: (value: string) => void) {

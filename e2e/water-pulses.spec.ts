@@ -22,7 +22,7 @@ test('weapon waves deform the ocean and CPU heights match the actual GPU shader'
   expect(errors).toEqual([]);
 });
 
-test('mines float, torpedoes cut through waves, and weapons cast red light on the water', async ({
+test('mines float, torpedoes run under the swell, and weapons cast red light on the water', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -41,7 +41,7 @@ test('mines float, torpedoes cut through waves, and weapons cast red light on th
   );
   for (const { mine, torpedo } of poses) {
     expect(mine.y - mine.surface).toBeCloseTo(0.7);
-    expect(torpedo.y).toBe(-0.35);
+    expect(torpedo.y - torpedo.surface).toBeCloseTo(-0.35);
   }
   expect(Math.max(...poses.map((p) => p.mine.tilt))).toBeGreaterThan(0.01);
   const glow = await page.evaluate(() => ({

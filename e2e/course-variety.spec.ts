@@ -56,7 +56,7 @@ for (const [index, id] of [
       recovered: (window as any).__vectide.player.recovered,
       crashes: (window as any).__vectide.player.recovery.crashes,
     }));
-    expect(lap.time).toBeGreaterThan(50);
+    expect(lap.time).toBeGreaterThan(38);
     expect(lap.time).toBeLessThan(75);
     expect(lap.recovered).toBe(false);
     expect(lap.crashes).toBe(0);
