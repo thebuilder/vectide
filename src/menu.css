@@ -371,6 +371,12 @@ body:has(#menu:not([hidden]) #menu-home.is-active) .masthead #sound,
     transform: translateY(-3px);
     border-color: var(--course-accent);
   }
+  /* Keeps the gap below a raised card part of it. Otherwise a pointer there makes it bounce. */
+  #race-setup .courses ui-segmented-control-item:hover::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 -5px;
+  }
   #menu .home-actions .multiplayer-launch button:hover {
     background-color: #153c36;
   }
@@ -407,6 +413,7 @@ body:has(#menu:not([hidden]) #menu-home.is-active) .masthead #sound,
   #menu .primary svg,
   #menu .home-actions .multiplayer-launch button,
   #race-setup .courses ui-segmented-control-item,
+  #race-setup .courses ui-segmented-control-item:hover,
   #race-setup .course-line,
   #race-setup .difficulty-toggle ui-segmented-control-item {
     transition: none;
