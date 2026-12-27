@@ -124,7 +124,11 @@ export class Controls {
     const panel = scrollPanel(current);
     const inside = panel ? candidates.filter(({ element }) => panel.contains(element)) : [];
     const rowCandidates = inside.length ? inside : candidates;
-    const nearest = Math.min(...rowCandidates.map(({ gap }) => gap));
+    // A control straight above or below beats one off to the side that is closer by less than a row.
+    const gaps = (list: typeof candidates) => Math.min(...list.map(({ gap }) => gap));
+    const closest = gaps(rowCandidates),
+      inLine = gaps(rowCandidates.filter(({ overlap }) => overlap > 0)),
+      nearest = inLine <= closest + 32 ? inLine : closest;
     const next = rowCandidates
       // Controls in one row can differ slightly in height and padding.
       .filter(({ gap }) => gap <= nearest + 12)

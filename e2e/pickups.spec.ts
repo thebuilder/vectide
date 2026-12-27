@@ -88,6 +88,8 @@ test('riding through a crate awards an item, Q uses it, and restart clears items
     )
     .toBeLessThan(70);
   await page.screenshot({ path: 'artifacts/pickups-approach.png' });
+  // Holding the key while the crate opens must not fire the item once it is ready.
+  await page.keyboard.down('q');
   await page.waitForFunction(
     () => (window as unknown as { __vectide: Diagnostics }).__vectide.player.item > 0,
     undefined,
@@ -95,14 +97,14 @@ test('riding through a crate awards an item, Q uses it, and restart clears items
   );
   await expect(page.locator('#item-hud')).toHaveAttribute('data-ready', 'false');
   const revealHeight = await page.locator('#item-hud').evaluate((el) => el.clientHeight);
-  await page.keyboard.down('q');
   await page.screenshot({ path: 'artifacts/pickups-revealing.png' });
   await expect(page.locator('#item-hud')).toHaveAttribute('data-ready', 'true');
   expect((await state(page)).player.item).toBeGreaterThan(0);
   await page.keyboard.up('q');
   await expect(page.locator('#item-announcement')).toContainText('ready');
   expect(await page.locator('#item-hud').evaluate((el) => el.clientHeight)).toBe(revealHeight);
-  await expect(page.locator('#item-use')).toHaveText('Q');
+  // The autopilot steers with a gamepad, so the slot names that button.
+  await expect(page.locator('#item-use')).toHaveText('LB');
   await page.screenshot({ path: 'artifacts/pickups-held.png' });
   const held = (await state(page)).player.item;
   await expect(page.locator('#item-name')).not.toHaveText('EMPTY');

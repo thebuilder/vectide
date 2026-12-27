@@ -165,6 +165,7 @@ test('returning to the title clears race spray as the waves keep moving', async 
   await page.keyboard.up('w');
   await page.keyboard.press('Escape');
   await page.locator('#exit').click();
+  await expect(page.locator('#menu')).toBeVisible();
   const particles = () =>
     page.evaluate(
       () => (window as unknown as { __vectide: { sprayCount: number } }).__vectide.sprayCount,
