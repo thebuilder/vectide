@@ -268,7 +268,7 @@
   flex: 1;
   padding: 0;
   background: transparent;
-  border: 1px solid transparent;
+  border: 0;
 }
 .color-picker ui-segmented-control-item::before {
   content: '';
@@ -278,19 +278,13 @@
   margin: auto;
   background: var(--craft-color);
   border-radius: 50%;
+  transition: box-shadow 160ms ease-out;
 }
-.color-picker ui-segmented-control-item[data-checked] {
-  border-color: var(--craft-color);
-}
-.color-picker ui-segmented-control-item[data-checked]::after {
-  content: '';
-  position: absolute;
-  width: 4px;
-  height: 4px;
-  background: #071615;
-  border-radius: 50%;
-  top: 19px;
-  left: calc(50% - 2px);
+/* The chosen color wears a ring. The touch target around it stays invisible. */
+.color-picker ui-segmented-control-item[data-checked]::before {
+  box-shadow:
+    0 0 0 3px #07171e,
+    0 0 0 5px var(--craft-color);
 }
 .lobby-launch {
   display: flex;
