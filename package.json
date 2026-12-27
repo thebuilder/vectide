@@ -9,7 +9,8 @@
     "test": "vitest run",
     "check": "tsc --noEmit && vitest run",
     "test:browser": "playwright test",
-    "format:check": "prettier --check src tests e2e *.ts *.json index.html",
+    "pictures": "node scripts/course-pictures.mjs",
+    "format:check": "prettier --check src tests e2e scripts *.ts *.json index.html",
     "test:multiplayer": "playwright test --config playwright.multiplayer.config.ts"
   },
   "dependencies": {

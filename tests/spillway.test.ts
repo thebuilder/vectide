@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import type { ShaderMaterial } from 'three';
+import { COURSE_SHOTS } from '../scripts/course-shots';
 import { courseStyle, PICKUP_COUNTS } from '../src/game/course-style';
 import { createDam, damLamps, damWater } from '../src/game/dam';
 import { polygonContact } from '../src/game/hull-contact';
@@ -154,8 +155,11 @@ it('gives every course a complete style, a song and both card pictures', () => {
     expect(style.showpieces.length, id).toBeGreaterThan(0);
     expect(style.pickups.rows, id).toHaveLength(5);
     songs.add(style.song.url);
+    expect(COURSE_SHOTS, 'scripts/course-shots.ts').toHaveProperty(id);
     for (const picture of [id, `${id}-lines`])
-      expect(existsSync(`public/courses/${picture}.webp`), picture).toBe(true);
+      expect(existsSync(`public/courses/${picture}.webp`), `${picture}, run pnpm pictures`).toBe(
+        true,
+      );
   }
   expect(songs.size).toBe(TRACKS.length);
   expect(PICKUP_COUNTS).toContain(new Pickups(track, true).boxes.length);

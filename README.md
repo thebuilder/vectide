@@ -179,7 +179,7 @@ Your fastest clean lap on each course is stored in the browser, ten poses a seco
 
 In Spillway's last bend a sluice gate hangs in the wall, 0.6 m into the water, with arrows that point down. Dive under it to save about two seconds. On the surface it is solid steel, and torpedoes explode against it. The way through skips a pickup row, and rivals always go around. The rules are in `src/game/sluice.ts`, the scenery in `src/game/dam.ts`.
 
-The course cards show a photo of each course that turns into outlines around the name. Both come from the same camera in the game: with `npm run dev` running, `node scripts/course-pictures.mjs` takes them again into `public/courses`. Do that after changing how a course looks.
+The course cards show a photo of each course that turns into outlines around the name. Both come from the same camera in the game. Run `pnpm pictures` after changing how a course looks, or `pnpm pictures storm` for one course. It starts the game by itself, writes to `public/courses` and saves the finished menu to `artifacts/course-cards-desktop.png` and `-phone.png`. Add `--out=some/folder` to try a shot without replacing anything. A new course needs its own shot in `scripts/course-shots.ts`: where the rider starts, how long they ride, and where the camera looks. `FOCUS` in `src/course-cards.ts` picks the part a narrow card shows. The same game on the same computer gives the same files, so a changed picture means the course changed.
 
 `src/game/course-style.ts` holds everything else that differs per course: light, scenery, song, pickup rows and the version of its records. `src/game/course-layout.ts` holds the maps.
 
