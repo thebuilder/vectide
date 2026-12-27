@@ -1,3 +1,4 @@
+import { courseStyle } from './course-style';
 import { clamp } from './math';
 import { angle, raceProgress, type Racer } from './physics';
 import { nearestPoint, type Point, type Track } from './tracks';
@@ -41,7 +42,7 @@ export class Spout {
   bearing = SOUTH;
   readonly active: boolean;
   constructor(private track: Track) {
-    this.active = track.id === 'storm' && !track.practiceRadius;
+    this.active = courseStyle(track.id).showpieces.includes('waterspout');
   }
   get position() {
     return spoutPosition(this.bearing);

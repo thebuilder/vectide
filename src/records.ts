@@ -1,9 +1,8 @@
+import { courseStyle } from './game/course-style';
 import { formatTime } from './results';
 import { TRACKS } from './game/tracks';
 
-/** A change that makes laps faster or slower starts new records for that course. */
-export const courseVersion = (id: string) =>
-  id === 'storm' ? 'v18' : id === 'harbor' ? 'v17' : 'v13';
+export const courseVersion = (id: string) => courseStyle(id).records;
 
 export type RecordMode = 'race' | 'trial' | 'online';
 

@@ -492,6 +492,15 @@ dialog .secondary {
 dialog button.quiet {
   font-size: 15px;
 }
+/* Four cards side by side on a tablet leave little room for the names. */
+@media (min-width: 701px) and (max-width: 900px) {
+  #race-setup .courses ui-segmented-control-item {
+    padding: 14px;
+  }
+  #race-setup .course-name {
+    font-size: 16px;
+  }
+}
 /* A cup rides every course, so all of them light up. */
 #menu #race-setup[data-mode='cup'] .courses ui-segmented-control-item {
   border-color: var(--course-accent);

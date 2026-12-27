@@ -1,3 +1,4 @@
+import { courseStyle } from './course-style';
 import * as T from 'three';
 import type { MusicSpectrum, Spectrum } from './spectrum';
 import { MusicWater } from './music-water';
@@ -29,6 +30,7 @@ import { createMusicVisuals } from './music-visuals';
 import { addLandmarks } from './landmarks';
 import { createCheckpointPost } from './checkpoint-model';
 import { addCourseGuidance } from './course-guidance';
+import { createDam } from './dam';
 import { GateFloats, type Float } from './floats';
 export interface World {
   group: T.Group;
@@ -220,13 +222,13 @@ export function* worldSteps(track: Track): Steps<World> {
   addCourseGuidance(group, track);
   yield;
   // Skyline and angular mountains frame the course, well beyond the racing water.
-  const skylineCount = track.id === 'harbor' ? 22 : track.id === 'palms' ? 5 : 8;
+  const { skyline: skylineCount, ridge: ridgeColor, showpieces } = courseStyle(track.id);
   for (let i = 0; i < skylineCount; i++) {
     const a = (i / skylineCount) * Math.PI * 2,
       radius = 650 + random() * 350,
       x = 220 + Math.cos(a) * radius,
       z = Math.sin(a) * radius;
-    if (track.id !== 'harbor') {
+    if (ridgeColor !== undefined) {
       // Displace shared ridge vertices identically, keeping the facets watertight.
       const geo = new T.IcosahedronGeometry(1, 2);
       const vertices = geo.getAttribute('position');
@@ -241,7 +243,7 @@ export function* worldSteps(track: Track): Steps<World> {
       const mountain = new T.Mesh(
         geo,
         new T.MeshStandardMaterial({
-          color: track.id === 'palms' ? 0x48273f : 0x243b55,
+          color: ridgeColor,
           emissive: track.horizon,
           emissiveIntensity: 0.055,
           flatShading: true,
@@ -328,12 +330,13 @@ export function* worldSteps(track: Track): Steps<World> {
   group.add(musicVisuals.group);
   yield;
   // Each course has its own showpiece.
-  const dolphins = track.id === 'palms' ? createDolphins(track) : undefined;
-  const dragon = track.id === 'harbor' ? createLightDragon(track) : undefined;
-  const boat = track.id === 'storm' ? createCargoBoat(track) : undefined;
-  const spout = track.id === 'storm' ? createWaterspout(track) : undefined;
-  const lightning = track.id === 'storm' ? createLightning() : undefined;
-  const moving: T.Object3D[] = [dolphins, dragon, boat, spout].flatMap(
+  const dolphins = showpieces.includes('dolphins') ? createDolphins(track) : undefined;
+  const dragon = showpieces.includes('dragon') ? createLightDragon(track) : undefined;
+  const boat = showpieces.includes('boat') ? createCargoBoat(track) : undefined;
+  const spout = showpieces.includes('waterspout') ? createWaterspout(track) : undefined;
+  const lightning = showpieces.includes('lightning') ? createLightning() : undefined;
+  const dam = showpieces.includes('dam') ? createDam(track) : undefined;
+  const moving: T.Object3D[] = [dolphins, dragon, boat, spout, dam].flatMap(
     (piece) => piece?.group ?? [],
   );
   if (lightning) moving.push(lightning.object);
@@ -402,6 +405,7 @@ export function* worldSteps(track: Track): Steps<World> {
       dolphins?.update(t, player, racers, surface);
       dragon?.update(t, player, bands, music, reducedMotion);
       boat?.update(t);
+      dam?.update(t, reducedMotion);
       if (lightning) {
         flash = lightning.update(t, player, reducedMotion);
         const { x, y, z } = lightning.foot;

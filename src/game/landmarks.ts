@@ -1,8 +1,11 @@
 import * as T from 'three';
+import { courseStyle } from './course-style';
+import { addDamScenery } from './dam';
 import { box, dark, glowing, outlined } from './geometry';
 import type { Track } from './tracks';
 
 export function addLandmarks(parent: T.Group, track: Track): void {
+  if (courseStyle(track.id).showpieces.includes('dam')) return addDamScenery(parent, track);
   const gate = track.landmark,
     landmark = new T.Group();
   landmark.name = track.id === 'palms' ? 'Tower bridge' : 'Course landmark';

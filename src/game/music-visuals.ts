@@ -1,3 +1,4 @@
+import { courseStyle } from './course-style';
 import * as T from 'three';
 import type { MusicSpectrum, Spectrum } from './spectrum';
 import type { Track } from './tracks';
@@ -13,7 +14,7 @@ export function createMusicVisuals(track: Track) {
     uBeat: { value: 0 },
     uWave: { value: new Float32Array(32) },
     uTint: { value: new T.Color(track.accent) },
-    uEcho: { value: new T.Color(track.id === 'palms' ? '#ff668b' : '#50dfff') },
+    uEcho: { value: new T.Color(courseStyle(track.id).echo) },
   };
   let lastTime = 0;
   const group = new T.Mesh(

@@ -1,14 +1,12 @@
+import { courseStyle } from './course-style';
+import { TRACKS } from './tracks';
 import { EngineAudio } from './engine-audio';
 import { SoundEffects } from './sound-effects';
 import { SampleBank, SampleLoop } from './samples';
 import { MusicSpectrum } from './spectrum';
 const TITLE_SONG = { name: 'Before the First Credit', url: '/music/before-the-first-credit.mp3' };
 const FREE_RIDE_SONG = { name: 'Horizon Lane', url: '/music/horizon-lane.mp3' };
-const COURSE_SONGS = [
-  { name: 'Sapphire Wake', url: '/music/sapphire-wake.mp3' },
-  { name: 'Neon Slipway', url: '/music/apex-runner.mp3' },
-  { name: 'Chrome Horizon', url: '/music/chrome-horizon.mp3' },
-];
+const COURSE_SONGS = TRACKS.map((track) => courseStyle(track.id).song);
 /** Above hearing, so the filter changes nothing out of the water. */
 const OPEN_AIR = 20000;
 export class RaceAudio {

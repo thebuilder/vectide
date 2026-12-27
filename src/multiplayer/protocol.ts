@@ -1,3 +1,4 @@
+import { PICKUP_COUNTS } from '../game/course-style';
 import { COLORS } from '../game/colors';
 import {
   ITEM_REVEAL_SECONDS,
@@ -168,7 +169,7 @@ export function validItems(value: unknown): value is PickupState {
   return (
     record(value) &&
     Array.isArray(value.cooldowns) &&
-    [0, 15, 25].includes(value.cooldowns.length) &&
+    PICKUP_COUNTS.includes(value.cooldowns.length) &&
     value.cooldowns.every((t) => finite(t, 0, 7)) &&
     Array.isArray(value.effects) &&
     value.effects.length <= MAX_EFFECTS &&

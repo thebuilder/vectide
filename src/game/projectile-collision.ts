@@ -1,3 +1,4 @@
+import { sluiceOutline } from './sluice';
 import type { Point, Track } from './tracks';
 
 export const TORPEDO_DEPTH = -0.35;
@@ -35,6 +36,7 @@ export function createTorpedoCollider(track: Track) {
       z: land.z + (p.z - land.z) * scale,
     }));
   });
+  for (const sluice of track.sluices ?? []) outlines.push(sluiceOutline(sluice));
   for (const ramp of track.ramps) {
     if (
       ramp.baseHeight > TORPEDO_DEPTH + RADIUS ||

@@ -1,3 +1,4 @@
+import { courseStyle } from './course-style';
 import { PHYSICS_STEP, RacerPresentation } from './racer-presentation';
 import { CameraShake, RideCamera } from './ride-camera';
 import { AdaptiveResolution } from './resolution';
@@ -1021,7 +1022,7 @@ export class Engine {
     }
     // The wind builds near the waterspout.
     const wind = 1 + 1.6 * Math.max(0, 1 - this.spout.distance(p) / 110) ** 2;
-    this.audio.ambience(this.track.id === 'storm' && this.state !== 'paused' ? wind : 0);
+    this.audio.ambience(courseStyle(this.track.id).rain && this.state !== 'paused' ? wind : 0);
     const lifted =
       this.state === 'paused' ? this.lifted : live && this.spout.holds(p, this.visualTime);
     if (lifted && !this.lifted) {
@@ -1037,7 +1038,7 @@ export class Engine {
     this.kick.y += offset.y;
     this.camera.position.add(this.kick);
     this.speedPass.update(live ? Math.hypot(p.vx, p.vz) : 0, step, reduced);
-    this.rain.object.visible = this.track.id === 'storm' && !reduced;
+    this.rain.object.visible = courseStyle(this.track.id).rain && !reduced;
     if (this.rain.object.visible) this.rain.update(this.camera.position, this.visualTime, step);
     this.threat = live ? incomingThreat(this.network?.items ?? this.items, p) : undefined;
     this.threatClock = this.threat ? this.threatClock - step : 0;

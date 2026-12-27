@@ -375,7 +375,7 @@ export function stepRacer(
       r.vz *= 1 - scrub;
     }
   }
-  collideTerrain(r, track);
+  collideTerrain(r, track, track.sluices ? waterHeight(r.x, r.z, t, surface) : 0);
   for (const o of track.obstacles) {
     const dx = r.x - o.x,
       dz = r.z - o.z,

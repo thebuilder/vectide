@@ -1,11 +1,11 @@
+import { courseStyle } from './course-style';
 import * as T from 'three';
 import type { Track } from './tracks';
 
 export const sunDirection = new T.Vector3(2300, 330, 390).normalize();
 
 export function createSky(track: Track) {
-  const storm = track.id === 'storm';
-  const sunset = track.id === 'palms';
+  const style = courseStyle(track.id);
   return new T.Mesh(
     new T.SphereGeometry(3000, 32, 16),
     new T.ShaderMaterial({
@@ -15,8 +15,8 @@ export function createSky(track: Track) {
         top: { value: new T.Color(track.sky) },
         bottom: { value: new T.Color(track.horizon) },
         sunDir: { value: sunDirection },
-        corona: { value: new T.Color(storm ? '#87caff' : sunset ? '#ff7042' : '#f447d6') },
-        disc: { value: new T.Color(storm ? '#c1eaff' : sunset ? '#ffce67' : '#ffa6ed') },
+        corona: { value: new T.Color(style.corona) },
+        disc: { value: new T.Color(style.disc) },
         bass: { value: 0 },
         time: { value: 0 },
         flash: { value: new T.Vector4(1, 0, 0, 0) },

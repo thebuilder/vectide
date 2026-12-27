@@ -1,3 +1,4 @@
+import { courseStyle } from './course-style';
 import { fitGateToShore, gatePointClear } from './course-layout';
 import { angle, clamp, racePosition, rampSurface, type Racer } from './physics';
 import type { Track } from './tracks';
@@ -46,18 +47,9 @@ export interface PickupState {
 
 export function pickupRows(track: Track): Pickup[] {
   if (track.practiceRadius) return [];
-  // The riding school has a row on the start straight and one after the ramp.
-  const school = track.id === 'school';
   // Item rows belong to the route, independently of how many checkpoints it needs.
-  const lanes = school || track.id === 'palms' ? 5 : 3;
-  const fractions = school
-    ? [0.1, 0.72]
-    : track.id === 'palms'
-      ? [0.125, 0.25, 0.4, 0.595, 0.92]
-      : track.id === 'storm'
-        ? [0.235, 0.405, 0.565, 0.725, 0.955]
-        : [0.13, 0.3, 0.5, 0.71, 0.96];
-  return fractions.flatMap((fraction, row) => {
+  const { rows, lanes, spacing: apart, wideRows } = courseStyle(track.id).pickups;
+  return rows.flatMap((fraction, row) => {
     const pointIndex = Math.round(fraction * track.points.length),
       p = track.points[pointIndex],
       before = track.points[(pointIndex - 1 + track.points.length) % track.points.length],
@@ -74,7 +66,7 @@ export function pickupRows(track: Track): Pickup[] {
     );
     // Cover the different riding lines through exposed water without crowding a checkpoint.
     const spacing = Math.min(
-      track.id === 'storm' || (track.id === 'harbor' && row === 2) ? 6 : 5,
+      wideRows.includes(row) ? apart + 1 : apart,
       (gate.width - 8) / (lanes - 1),
     );
     const points = Array.from({ length: lanes }, (_, lane) => ({
