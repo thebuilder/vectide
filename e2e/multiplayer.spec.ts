@@ -334,6 +334,7 @@ test('lobby free ride synchronizes riders and moves everyone to a fresh race', a
     await guest.getByRole('button', { name: 'JOIN ROOM' }).click();
     await expect(guest.locator('#room-count')).toHaveText('2 racers');
     await host.locator('#room-pickups').click();
+    await expect(host.locator('#room-pickups')).toHaveAttribute('aria-checked', 'false');
     await expect(guest.locator('#room-pickups')).toHaveAttribute('aria-checked', 'false');
     await expect(guest.locator('#room-pickups')).toBeDisabled();
     await host.locator('#room-pickups').click();
@@ -774,7 +775,7 @@ for (const updated of ['host', 'guest', 'legacy host'] as const) {
         { timeout: 12000 },
       );
       await expect(guest.locator('#join-room')).toBeVisible();
-      await expect(host.locator('#room-count')).toHaveText('1 RACER');
+      await expect(host.locator('#room-count')).toHaveText('1 racer');
       await expect(host.locator('#start-room')).toBeDisabled();
     } finally {
       await hostContext.close();

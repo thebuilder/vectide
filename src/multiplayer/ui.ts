@@ -224,11 +224,9 @@ export function setupMultiplayer(
     }
   };
   onChoice('room-course', (value) => room.setTrack(Number(value)));
-  toggleElement('room-pickups').addEventListener('checkedchange', (event) => {
-    // The room decides, and refresh shows what it decided.
-    event.preventDefault();
-    room.setPickups(event.detail.value);
-  });
+  toggleElement('room-pickups').addEventListener('checkedchange', (event) =>
+    room.setPickups(event.detail.value),
+  );
   button('start-room').onclick = () => room.start();
   button('enter-practice').onclick = () => room.setRiding(true);
   button('leave-practice').onclick = () => room.setRiding(false);
