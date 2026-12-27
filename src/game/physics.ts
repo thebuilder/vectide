@@ -13,7 +13,14 @@ import { collideTerrain } from './terrain-collision';
 import { createRiderLoad, stepRiderLoad, type RiderLoad } from './rider-load';
 import { collideRampWalls } from './ramp-collision';
 import { waterHeight, type WaterProfile } from './water';
-import { checkpointDistance, nearestPoint, routePoint, type Track, type Gate } from './tracks';
+import {
+  checkpointDistance,
+  nearestOnLeg,
+  nearestPoint,
+  routePoint,
+  type Track,
+  type Gate,
+} from './tracks';
 export interface Input {
   throttle: number;
   steer: number;
@@ -527,7 +534,7 @@ export function aiInput(
   difficulty: Difficulty = 'normal',
   effort = 0,
 ): Input {
-  const nearest = nearestPoint(track, r),
+  const nearest = nearestOnLeg(track, r, r.nextGate),
     deck = rampSurface(r.x, r.z, track)?.ramp,
     speed = Math.hypot(r.vx, r.vz);
   let target = routePoint(track, nearest + Math.max(4, speed * 0.9));

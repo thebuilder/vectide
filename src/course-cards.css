@@ -6,7 +6,7 @@
 }
 .courses {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
 .courses ui-segmented-control-item {
@@ -174,17 +174,20 @@
     inset: 100% 0 -5px;
   }
 }
-/* Four cards side by side on a tablet leave little room for the names. */
+/* Five cards side by side on a tablet leave little room for the names. */
 @media (max-width: 900px) {
   #race-setup .courses ui-segmented-control-item {
     padding: 12px;
   }
 }
-/* Phones show two by two. */
+/* Phones show two by two, and an odd one out across the full width. */
 @media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
   .courses {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+  .courses ui-segmented-control-item:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
   .courses ui-segmented-control-item {
     height: 72px;

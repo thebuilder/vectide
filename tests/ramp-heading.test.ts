@@ -57,7 +57,8 @@ it.each(TRACKS)('enters the submerged slope without a vertical snap on $name', (
       }
     }
     expect(contacted).toBe(true);
-    expect(ramp.baseHeight).toBeLessThan(-4);
+    // The low jumps in front of a dive are shorter, and start just under the water.
+    expect(ramp.baseHeight).toBeLessThan(ramp.height < 4 ? -0.9 : -4);
   }
 });
 

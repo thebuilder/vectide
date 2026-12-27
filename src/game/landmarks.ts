@@ -1,11 +1,14 @@
 import * as T from 'three';
 import { courseStyle } from './course-style';
 import { addDamScenery } from './dam';
+import { addIceBridges, iceMaterial } from './ice';
 import { box, dark, glowing, outlined } from './geometry';
 import type { Track } from './tracks';
 
 export function addLandmarks(parent: T.Group, track: Track): void {
   if (courseStyle(track.id).showpieces.includes('dam')) return addDamScenery(parent, track);
+  if (courseStyle(track.id).showpieces.includes('glacier'))
+    return addIceBridges(parent, track, iceMaterial());
   const gate = track.landmark,
     landmark = new T.Group();
   landmark.name = track.id === 'palms' ? 'Tower bridge' : 'Course landmark';

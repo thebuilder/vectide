@@ -104,7 +104,7 @@
 }
 @media (max-width: 700px) and (max-height: 600px) {
   #menu {
-    padding-top: 60px;
+    padding-top: calc(60px + var(--notch));
   }
   #race-setup .launch,
   .setup-scroll {
@@ -117,7 +117,7 @@
 }
 @media (max-height: 500px) and (orientation: landscape) {
   #menu {
-    padding-top: 60px;
+    padding-top: calc(60px + var(--notch));
   }
   #menu #race-setup.is-active {
     overflow: visible;

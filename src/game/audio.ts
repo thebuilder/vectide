@@ -257,6 +257,9 @@ export class RaceAudio {
   thunder(distance: number) {
     if (this.enabled && !this.suspended) this.effects?.thunder(distance);
   }
+  calving(distance: number) {
+    if (this.enabled && !this.suspended) this.effects?.calving(distance);
+  }
   explosion(distance = 0) {
     if (this.enabled && !this.suspended) this.effects?.explosion(distance);
   }

@@ -31,6 +31,8 @@ import { addLandmarks } from './landmarks';
 import { createCheckpointPost } from './checkpoint-model';
 import { addCourseGuidance } from './course-guidance';
 import { createDam } from './dam';
+import { createGlacier } from './ice';
+import { updateAurora } from './aurora';
 import { GateFloats, type Float } from './floats';
 export interface World {
   group: T.Group;
@@ -41,6 +43,7 @@ export interface World {
   turbines: T.Group[];
   dolphins?: ReturnType<typeof createDolphins>;
   lightning?: ReturnType<typeof createLightning>;
+  glacier?: ReturnType<typeof createGlacier>;
   /** How strongly a lightning strike lights the scene right now, from 0 to 1. */
   flash: () => number;
   /** The floats of every gate on show. */
@@ -336,7 +339,8 @@ export function* worldSteps(track: Track): Steps<World> {
   const spout = showpieces.includes('waterspout') ? createWaterspout(track) : undefined;
   const lightning = showpieces.includes('lightning') ? createLightning() : undefined;
   const dam = showpieces.includes('dam') ? createDam(track) : undefined;
-  const moving: T.Object3D[] = [dolphins, dragon, boat, spout, dam].flatMap(
+  const glacier = showpieces.includes('glacier') ? createGlacier(track, waterMaterial) : undefined;
+  const moving: T.Object3D[] = [dolphins, dragon, boat, spout, dam, glacier].flatMap(
     (piece) => piece?.group ?? [],
   );
   if (lightning) moving.push(lightning.object);
@@ -372,6 +376,7 @@ export function* worldSteps(track: Track): Steps<World> {
     turbines,
     dolphins,
     lightning,
+    glacier,
     flash: () => flash,
     floats: afloat,
     update(
@@ -406,6 +411,9 @@ export function* worldSteps(track: Track): Steps<World> {
       dragon?.update(t, player, bands, music, reducedMotion);
       boat?.update(t);
       dam?.update(t, reducedMotion);
+      glacier?.update(t, player);
+      // The curtains brighten with the bass.
+      if (glacier) updateAurora(t, bands.low, reducedMotion);
       if (lightning) {
         flash = lightning.update(t, player, reducedMotion);
         const { x, y, z } = lightning.foot;

@@ -60,6 +60,8 @@ const EXPOSURE = 1.05;
 /** How long a course takes to draw itself in on the menu. */
 const SWITCH_SECONDS = 2;
 export type Mode = 'race' | 'trial' | 'school';
+/** Low sun from the side of the course. */
+const KEY_LIGHT = '#ffad86';
 export type State = 'menu' | 'lobby' | 'freeride' | 'countdown' | 'racing' | 'paused' | 'finished';
 export interface Snapshot {
   state: State;
@@ -144,6 +146,7 @@ export class Engine {
   time = 0;
   private visualTime = 0;
   private countdown = 3;
+  private readonly sun = new T.DirectionalLight(KEY_LIGHT, 2.8);
   private startTimer = new LaunchTimer();
   network?: NetworkRace;
   onlineMenuOpen = false;
@@ -229,7 +232,7 @@ export class Engine {
     this.renderer.toneMappingExposure = EXPOSURE;
     this.renderer.info.autoReset = false;
     this.scene.add(new T.HemisphereLight(0xb5cce5, 0x237b78, 1.25));
-    const sun = new T.DirectionalLight(0xffad86, 2.8);
+    const sun = this.sun;
     sun.position.set(2300, 360, 500);
     this.scene.add(sun);
     // Cool sky fill balances the low, warm sunset and gives dark suit facets definition.
@@ -508,9 +511,14 @@ export class Engine {
       world.lightning.onThunder = (distance) => {
         if (this.state !== 'menu') this.audio.thunder(distance);
       };
+    if (world.glacier)
+      world.glacier.onCrack = (distance) => {
+        if (this.state !== 'menu') this.audio.calving(distance);
+      };
     return world;
   }
   private loadTrack(track: Track) {
+    this.sun.color.set(courseStyle(track.id).keyLight ?? KEY_LIGHT);
     this.stopScan();
     this.wanted = undefined;
     this.scene.remove(this.world.group);

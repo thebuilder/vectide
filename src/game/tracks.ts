@@ -259,6 +259,33 @@ export function nearestPoint(track: Track, p: Point): number {
   return nearest;
 }
 
+/**
+ * The nearest point between the last gate and the next one, with some room on both sides. Where two
+ * lanes run side by side, this never picks the one that comes later.
+ */
+export function nearestOnLeg(track: Track, p: Point, next: number): number {
+  const { points, gates, length } = track,
+    to = gates[next].routeIndex,
+    from = gates[(next - 1 + gates.length) % gates.length].routeIndex;
+  if (to === undefined || from === undefined) return nearestPoint(track, p);
+  const meters = points.length / length,
+    before = Math.round(45 * meters),
+    count = Math.min(
+      points.length,
+      ((to - from + points.length) % points.length || points.length) +
+        before +
+        Math.round(85 * meters),
+    );
+  let nearest = from,
+    distance = Infinity;
+  for (let i = 0; i < count; i++) {
+    const at = (from - before + i + points.length) % points.length,
+      d = (points[at].x - p.x) ** 2 + (points[at].z - p.z) ** 2;
+    if (d < distance) [distance, nearest] = [d, at];
+  }
+  return nearest;
+}
+
 /** Arc length of the route section that ends at this checkpoint. */
 export function checkpointDistance(track: Track, next: number): number {
   const gate = track.gates[next],

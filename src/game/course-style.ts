@@ -4,6 +4,10 @@ export interface CourseStyle {
   corona: string;
   disc: string;
   sunlight: string;
+  /** No sun or moon in the sky, so nothing outshines the aurora. */
+  dark?: boolean;
+  /** Color of the light on craft and scenery, for a course without a warm sun. */
+  keyLight?: string;
   /** Second color of the music trace on the horizon. */
   echo: string;
   /** How many mountains or towers stand on the horizon. */
@@ -88,7 +92,7 @@ const STYLES: Record<string, CourseStyle> = {
     showpieces: ['dam'],
     song: { name: 'Crimson Slipstream', url: '/music/crimson-slipstream.mp3' },
     pickups: {
-      rows: [0.26, 0.475, 0.601, 0.84, 0.972],
+      rows: [0.26, 0.475, 0.61, 0.765, 0.9],
       lanes: 3,
       spacing: 5,
       wideRows: [0, 1, 2, 3, 4],
@@ -97,17 +101,17 @@ const STYLES: Record<string, CourseStyle> = {
   },
   floes: {
     ...PORT,
-    corona: '#6fa8d8',
-    disc: '#e6f4ff',
-    sunlight: '#a8d8f0',
+    corona: '#3f8f8c',
+    dark: true,
+    keyLight: '#6a9d97',
     echo: '#b48cff',
     skyline: 13,
     ridge: 0x5c7488,
     docks: 'ice',
     showpieces: ['glacier', 'aurora'],
-    song: { name: 'Horizon Lane', url: '/music/horizon-lane.mp3' },
+    song: { name: 'Blue Lead', url: '/music/blue-lead.mp3' },
     pickups: {
-      rows: [0.06, 0.235, 0.36, 0.7, 0.9],
+      rows: [0.06, 0.24, 0.39, 0.57, 0.9],
       lanes: 3,
       spacing: 5,
       wideRows: [3, 4],

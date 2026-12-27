@@ -259,9 +259,7 @@ function createSluice(sluice: Sluice, accent: string) {
   gate.name = 'sluice';
   gate.position.set(sluice.x, 0, sluice.z);
   gate.rotation.y = Math.atan2(sluice.tx, sluice.tz);
-  const { width, thickness } = sluice,
-    amber = glowing(0xffbc57, 0.9);
-  amber.toneMapped = false;
+  const { width, thickness } = sluice;
   const panel = 6.4 + SLUICE_DRAFT;
   box(gate, width, panel, thickness - 1.4, 0, panel / 2 - SLUICE_DRAFT, 0, accent, steel);
   box(gate, width + 7, 2.2, thickness, 0, 11, 0, accent, concrete);
@@ -271,6 +269,15 @@ function createSluice(sluice: Sluice, accent: string) {
     screw.position.set(side * width * 0.28, 8.5, 0);
     gate.add(screw);
   }
+  gate.add(diveSign(width, (thickness - 1.4) / 2 + 0.06, [4.7, 3], 0.9));
+  return gate;
+}
+
+/** Chevrons and a striped lip on both faces of anything that riders have to dive under. */
+export function diveSign(width: number, out: number, rows: number[], lip: number) {
+  const sign = new T.Group(),
+    amber = glowing(0xffbc57, 0.9);
+  amber.toneMapped = false;
   const chevron = new T.Shape();
   for (const [i, [x, y]] of [
     [-2.1, 1.1],
@@ -288,23 +295,23 @@ function createSluice(sluice: Sluice, accent: string) {
     const front = new T.Group();
     front.rotation.y = face > 0 ? 0 : Math.PI;
     for (const x of [-4.6, 0, 4.6])
-      for (const y of [4.7, 3]) {
+      for (const y of rows) {
         const mark = new T.Mesh(arrow, amber);
-        mark.position.set(x, y, (thickness - 1.4) / 2 + 0.06);
+        mark.position.set(x, y, out);
         front.add(mark);
       }
     // Striped lip, just above the water, so the gap below reads from far away.
     for (let i = 0; i < 8; i++) {
       const stripe = new T.Mesh(new T.BoxGeometry(width / 8, 0.8, 0.12), i % 2 ? dark : amber);
-      stripe.position.set((i - 3.5) * (width / 8), 0.9, (thickness - 1.4) / 2 + 0.06);
+      stripe.position.set((i - 3.5) * (width / 8), lip, out);
       front.add(stripe);
     }
-    gate.add(front);
+    sign.add(front);
   }
-  return gate;
+  return sign;
 }
 
-const noiseGLSL = `
+export const noiseGLSL = `
   float hash(vec2 p) {
     vec3 q = fract(p.xyx*vec3(.1031,.1030,.0973));
     q += dot(q,q.yzx+33.33);

@@ -15,7 +15,7 @@ function route({ points }: Track) {
 }
 
 /** Which part of the picture a narrow card shows, from left to right in percent. */
-const FOCUS: Record<string, number> = { palms: 72, harbor: 62, storm: 30, spillway: 88 };
+const FOCUS: Record<string, number> = { palms: 72, harbor: 62, storm: 30, spillway: 88, floes: 60 };
 
 /**
  * Each card is a photo of the course that turns into its outlines around the name. Both pictures

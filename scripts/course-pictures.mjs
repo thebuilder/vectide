@@ -8,8 +8,8 @@
  * Shots are set up in `course-shots.ts`. It also saves how the cards look in the menu, to
  * `artifacts/course-cards-*.png`.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
@@ -50,6 +50,11 @@ try {
         return seed / 4294967296;
       };
       window.__reseed = () => (seed = 7);
+    });
+    // The server only knows files that were there when it started, so new pictures are read here.
+    await page.route('**/courses/*.webp', (route) => {
+      const path = join(folder, basename(new URL(route.request().url()).pathname));
+      return existsSync(path) ? route.fulfill({ path }) : route.continue();
     });
     await page.goto(server.resolvedUrls.local[0]);
     await page.locator('#title-gate').click();

@@ -2,6 +2,7 @@ import { courseStyle } from './course-style';
 import { fitGateToShore, gatePointClear } from './course-layout';
 import { angle, clamp, racePosition, rampSurface, type Racer } from './physics';
 import type { Track } from './tracks';
+import { calvingWave } from './calving';
 import { waterHeight, type WaterProfile } from './water';
 import { spin } from './deflection';
 import { submerged } from './dive';
@@ -136,11 +137,15 @@ export class Pickups {
       wave: this.track.wave,
       waveZones: this.track.waveZones,
       shore: this.track.shore,
-      pulses: this.state.effects,
+      // Wave pulses are limited, so the ice comes first.
+      pulses: this.glacier
+        ? [calvingWave(this.waterTime), ...this.state.effects]
+        : this.state.effects,
       pulseTime: this.waterTime,
     };
   }
   private readonly torpedoContact: ReturnType<typeof createTorpedoCollider>;
+  private readonly glacier: boolean;
   private nextId = 1;
   private wakeClock = new Map<number, number>();
   constructor(
@@ -149,6 +154,7 @@ export class Pickups {
     private random = Math.random,
   ) {
     this.torpedoContact = createTorpedoCollider(track);
+    this.glacier = courseStyle(track.id).showpieces.includes('glacier');
     this.boxes = enabled ? pickupRows(track) : [];
     this.state = { cooldowns: this.boxes.map(() => 0), effects: [] };
   }

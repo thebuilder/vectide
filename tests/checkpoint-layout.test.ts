@@ -11,13 +11,13 @@ import {
 import { hullPoints, polygonContact } from '../src/game/hull-contact';
 
 it.each(TRACKS)('uses separated, named route-choice checkpoints on $name', (track) => {
-  expect(track.gates.length).toBeLessThanOrEqual(track.id === 'harbor' ? 7 : 6);
+  expect(track.gates.length).toBeLessThanOrEqual(7);
   expect(new Set(track.gates.map((g) => g.name)).size).toBe(track.gates.length);
   for (const [i, gate] of track.gates.entries()) {
-    // Storm's opening straight ends before the exposed wave bend, and Spillway finishes
-    // right after the powerhouse, so both ways round the training wall share a last gate.
+    // Storm's opening straight ends before the exposed wave bend, and Spillway has a gate at the
+    // corner before the finish, so nobody has to guess the way home.
     expect(checkpointDistance(track, i), gate.name).toBeGreaterThan(
-      (track.id === 'storm' && i === 1) || (track.id === 'spillway' && i === 0) ? 75 : 100,
+      (track.id === 'storm' && i === 1) || (track.id === 'spillway' && i === 0) ? 65 : 100,
     );
     if (i) expect(gate.routeIndex!).toBeGreaterThan(track.gates[i - 1].routeIndex!);
   }

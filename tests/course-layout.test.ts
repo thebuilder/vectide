@@ -35,7 +35,8 @@ it.each(TRACKS)('leaves the navigation line clear of authored shores on $name', 
       ).toBeNull();
   }
 });
-it.each(TRACKS.filter((track) => track.ramps.length > 1))(
+// The jumps on Ice Floes are in different corners.
+it.each(TRACKS.filter((track) => track.ramps.length > 1 && track.id !== 'floes'))(
   'can chain the first two ramps and settle between them on $name',
   (track) => {
     const first = track.ramps[0],

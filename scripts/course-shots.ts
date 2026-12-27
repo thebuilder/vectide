@@ -48,4 +48,12 @@ export const COURSE_SHOTS: Record<string, CourseShot> = {
     look: [60, 15, -7],
     fov: 38,
   },
+  // Along the glacier, under the aurora.
+  floes: {
+    at: [6, -45, 184],
+    seconds: 2.3,
+    camera: [-9, 1.7, -2.8],
+    look: [30, 7.5, -4],
+    fov: 58,
+  },
 };

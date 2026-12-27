@@ -21,8 +21,8 @@ it.each(TRACKS)('Normal is competitive and difficulties stay ordered on $name', 
     laps[difficulty] = r.laps[0];
   }
   expect(laps.normal).toBeGreaterThan(track.id === 'storm' ? 40 : 45);
-  // Spillway is 400 m longer than the others.
-  expect(laps.normal).toBeLessThan(track.id === 'spillway' ? 65 : 55);
+  // Spillway and Ice Floes are several hundred meters longer than the others.
+  expect(laps.normal).toBeLessThan(['spillway', 'floes'].includes(track.id) ? 65 : 55);
   expect(laps.normal).toBeLessThan(laps.easy);
   expect(laps.expert).toBeLessThan(laps.normal);
 });
