@@ -1,6 +1,6 @@
 # Vectide
 
-A desktop and mobile water racer built with Three.js, TypeScript, and Vite. Race five AI riders over three laps, or ride a one-lap time trial.
+A desktop and mobile water racer built with Three.js, TypeScript, and Vite. Race five AI riders over three laps, ride a cup across all courses, or ride a one-lap time trial.
 
 ## Run
 
@@ -149,6 +149,10 @@ First place receives wake emitters, shields and some mines, never boosts or torp
 The trailing third receives torpedoes and boosts only. Middle positions get a mix.
 The host owns collection, random rewards, item use and hits in multiplayer; guests
 send only input and receive bounded item snapshots alongside the race state.
+
+## Cup
+
+A cup is one race on each course with the same rivals. Places pay 10, 8, 6, 4, 2 and 1 points, and a tie goes to whoever finished higher in the last race. Leaving partway through ends the cup.
 
 ## Time trial ghost
 

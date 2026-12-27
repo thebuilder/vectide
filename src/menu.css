@@ -464,3 +464,13 @@ dialog .secondary {
 dialog button.quiet {
   font-size: 15px;
 }
+/* A cup rides every course, so all of them light up. */
+#menu #race-setup[data-mode='cup'] .courses ui-segmented-control-item {
+  border-color: var(--course-accent);
+  background: #0c2925f5;
+  box-shadow: none;
+  color: var(--text, #f2fff9);
+}
+#race-setup[data-mode='cup'] .course-line {
+  opacity: 1;
+}

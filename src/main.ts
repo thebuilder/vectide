@@ -1,5 +1,6 @@
 import { bindVolume, volumeSlider } from './volume-slider';
-import { formatTime, ordinal, setupResults } from './results';
+import { finishingOrder, formatTime, ordinal, setupResults } from './results';
+import { Championship } from './championship';
 import { StuntHud } from './stunt-hud';
 import './stunt-hud.css';
 import { ThreatHud } from './threat-hud';
@@ -27,6 +28,7 @@ import './choice.css';
 import './multiplayer/style.css';
 import './menu.css';
 import './setup-phone.css';
+import './results-phone.css';
 import './title-gate.css';
 import './focus.css';
 import './checkpoint-guide.css';
@@ -49,8 +51,8 @@ app.innerHTML = `
   <div class="home-actions"><p class="title-prompt" aria-hidden="true" data-keyboard="PRESS ANY KEY" data-touch="TAP TO START" data-gamepad="PRESS ANY BUTTON">PRESS ANY KEY</p><button id="open-setup" class="primary">RACE <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button>
     <div class="multiplayer-launch"><button id="learn" hidden>LEARN TO RIDE</button><button id="help">CONTROLS</button><button id="host-online">HOST ONLINE</button><button id="join-online">JOIN ONLINE</button></div>
   </div></section>
-  <section id="race-setup" class="menu-screen" aria-label="Race setup" inert>
-  <div class="launch"><div class="setup-scroll"><div class="setup-heading"><button id="setup-back" class="quiet" aria-label="Back to main menu" title="Back to main menu"><svg width="34" height="28" viewBox="0 0 34 28" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M29 14H6M16 4 6 14l10 10"/></svg></button><h2>Choose a course</h2></div>
+  <section id="race-setup" class="menu-screen" aria-label="Race setup" data-mode="race" inert>
+  <div class="launch"><div class="setup-scroll"><div class="setup-heading"><button id="setup-back" class="quiet" aria-label="Back to main menu" title="Back to main menu"><svg width="34" height="28" viewBox="0 0 34 28" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M29 14H6M16 4 6 14l10 10"/></svg></button><h2 id="setup-title">Choose a course</h2></div>
     ${courseCards('course')}
     <div class="setup-options">
       <div class="setup-option"><span aria-hidden="true">Rivals</span>${choice(
@@ -68,6 +70,7 @@ app.innerHTML = `
     <div class="launch-row">${choice('mode', 'Mode', 'mode-switch', [
       { value: 'race', html: 'RACE <small>6 riders, 3 laps</small>' },
       { value: 'trial', html: 'TIME TRIAL <small>Solo, 1 lap</small>' },
+      { value: 'cup', html: 'CUP <small>3 races, points</small>' },
     ])}<button id="start" class="primary"><span id="start-label">START RACE</span><svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button></div>
   </div></section>
   </div>
@@ -98,7 +101,8 @@ ${rideHelp}
 `;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const results = setupResults($<HTMLOListElement>('race-results'));
-let mode: Mode = 'race';
+let mode: Mode | 'cup' = 'race';
+let cup: Championship | undefined;
 const settings = loadSettings();
 const introElements = [
   ['.masthead', 0.03],
@@ -191,10 +195,15 @@ onChoice('course', (value) => {
 });
 showChoice('mode', mode);
 onChoice('mode', (value) => {
-  mode = value as Mode;
+  mode = value as typeof mode;
+  $('race-setup').dataset.mode = mode;
+  // A cup rides every course, so there is nothing to pick.
+  $('course').inert = mode === 'cup';
+  $('setup-title').textContent = mode === 'cup' ? 'Ride all three' : 'Choose a course';
   pickupsToggle.disabled = mode === 'trial';
-  pickupsToggle.checked = mode === 'race' && engine.pickupsEnabled;
-  $('start-label').textContent = mode === 'trial' ? 'START TIME TRIAL' : 'START RACE';
+  pickupsToggle.checked = mode !== 'trial' && engine.pickupsEnabled;
+  $('start-label').textContent =
+    mode === 'trial' ? 'START TIME TRIAL' : mode === 'cup' ? 'START CUP' : 'START RACE';
 });
 let finishTimer: ReturnType<typeof setTimeout> | undefined;
 let shownLaps = 0;
@@ -229,7 +238,34 @@ function readGhost() {
 function start() {
   showRace();
   engine.ghost = mode === 'trial' ? readGhost() : undefined;
-  engine.start(mode);
+  engine.start(mode === 'trial' ? 'trial' : 'race');
+}
+/** Each cup race loads its own course. */
+function startRound() {
+  const track = TRACKS[cup!.round];
+  if (engine.track !== track) engine.selectTrack(cup!.round);
+  start();
+}
+function again() {
+  if (!cup || engine.network) return start();
+  if (cup.round < cup.rounds) {
+    const s = engine.snapshot(),
+      decided = cup.final;
+    cup.count(finishingOrder(s));
+    if (!decided) return startRound();
+    const place = cup.standings().findIndex((r) => r.id === s.player.id) + 1;
+    $('result-title').textContent =
+      place === 1 ? 'You won the cup' : `You finished ${ordinal(place)} overall`;
+    $('result-time').textContent = '';
+    $('lap-results').replaceChildren();
+    $('best-result').textContent = '';
+    results.standings(cup, s.player.id);
+    $('again').textContent = 'NEW CUP';
+    $('results').scrollTop = 0;
+    return;
+  }
+  cup = new Championship(TRACKS.length);
+  startRound();
 }
 function menu(screen: 'home' | 'setup' = 'setup') {
   multiplayer.room.close();
@@ -245,9 +281,13 @@ function menu(screen: 'home' | 'setup' = 'setup') {
   document.body.classList.remove('playing');
   menuScreens.show(screen, false);
 }
-$('start').onclick = start;
+$('start').onclick = () => {
+  cup = mode === 'cup' ? new Championship(TRACKS.length) : undefined;
+  if (cup) startRound();
+  else start();
+};
 $('restart').onclick = start;
-$('again').onclick = start;
+$('again').onclick = again;
 const exitRace = () => {
   if (engine.network && multiplayer.room.host) multiplayer.room.returnToLobby();
   else menu(engine.network ? 'home' : 'setup');
@@ -332,7 +372,7 @@ function drawMap(s: Snapshot) {
 }
 engine.onUpdate = (s) => {
   multiplayer.update();
-  results.update(s, engine.network?.disconnected);
+  results.update(s, engine.network?.disconnected, engine.network ? undefined : cup);
   syncIntro(engine.introStatus.progress);
   touch.sync(s);
   if (s.player.laps.length > shownLaps) {
@@ -424,6 +464,12 @@ engine.onFinish = (s) => {
       : s.position === 1
         ? 'You won'
         : `You finished ${ordinal(s.position)}`;
+  $('again').textContent =
+    !cup || engine.network
+      ? 'RIDE AGAIN'
+      : cup.final
+        ? 'FINAL STANDINGS'
+        : `NEXT: ${TRACKS[cup.round + 1].name}`;
   $('result-time').textContent = formatTime(s.time);
   $('lap-results').innerHTML = s.player.laps
     .map((t, i) => `<div><span>Lap ${i + 1}</span><strong>${formatTime(t)}</strong></div>`)
