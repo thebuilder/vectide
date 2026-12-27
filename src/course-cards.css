@@ -1,0 +1,254 @@
+/* Course cards, in race setup and in a room. A photo that turns into outlines around the name. */
+@property --wire {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 100%;
+}
+.courses {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.courses ui-segmented-control-item {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  height: 112px;
+  padding: 12px;
+  color: #f2fff9;
+  text-align: left;
+  background: #061219;
+  box-shadow: 0 0 0 1px #a0b4ad55;
+  transition:
+    --wire 420ms var(--menu-ease),
+    transform 160ms var(--menu-ease),
+    box-shadow 160ms ease-out;
+}
+.courses ui-segmented-control-item[data-disabled] {
+  cursor: default;
+}
+.course-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.course-art img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--course-focus) 60%;
+}
+.course-photo {
+  filter: brightness(0.82) saturate(0.9);
+  transition: filter 240ms ease-out;
+}
+/* The outlines cover the lower left corner, where the name is, and thin out from there. */
+.course-wire {
+  mask-image: radial-gradient(
+    ellipse var(--wire) calc(var(--wire) * 0.95) at 0% 100%,
+    #000 40%,
+    #0000 100%
+  );
+}
+/* Outlines right behind the letters stay faint enough to read over. */
+.course-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(20deg, #061219c4 12%, #06121900 42%);
+}
+.course-name {
+  position: relative;
+  min-width: 0;
+  font-size: 16px;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1.05;
+}
+.course-name small {
+  display: block;
+  margin-top: 6px;
+  color: #c9d8d2;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  /* The same height for a best lap in larger type, so the names stay in line. */
+  line-height: 16px;
+}
+.course-name small.is-best {
+  color: var(--course-accent);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.course-line {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 30px;
+  height: 30px;
+  overflow: visible;
+  color: #f2fff9;
+  opacity: 0.75;
+}
+.course-line path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.course-line .course-tracer {
+  display: none;
+}
+
+/* The chosen course is in full light, and draws itself in from its outlines. */
+.courses ui-segmented-control-item[data-checked],
+#race-setup[data-mode='cup'] .courses ui-segmented-control-item {
+  --wire: 84%;
+  box-shadow: 0 0 0 2px var(--course-accent);
+}
+.courses ui-segmented-control-item[data-checked] {
+  animation: course-draw 700ms var(--menu-ease);
+}
+.courses ui-segmented-control-item[data-checked] .course-photo,
+#race-setup[data-mode='cup'] .course-photo {
+  filter: none;
+}
+.courses ui-segmented-control-item[data-checked] .course-line {
+  opacity: 1;
+}
+.courses ui-segmented-control-item[data-checked] .course-line > path:first-child {
+  opacity: 0.5;
+}
+.courses ui-segmented-control-item[data-checked] .course-tracer {
+  display: block;
+  stroke-width: 2.5;
+  stroke-dasharray: 0.12 0.88;
+  animation: course-lap 4s linear infinite;
+}
+#race-setup:not(.is-active) .course-tracer,
+.playing .course-tracer {
+  animation-play-state: paused !important;
+}
+@keyframes course-draw {
+  from {
+    --wire: 260%;
+  }
+}
+@keyframes course-lap {
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+
+/* The frame of the chosen card sits outside it, and the panel would cut it off. */
+#race-setup .courses {
+  padding: 4px 2px;
+}
+#race-setup .courses ui-segmented-control-item {
+  height: clamp(86px, 100vh - 468px, 212px);
+  padding: 18px;
+}
+#race-setup .course-name {
+  font-size: clamp(16px, 1.7vw, 24px);
+}
+#race-setup .course-line {
+  top: 14px;
+  left: 14px;
+  width: 38px;
+  height: 38px;
+}
+@media (hover: hover) and (pointer: fine) {
+  #race-setup .courses ui-segmented-control-item:hover {
+    transform: translateY(-3px);
+  }
+  #race-setup .courses ui-segmented-control-item:hover .course-photo {
+    filter: none;
+  }
+  /* Keeps the gap below a raised card part of it. Otherwise a pointer there makes it bounce. */
+  #race-setup .courses ui-segmented-control-item:hover::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 -5px;
+  }
+}
+/* Four cards side by side on a tablet leave little room for the names. */
+@media (max-width: 900px) {
+  #race-setup .courses ui-segmented-control-item {
+    padding: 12px;
+  }
+}
+/* Phones show two by two. */
+@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
+  .courses {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .courses ui-segmented-control-item {
+    height: 72px;
+    padding: 9px;
+  }
+  .course-name {
+    font-size: 14px;
+  }
+  .course-name small {
+    margin-top: 4px;
+  }
+  #room-courses .course-line {
+    display: none;
+  }
+  #race-setup .courses {
+    padding: 2px;
+  }
+  #race-setup .courses ui-segmented-control-item {
+    height: auto;
+    min-height: 0;
+    padding: 10px;
+  }
+  #race-setup .course-name {
+    font-size: 16px;
+  }
+  #race-setup .course-line {
+    top: 10px;
+    left: 10px;
+    width: 28px;
+    height: 28px;
+  }
+}
+/* Tall phones give the spare height to the courses. */
+@media (max-width: 700px) {
+  #race-setup .courses {
+    flex: 1 1 128px;
+    min-height: 112px;
+    max-height: 340px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #race-setup .courses {
+    grid-area: courses;
+  }
+}
+/* Low cards have no room for the route beside the name. */
+@media (max-width: 700px) and (max-height: 700px),
+  (max-height: 500px) and (orientation: landscape) {
+  #race-setup .course-line {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .courses ui-segmented-control-item,
+  .courses ui-segmented-control-item[data-checked],
+  #race-setup .courses ui-segmented-control-item:hover,
+  .course-photo {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+  .courses ui-segmented-control-item[data-checked] .course-tracer {
+    animation: none;
+    stroke-dasharray: none;
+    opacity: 0.7;
+  }
+}

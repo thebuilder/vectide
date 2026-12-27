@@ -173,21 +173,6 @@
 #room-courses {
   margin-bottom: 18px;
 }
-#room-courses .courses ui-segmented-control-item {
-  padding: 16px 14px;
-  gap: 10px;
-  min-width: 0;
-}
-#room-courses .course-name {
-  font-size: 13px;
-}
-#room-courses .course-line {
-  width: 50px;
-  height: 48px;
-}
-#room-courses .courses ui-segmented-control-item[data-disabled] {
-  cursor: default;
-}
 .lobby-panel {
   padding: 20px 24px;
   border: 1px solid var(--line);
@@ -379,33 +364,6 @@
     padding-bottom: 8px;
     font-size: 11px;
   }
-  #room-courses .courses {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  #room-courses .courses ui-segmented-control-item {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 6px;
-    padding: 10px 8px;
-    min-height: 104px;
-  }
-  #room-courses .course-name {
-    font-size: 11px;
-    line-height: 1.4;
-    white-space: normal;
-  }
-  #room-courses .courses ui-segmented-control-item small {
-    display: none;
-  }
-  #room-courses .course-line {
-    display: block;
-    width: 42px;
-    height: 36px;
-    margin-left: 0;
-    order: -1;
-  }
 
   .lobby-crew {
     gap: 10px;
@@ -548,15 +506,6 @@
 @media (max-width: 700px) and (max-height: 740px) {
   .lobby-bottom {
     margin-top: 24px;
-  }
-  #room-courses .courses ui-segmented-control-item {
-    min-height: 78px;
-    padding: 8px;
-    gap: 4px;
-  }
-  #room-courses .course-line {
-    width: 34px;
-    height: 28px;
   }
   .lobby-crew {
     margin-bottom: 8px;

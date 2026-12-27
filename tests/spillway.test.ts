@@ -146,7 +146,7 @@ it('counts the lap through the sluice, and makes it worth a second or two', () =
   expect(saved).toBeLessThan(3);
 });
 
-it('gives every course a complete style with a song that exists', () => {
+it('gives every course a complete style, a song and both card pictures', () => {
   const songs = new Set<string>();
   for (const { id } of TRACKS) {
     const style = courseStyle(id);
@@ -154,6 +154,8 @@ it('gives every course a complete style with a song that exists', () => {
     expect(style.showpieces.length, id).toBeGreaterThan(0);
     expect(style.pickups.rows, id).toHaveLength(5);
     songs.add(style.song.url);
+    for (const picture of [id, `${id}-lines`])
+      expect(existsSync(`public/courses/${picture}.webp`), picture).toBe(true);
   }
   expect(songs.size).toBe(TRACKS.length);
   expect(PICKUP_COUNTS).toContain(new Pickups(track, true).boxes.length);

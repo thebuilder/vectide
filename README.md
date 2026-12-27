@@ -179,6 +179,8 @@ Your fastest clean lap on each course is stored in the browser, ten poses a seco
 
 In Spillway's last bend a sluice gate hangs in the wall, 0.6 m into the water, with arrows that point down. Dive under it to save about two seconds. On the surface it is solid steel, and torpedoes explode against it. The way through skips a pickup row, and rivals always go around. The rules are in `src/game/sluice.ts`, the scenery in `src/game/dam.ts`.
 
+The course cards show a photo of each course that turns into outlines around the name. Both come from the same camera in the game: with `npm run dev` running, `node scripts/course-pictures.mjs` takes them again into `public/courses`. Do that after changing how a course looks.
+
 `src/game/course-style.ts` holds everything else that differs per course: light, scenery, song, pickup rows and the version of its records. `src/game/course-layout.ts` holds the maps.
 
 Ride off the course and into the waterspout and it carries you up in a spiral, then throws you back towards the course, before your next gate. You get about 3.5 seconds in the air, with flips already armed. It waits when you come close, and online everyone sees it in the same place. `src/game/spout.ts` holds its path and its pull. The dolphins and the dragon never touch the racing water, and rivals ignore all three, as they do Spillway's falls. With reduced motion there are no lightning flashes, and the dragon and the waterspout hold their shape.

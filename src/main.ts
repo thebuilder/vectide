@@ -29,6 +29,7 @@ import './choice.css';
 import './multiplayer/style.css';
 import './menu.css';
 import './setup-phone.css';
+import './course-cards.css';
 import './results-phone.css';
 import './title-gate.css';
 import './focus.css';
