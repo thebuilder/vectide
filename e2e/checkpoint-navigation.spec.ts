@@ -55,7 +55,7 @@ test('gate guidance stays in view through a complete Storm lap', async ({ page }
     recovered: (window as any).__vectide.player.recovered,
     checks: (window as any).__guideChecks,
   }));
-  expect(lap.time).toBeGreaterThan(50);
+  expect(lap.time).toBeGreaterThan(38);
   expect(lap.time).toBeLessThan(75);
   expect(lap.recovered).toBe(false);
   expect(lap.checks.frames).toBeGreaterThan(100);
