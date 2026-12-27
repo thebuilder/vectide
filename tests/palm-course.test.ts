@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { TRACKS } from '../src/game/tracks';
 import { aiInput, createRacer, stepRacer, updateProgress } from '../src/game/physics';
 import { hullPoints, polygonContact } from '../src/game/hull-contact';
+import { rivalDrive } from '../src/game/rival-pace';
 import { Pickups } from '../src/game/pickups';
 import { waterHeight, waveZoneWeight } from '../src/game/water';
 
@@ -18,7 +19,15 @@ it('puts a sustained reef wave train on the normal racing line', () => {
     const t = frame * dt,
       before = { x: r.x, z: r.z },
       wet = r.wet;
-    stepRacer(r, aiInput(r, track, [r]), track, t, dt);
+    // The pace of a rival fighting an average rider.
+    stepRacer(
+      r,
+      aiInput(r, track, [r], 'normal', 0.3),
+      track,
+      t,
+      dt,
+      rivalDrive('normal', 0.3).power,
+    );
     updateProgress(r, before, track, t, 1);
     if (waveZoneWeight(r.x, r.z, zone) < 0.4) continue;
     exposed += dt;
@@ -26,9 +35,9 @@ it('puts a sustained reef wave train on the normal racing line', () => {
     maxClearance = Math.max(maxClearance, r.y - waterHeight(r.x, r.z, t, track));
   }
   expect(r.finished).toBe(true);
-  expect(r.laps[0]).toBeGreaterThan(45);
-  expect(r.laps[0]).toBeLessThan(55);
-  expect(exposed).toBeGreaterThan(4);
+  expect(r.laps[0]).toBeGreaterThan(38);
+  expect(r.laps[0]).toBeLessThan(50);
+  expect(exposed).toBeGreaterThan(3.5);
   expect(launches).toBeGreaterThanOrEqual(3);
   expect(maxClearance).toBeGreaterThan(2);
 });

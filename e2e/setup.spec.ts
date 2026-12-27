@@ -141,3 +141,42 @@ test('the title carries the logo and the corner mark returns on desktop screens 
   await page.locator('#start').click();
   await expect(logo).toBeHidden();
 });
+
+test('the main menu keeps its sound switch with the other buttons', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openGame(page);
+  const menuSound = page.locator('#menu-sound');
+  await expect(page.locator('#sound')).toBeHidden();
+  await expect(menuSound).toHaveText('SOUND ON');
+  await page.locator('#join-online').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(menuSound).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menuSound).toHaveText('SOUND OFF');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#join-online')).toBeFocused();
+  await page.locator('#open-setup').click();
+  await expect(menuSound).toBeHidden();
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#sound').click();
+  await page.locator('#setup-back').click();
+  await expect(menuSound).toHaveText('SOUND ON');
+});
+
+test('course cards show the best lap for the chosen mode and pickups', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    localStorage.setItem('vectide:best:v17:harbor:race-v2:pickups', '39.583');
+    localStorage.setItem('vectide:best:v17:harbor:trial', '41.2');
+  });
+  await openGame(page);
+  await page.locator('#open-setup').click();
+  const line = (course: number) => page.locator(`#course [value="${course}"] small`);
+  await expect(line(1)).toHaveText('Best 39.583');
+  await expect(line(0)).toHaveText('Rolling waves');
+  await page.locator('#mode [value="trial"]').click();
+  await expect(line(1)).toHaveText('Best 41.200');
+  await page.locator('#mode [value="race"]').click();
+  await page.locator('#pickups-toggle').click();
+  await expect(line(1)).not.toHaveText(/Best/);
+});

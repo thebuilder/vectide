@@ -1,5 +1,17 @@
 # Single-player competition
 
+## Update: rivals that keep up
+
+A rider lapping Port in 40 to 43 seconds won on Normal by 13 seconds and spent most of the race alone. Rivals lapped in 48 to 49 seconds on Normal and Expert alike, and only NOVA and ECHO had the catch-up allowance described below. `src/game/rival-pace.ts` replaces it:
+
+- Each rival holds a place relative to the player, in seconds, and rides harder the further it drops behind that place. The effort it may use is capped per rival, so the field still spreads out.
+- The two quickest swing around their places every 34 seconds, so the lead can change.
+- Everyone pushes for the first 45 seconds.
+- At full effort a rival cruises faster, brakes less and has up to 18% more power on Normal and 25% on Expert.
+- Rivals look further ahead, aim at the gate on straight runs, slow down when a wave lands them off line, and turn round quickly after a missed gate.
+
+In simulated full-field races on Normal, a rider at the reported pace wins by 1.5 to 6 seconds. Two of 2,736 gates took a rival more than 14.5 seconds. The simulations use an AI rider as the player, without items, so real races will differ. The sections below describe the first version.
+
 Offline races now put the player sixth, behind the five opponents. Racer identity stays separate from grid position, so colors, controls, and item ownership keep their existing IDs. Resetting before the first checkpoint returns each racer to the assigned grid slot. Opening-grid position uses distance along the start gate so the adjacent return stretch cannot give the wrong HUD rank. Time-trial and multiplayer grids retain their original behavior.
 
 NOVA and ECHO already had a capped 12% catch-up power allowance, but their normal target-speed braking largely cancelled it. The same allowance now feeds both the physical engine and AI target pace. At full catch-up on Normal, their cruise target rises by 3 m/s and their corner slowdown blends toward the existing Expert setting. Easy and Expert receive a smaller 1 m/s adjustment. The allowance fades as they close the gap, applies only when behind, and stops after either racer finishes. The player and the other three opponents receive no catch-up allowance.

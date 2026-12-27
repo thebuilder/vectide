@@ -7,6 +7,7 @@ import { hullPoints, polygonContact } from './hull-contact';
 import { deflect, spin } from './deflection';
 import { TOW_RELIEF, towFrom } from './slipstream';
 import { aiStunt } from './ai-stunts';
+import { rivalDrive } from './rival-pace';
 import { collideTerrain } from './terrain-collision';
 import { createRiderLoad, stepRiderLoad, type RiderLoad } from './rider-load';
 import { collideRampWalls } from './ramp-collision';
@@ -497,9 +498,9 @@ export function racePosition(player: Racer, racers: Racer[], track: Track): numb
     ).length
   );
 }
-export function catchupPower(r: Racer, player: Racer, track: Track): number {
-  if ((r.id !== 1 && r.id !== 2) || r.finished || player.finished) return 1;
-  return 1 + clamp((raceProgress(player, track) - raceProgress(r, track) - 1) / 8, 0, 0.12);
+/** Seconds from one craft to another along the course, at the 25 m/s of a quick lap. */
+export function secondsBehind(r: Racer, ahead: Racer, track: Track): number {
+  return ((raceProgress(ahead, track) - raceProgress(r, track)) * track.length) / (16 * 25);
 }
 export type Difficulty = 'easy' | 'normal' | 'expert';
 export function aiInput(
@@ -507,12 +508,12 @@ export function aiInput(
   track: Track,
   racers: Racer[],
   difficulty: Difficulty = 'normal',
-  power = 1,
+  effort = 0,
 ): Input {
   const nearest = nearestPoint(track, r),
     deck = rampSurface(r.x, r.z, track)?.ramp,
     speed = Math.hypot(r.vx, r.vz);
-  let target = routePoint(track, nearest + Math.max(4, speed * 0.7));
+  let target = routePoint(track, nearest + Math.max(4, speed * 0.9));
   const gate = track.gates[r.nextGate];
   const gateSide = (r.x - gate.x) * gate.tx + (r.z - gate.z) * gate.tz;
   const beyondGate =
@@ -523,8 +524,15 @@ export function aiInput(
     r.approachingGate = true;
   if (r.approachingGate) {
     target = { x: gate.x - gate.tx * 40, z: gate.z - gate.tz * 40 };
-    if (Math.hypot(target.x - r.x, target.z - r.z) < 8) r.approachingGate = false;
-  } else if (Math.hypot(gate.x - r.x, gate.z - r.z) < 40) target = gate;
+    // This much room is enough to turn round and take the gate.
+    if (gateSide < -26) r.approachingGate = false;
+  } else {
+    const direct = Math.hypot(gate.x - r.x, gate.z - r.z),
+      along = ((track.points.length - beyondGate) * track.length) / track.points.length;
+    // With a straight run ahead, aim at the gate itself. A big swell can carry a craft most of the
+    // way there, and nothing steers in the air.
+    if (direct < 40 || (direct < 140 && along < direct * 1.002)) target = gate;
+  }
   let desired = Math.atan2(target.x - r.x, target.z - r.z),
     avoidance = 0;
   for (const other of racers) {
@@ -550,22 +558,26 @@ export function aiInput(
     }
   const turn = angle(desired - r.yaw),
     steer = clamp(turn * 2.4 + avoidance, -1, 1);
-  const pace = {
-    easy: { cruise: 18.45, corner: 14, maxSlowdown: 18, throttle: 0.82 },
-    normal: { cruise: 26, corner: 16, maxSlowdown: 18, throttle: 1 },
-    expert: { cruise: 28, corner: 17, maxSlowdown: 18, throttle: 1 },
-  }[difficulty];
-  // Extra engine power only helps if the driver also permits a faster target pace.
-  const catchup = clamp((power - 1) / 0.12, 0, 1);
-  const targetSpeed = r.approachingGate
-    ? 11
-    : pace.cruise +
-      catchup * (difficulty === 'normal' ? 3 : 1) +
-      r.tow * (difficulty === 'easy' ? 0 : 3.5) -
-      Math.min(
-        Math.abs(turn) * (pace.corner - catchup * (difficulty === 'normal' ? 4 : 1)),
-        pace.maxSlowdown,
-      );
+  const pace = rivalDrive(difficulty, effort);
+  let targetSpeed =
+    pace.cruise +
+    r.tow * (difficulty === 'easy' ? 0 : 3.5) -
+    Math.min(Math.abs(turn) * pace.corner, 18);
+  const toGate = Math.hypot(gate.x - r.x, gate.z - r.z),
+    offGate = Math.abs(angle(Math.atan2(gate.x - r.x, gate.z - r.z) - r.yaw)),
+    // Where the current heading crosses the gate line, measured from its middle.
+    across = (r.x - gate.x) * -gate.tz + (r.z - gate.z) * gate.tx,
+    closing = Math.sin(r.yaw) * gate.tx + Math.cos(r.yaw) * gate.tz,
+    drift = Math.sin(r.yaw) * -gate.tz + Math.cos(r.yaw) * gate.tx,
+    misses = closing < 0.1 || Math.abs(across - (gateSide * drift) / closing) > gate.width / 2 - 12;
+  if (r.approachingGate) targetSpeed = 11;
+  else if (toGate < 60 && gateSide < 0 && misses && offGate > 0.3) {
+    // The arc that still reaches the gate. A craft turns about one radian per second, so a rival
+    // that landed a wave off line slows down enough to make it.
+    const radius =
+      offGate > Math.PI / 2 ? 0 : (toGate + gate.width * 0.3) / (2 * Math.sin(offGate));
+    targetSpeed = Math.min(targetSpeed, Math.max(11, radius));
+  }
   return {
     throttle: clamp((targetSpeed - speed) * 0.4 + 0.65, 0, pace.throttle),
     brake: clamp((speed - targetSpeed - 1) / 12, 0, 0.7),

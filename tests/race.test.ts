@@ -2,7 +2,6 @@ import { it, expect } from 'vitest';
 import { TRACKS } from '../src/game/tracks';
 import {
   aiInput,
-  catchupPower,
   collideRacers,
   createRacer,
   recoverRacer,
@@ -23,14 +22,7 @@ it.each(TRACKS)(
       for (const r of racers) {
         if (r.finished) continue;
         const previous = { x: r.x, z: r.z };
-        stepRacer(
-          r,
-          aiInput(r, track, racers),
-          track,
-          time,
-          1 / 120,
-          catchupPower(r, racers[0], track),
-        );
+        stepRacer(r, aiInput(r, track, racers), track, time, 1 / 120);
         updateProgress(r, previous, track, time, 3);
       }
       for (let a = 0; a < 6; a++)

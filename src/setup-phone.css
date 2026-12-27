@@ -59,6 +59,9 @@
     font-size: 11px;
     line-height: 1.2;
   }
+  #race-setup .courses ui-segmented-control-item small.is-best {
+    font-size: 13px;
+  }
   #race-setup .setup-options {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

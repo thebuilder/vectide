@@ -187,6 +187,23 @@
   min-height: 44px;
   padding: 12px 0;
 }
+/* The main menu keeps its sound switch with the other buttons. Other screens have it in the corner. */
+body:has(#menu:not([hidden]) #menu-home.is-active) .masthead #sound,
+#menu:not(:has(#menu-home.is-active)) #menu-sound {
+  display: none;
+}
+#menu:has(#menu-home.is-active) .menu-footer {
+  width: min(440px, 100%);
+}
+#menu #menu-sound {
+  padding-inline: 12px;
+  margin-right: -12px;
+  gap: 10px;
+  color: var(--phosphor);
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 900;
+}
 
 /* A dash runs round the selected course in the direction of the race. */
 #menu .primary {
@@ -258,6 +275,12 @@
   font-size: 11px;
   font-style: normal;
   color: #c3d0cb;
+}
+#race-setup .courses ui-segmented-control-item small.is-best {
+  color: var(--course-accent);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 #race-setup .course-line {
   display: block;
@@ -401,10 +424,7 @@
     background: none;
     pointer-events: none;
   }
-  .masthead #sound {
-    pointer-events: auto;
-  }
-  /* The logo shares the top row with the sound button. The rider sits between it and the buttons. */
+  /* The logo sits at the top, with the rider between it and the buttons. */
   #menu-home.is-active {
     overflow: visible;
   }
@@ -413,7 +433,7 @@
     padding-bottom: 12px;
   }
   #menu-home .hero {
-    width: calc(100% - 64px);
+    width: 100%;
     margin-top: -46px;
   }
   #menu .home-actions {
@@ -421,7 +441,7 @@
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
-  /* The logo shares the top row with the sound button, as it does upright. */
+  /* The logo sits at the top, as it does upright. */
   #menu #menu-home.is-active {
     overflow: visible;
   }
@@ -434,7 +454,8 @@
     width: 250px;
     margin-top: -44px;
   }
-  #menu .home-actions {
+  #menu .home-actions,
+  #menu:has(#menu-home.is-active) .menu-footer {
     width: min(360px, 100%);
   }
 }

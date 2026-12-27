@@ -1284,7 +1284,9 @@ button *,
   height: 22px;
 }
 #sound[aria-pressed='true'] .speaker-muted,
-#sound[aria-pressed='false'] .speaker-waves {
+#sound[aria-pressed='false'] .speaker-waves,
+#menu-sound:not(.is-muted) .speaker-muted,
+#menu-sound.is-muted .speaker-waves {
   display: none;
 }
 @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {

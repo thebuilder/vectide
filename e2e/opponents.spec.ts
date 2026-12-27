@@ -67,17 +67,9 @@ test('Normal keeps two rivals competitive through a full rendered three-lap Port
   await page.waitForFunction(() => (window as any).__testEngine.state === 'racing');
   await page.evaluate(async () => {
     const path = '/src/game/physics.ts';
-    const { aiInput, catchupPower } = await import(path);
+    const { aiInput } = await import(path);
     const e = (window as any).__testEngine;
     e.input = () => aiInput(e.player, e.track, e.racers, 'expert');
-    const maxima = [1, 1, 1, 1, 1, 1];
-    (window as any).__catchupMaxima = maxima;
-    const inspect = () => {
-      for (const r of e.racers)
-        maxima[r.id] = Math.max(maxima[r.id], catchupPower(r, e.player, e.track));
-      if (!e.player.finished) requestAnimationFrame(inspect);
-    };
-    inspect();
   });
   await page.waitForFunction(
     () => (window as any).__testEngine.player.laps.length >= 1,
@@ -97,7 +89,6 @@ test('Normal keeps two rivals competitive through a full rendered three-lap Port
       laps: e.player.laps.length,
       crashes: e.racers.map((r: any) => r.recovery.crashes),
       recovered: e.racers.some((r: any) => r.recovered),
-      maxima: (window as any).__catchupMaxima,
     };
   });
   console.log('Normal race', result);
@@ -107,9 +98,5 @@ test('Normal keeps two rivals competitive through a full rendered three-lap Port
   ).toBeLessThan(10);
   expect(result.recovered).toBe(false);
   expect(result.crashes).toEqual([0, 0, 0, 0, 0, 0]);
-  expect(result.maxima[0]).toBe(1);
-  expect(result.maxima.slice(3)).toEqual([1, 1, 1]);
-  // Slipstream often keeps the rivals close enough to need no catch-up at all.
-  expect(Math.max(...result.maxima)).toBeLessThanOrEqual(1.12);
   expect(errors).toEqual([]);
 });

@@ -1,14 +1,18 @@
 import { expect, it } from 'vitest';
-import { TRACKS } from '../src/game/tracks';
+import { TRACKS, type Track } from '../src/game/tracks';
+import { rivalDrive, rivalEffort } from '../src/game/rival-pace';
+import { stepTows } from '../src/game/slipstream';
 import {
   createRacer,
   aiInput,
-  catchupPower,
+  secondsBehind,
+  advanceFinishLap,
   stepRacer,
   updateProgress,
   collideRacers,
   recoverRacer,
   racePosition,
+  type Difficulty,
 } from '../src/game/physics';
 import { gatePointClear } from '../src/game/course-layout';
 
@@ -30,82 +34,107 @@ it.each(TRACKS)('keeps a rear-grid player identity and reset position on $name',
   }
 });
 
-it('lets a catching rival sustain a higher speed without boosting the player or finished racers', () => {
+it('asks more of a rival the further it trails, within the limits of its difficulty', () => {
   const track = TRACKS[1],
     player = createRacer(track, 0),
-    r = createRacer(track, 1);
-  Object.assign(r, { x: 0, z: -30, yaw: Math.PI, vx: 0, vz: -26, passed: 1, nextGate: 1 });
-  const ordinary = aiInput(r, track, [r], 'normal', 1),
-    catching = aiInput(r, track, [r], 'normal', 1.12);
-  expect(catching.throttle).toBeGreaterThan(ordinary.throttle);
-  expect(catching.brake).toBeLessThan(ordinary.brake);
-  player.passed = 30;
-  expect(catchupPower(player, player, track)).toBe(1);
-  expect(catchupPower(r, player, track)).toBe(1.12);
+    r = createRacer(track, 1),
+    effort = (behind: number, difficulty: Difficulty = 'normal') =>
+      rivalEffort(r, player, behind, difficulty, 90);
+  expect(effort(-10)).toBe(0);
+  expect(effort(-10, 'expert')).toBeGreaterThan(0);
+  expect(effort(2)).toBeGreaterThan(effort(0.5));
+  expect(effort(60)).toBe(1);
+  for (const difficulty of ['easy', 'normal', 'expert'] as const) {
+    const relaxed = rivalDrive(difficulty, 0),
+      flatOut = rivalDrive(difficulty, 1);
+    expect(flatOut.cruise).toBeGreaterThan(relaxed.cruise);
+    expect(flatOut.power).toBeGreaterThanOrEqual(relaxed.power);
+  }
+  expect(rivalDrive('expert', 1).power).toBeGreaterThan(rivalDrive('normal', 1).power);
+  // The back of the field never tries as hard as the leaders.
+  expect(rivalEffort(createRacer(track, 5), player, 60, 'normal', 90)).toBeLessThan(1);
   player.finished = true;
-  expect(catchupPower(r, player, track)).toBe(1);
-  player.finished = false;
-  r.finished = true;
-  expect(catchupPower(r, player, track)).toBe(1);
+  expect(effort(60)).toBe(0);
 });
 
-function race(track: (typeof TRACKS)[number], catchup: boolean, headStart = 0) {
-  const racers = Array.from({ length: 6 }, (_, id) =>
-    createRacer(track, id, headStart ? id : (id + 5) % 6),
-  );
-  const dt = 1 / 60;
-  for (let frame = 0; frame < 60 * 300 && !racers.every((r) => r.finished); frame++) {
+/** `pace` is the effort of an expert driver in the player's seat. */
+function race(track: Track, difficulty: Difficulty, pace: number) {
+  const racers = Array.from({ length: 6 }, (_, id) => createRacer(track, id, (id + 5) % 6)),
+    player = racers[0],
+    dt = 1 / 120;
+  let alone = 0,
+    ridden = 0;
+  for (let frame = 0; frame < 120 * 220 && !racers.every((r) => r.finished); frame++) {
+    const time = frame * dt;
+    stepTows(racers, dt);
     for (const r of racers) {
-      if (r.finished || (r.id > 0 && frame * dt < headStart)) continue;
-      const before = { x: r.x, z: r.z };
-      const power = catchup && r.id > 0 ? catchupPower(r, racers[0], track) : 1;
+      const before = { x: r.x, z: r.z },
+        own = r === player,
+        effort = own
+          ? pace
+          : rivalEffort(r, player, secondsBehind(r, player, track), difficulty, time),
+        style = own ? 'expert' : difficulty;
       stepRacer(
         r,
-        aiInput(r, track, racers, r.id === 0 ? 'expert' : 'normal', power),
+        aiInput(r, track, racers, style, effort),
         track,
-        frame * dt,
+        time,
         dt,
-        power,
+        rivalDrive(style, effort).power,
       );
-      updateProgress(r, before, track, frame * dt, 3);
+      advanceFinishLap(r, before, track);
+      updateProgress(r, before, track, time, 3);
     }
-    for (let a = 0; a < 6; a++)
-      for (let b = a + 1; b < 6; b++)
-        if (!racers[a].finished && !racers[b].finished) collideRacers(racers[a], racers[b]);
+    for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) collideRacers(racers[a], racers[b]);
+    if (!player.finished && frame % 60 === 0) {
+      ridden++;
+      if (racers.slice(1).every((r) => Math.abs(secondsBehind(r, player, track)) > 4)) alone++;
+    }
   }
   expect(racers.every((r) => r.finished)).toBe(true);
-  expect(racers.every((r) => !r.recovered)).toBe(true);
   expect(racers.map((r) => r.recovery.crashes)).toEqual([0, 0, 0, 0, 0, 0]);
-  return racers;
+  const gaps = racers.slice(1).map((r) => r.finishTime - player.finishTime);
+  return { nearest: Math.min(...gaps.map(Math.abs)), alone: alone / ridden };
 }
 
 it.each(TRACKS)(
-  'keeps Normal rivals in contention for three laps on $name',
+  'keeps a fast rider company for three Normal laps on $name',
   (track) => {
-    const racers = race(track, true),
-      player = racers[0];
-    console.log(
-      track.id,
-      racers.map((r) => ({
-        id: r.id,
-        finished: r.finished,
-        time: r.finishTime,
-        crashes: r.recovery.crashes,
-      })),
-    );
-    const gap = Math.min(
-      ...racers.slice(1, 3).map((r) => Math.abs(r.finishTime - player.finishTime)),
-    );
-    expect(gap).toBeLessThan(10);
+    const { nearest, alone } = race(track, 'normal', 1);
+    expect(nearest).toBeLessThan(7);
+    expect(alone).toBeLessThan(0.3);
   },
-  15000,
+  30000,
 );
-
-it('reduces the Port lead against the same unassisted field', () => {
-  const assisted = race(TRACKS[1], true, 8),
-    ordinary = race(TRACKS[1], false, 8);
-  const gap = (racers: ReturnType<typeof race>) =>
-    Math.min(...racers.slice(1, 3).map((r) => r.finishTime)) - racers[0].finishTime;
-  console.log('Port gaps', { assisted: gap(assisted), ordinary: gap(ordinary) });
-  expect(gap(assisted)).toBeLessThan(gap(ordinary) - 4);
-}, 15000);
+it.each(TRACKS)(
+  'keeps the finish close at an average pace on $name',
+  (track) => {
+    expect(race(track, 'normal', 0.3).nearest).toBeLessThan(4);
+  },
+  30000,
+);
+it.each(TRACKS)(
+  'takes every gate on $name flat out, whatever the swell',
+  (track) => {
+    for (const offset of [0, 13, 29]) {
+      const r = createRacer(track, 1),
+        dt = 1 / 120;
+      for (let frame = 0; frame < 120 * 160 && !r.finished; frame++) {
+        const before = { x: r.x, z: r.z },
+          time = frame * dt;
+        stepRacer(
+          r,
+          aiInput(r, track, [r], 'expert', 1),
+          track,
+          time + offset,
+          dt,
+          rivalDrive('expert', 1).power,
+        );
+        updateProgress(r, before, track, time, 3);
+        expect(time - r.lastProgress).toBeLessThan(15);
+      }
+      expect(r.finished).toBe(true);
+    }
+  },
+  30000,
+);

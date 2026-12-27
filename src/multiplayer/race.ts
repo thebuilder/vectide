@@ -2,6 +2,7 @@ import { COLORS } from '../game/colors';
 import { launch, LaunchTimer } from '../game/launch';
 import { Pickups } from '../game/pickups';
 import { stepTows } from '../game/slipstream';
+import { Spout } from '../game/spout';
 import { createLobbyRacers } from './lobby';
 import { containPractice } from './practice';
 import {
@@ -31,6 +32,7 @@ import {
 export class NetworkRace {
   readonly racers: Racer[];
   readonly items: Pickups;
+  readonly spout: Spout;
   readonly riding = new Set<number>();
   private members: Member[] = [];
   tick = 0;
@@ -63,6 +65,7 @@ export class NetworkRace {
   ) {
     this.items = new Pickups(track, pickups && !track.practiceRadius);
     this.members = members;
+    this.spout = new Spout(track);
     this.racers = members.map((m) =>
       Object.assign(createRacer(track, m.slot), { name: m.name, color: COLORS[m.color] }),
     );
@@ -166,6 +169,7 @@ export class NetworkRace {
       1,
       this.items.surface,
     );
+    if (!docked && tick > 360) this.spout.lift(r, tick * STEP, STEP, this.items.surface);
     advanceFinishLap(r, before, this.track);
     if (docked || (!this.track.practiceRadius && tick <= 360))
       Object.assign(r, before, { vx: 0, vz: 0 });
@@ -182,6 +186,11 @@ export class NetworkRace {
       const strength = this.start.step(input, (this.tick - 360) * STEP);
       if (strength) input = { ...input, launch: strength };
     }
+    // Clients carry it on between snapshots.
+    this.spout.drift(
+      this.racers.filter((r) => !this.disconnected.has(r.id)),
+      STEP,
+    );
     if (this.host) {
       stepTows(
         this.racers.filter((r) => !this.disconnected.has(r.id)),
@@ -249,6 +258,7 @@ export class NetworkRace {
       ack: this.ack,
       disconnected: [...this.disconnected],
       items: this.items.state,
+      spout: this.spout.bearing,
     });
   }
   receiveSnapshot(state: RaceSnapshot) {
@@ -267,6 +277,7 @@ export class NetworkRace {
       return;
     this.items.state = structuredClone(state.items);
     this.items.waterTime = state.tick * STEP;
+    this.spout.bearing = state.spout;
     this.latestTick = state.tick;
     this.remoteTick = state.tick;
     this.running = true;

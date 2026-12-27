@@ -1,4 +1,5 @@
 import { bindVolume, volumeSlider } from './volume-slider';
+import { courseVersion, readBest, saveBest, showBestLaps } from './records';
 import { finishingOrder, formatTime, ordinal, setupResults } from './results';
 import { Championship } from './championship';
 import { StuntHud } from './stunt-hud';
@@ -75,7 +76,7 @@ app.innerHTML = `
     ])}<button id="start" class="primary"><span id="start-label">START RACE</span><svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button></div>
   </div></section>
   </div>
-  <footer class="menu-footer"><a class="creator-credit" href="https://thebuilder.dk/" target="_blank" rel="noopener noreferrer">by thebuilder.dk</a></footer>
+  <footer class="menu-footer"><a class="creator-credit" href="https://thebuilder.dk/" target="_blank" rel="noopener noreferrer">by thebuilder.dk</a><button id="menu-sound" class="quiet"><svg class="speaker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5Z"/><path class="speaker-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="speaker-muted" d="m15 9 6 6m0-6-6 6"/></svg><span role="status">SOUND ON</span></button></footer>
 </main>
 <section id="hud" hidden aria-label="Race information">
   <div class="race-top"><strong id="position">1<span>/ 6</span></strong><div class="lap-info"><span class="label">Lap <b id="lap">1 / 3</b></span><strong id="timer">00:00.000</strong><span id="gap" hidden></span></div></div>
@@ -157,6 +158,7 @@ setupPress((confirm) => engine.audio.tone(confirm ? 990 : 660, confirm ? 0.12 : 
 const pickupsToggle = toggleElement('pickups-toggle');
 pickupsToggle.addEventListener('checkedchange', (event) => {
   engine.pickupsEnabled = event.detail.value;
+  showBests();
 });
 /** The controls line covers the first straight, then clears the view. */
 const HELP_SECONDS = 12;
@@ -199,7 +201,17 @@ onChoice('rider-color', (value) => {
   engine.setRiderColor(Number(value));
   saveSettings({ color: Number(value) });
 });
-const menuScreens = setupMenuScreens((screen) => (engine.showCraft = screen === 'setup'));
+/** Cup rounds are races, so they share those records. */
+const showBests = () =>
+  showBestLaps(
+    $('course'),
+    mode === 'trial' ? 'trial' : 'race',
+    mode !== 'trial' && engine.pickupsEnabled,
+  );
+const menuScreens = setupMenuScreens((screen) => {
+  engine.showCraft = screen === 'setup';
+  if (screen === 'setup') showBests();
+});
 let selectedTrack = 0;
 showChoice('course', selectedTrack);
 onChoice('course', (value) => {
@@ -217,6 +229,7 @@ onChoice('mode', (value) => {
   pickupsToggle.checked = mode !== 'trial' && engine.pickupsEnabled;
   $('start-label').textContent =
     mode === 'trial' ? 'START TIME TRIAL' : mode === 'cup' ? 'START CUP' : 'START RACE';
+  showBests();
 });
 let finishTimer: ReturnType<typeof setTimeout> | undefined;
 let shownLaps = 0;
@@ -239,7 +252,6 @@ function showRace() {
   document.body.classList.add('playing');
   $('start').blur();
 }
-const courseVersion = (id: string) => (id === 'storm' ? 'v18' : id === 'harbor' ? 'v17' : 'v13');
 const ghostKey = () => `vectide:ghost:${courseVersion(engine.track.id)}:${engine.track.id}`;
 function readGhost() {
   try {
@@ -333,7 +345,7 @@ $('result-exit').onclick = exitRace;
 $('pause').onclick = () => engine.pause();
 $('resume').onclick = () => engine.pause();
 setupRideHelp();
-$('sound').onclick = async () => {
+$('menu-sound').onclick = $('sound').onclick = async () => {
   if (!engine.audio.enabled || engine.audio.error) await engine.audio.start();
   else engine.audio.mute();
 };
@@ -435,6 +447,11 @@ engine.onUpdate = (s) => {
   if ($('sound-error').textContent !== audio.error) $('sound-error').textContent = audio.error;
   $('sound').setAttribute('aria-pressed', String(audio.enabled));
   $('sound').title = audio.enabled ? 'Mute' : 'Unmute';
+  const soundLabel = audio.error || (audio.enabled ? 'SOUND ON' : 'SOUND OFF'),
+    menuSound = $('menu-sound');
+  menuSound.classList.toggle('is-muted', !audio.enabled);
+  if (menuSound.lastElementChild!.textContent !== soundLabel)
+    menuSound.lastElementChild!.textContent = soundLabel;
   if (s.state === 'menu') return;
   $('position').hidden = s.mode === 'trial';
   $('position').innerHTML = `${s.position}<span>/ ${s.racers.length}</span>`;
@@ -474,18 +491,17 @@ engine.onUpdate = (s) => {
 engine.onFinish = (s) => {
   engine.audio.finish();
   const best = Math.min(...s.player.laps),
-    recordMode = engine.network ? 'online' : s.mode === 'race' ? 'race-v2' : 'trial',
-    key = `vectide:best:${courseVersion(s.track.id)}:${s.track.id}:${recordMode}${(engine.network?.items ?? engine.items).enabled ? ':pickups' : ''}`;
+    record = [
+      s.track.id,
+      engine.network ? 'online' : s.mode === 'race' ? 'race' : 'trial',
+      (engine.network?.items ?? engine.items).enabled,
+    ] as const;
   let previous = Infinity,
     saved = true,
     ghostSaved = false;
   try {
-    const raw = localStorage.getItem(key);
-    const value = raw === null ? Infinity : Number(raw);
-    previous = Number.isFinite(value) && value > 0 ? value : Infinity;
-    if (best < previous && !s.player.recovered) {
-      localStorage.setItem(key, String(best));
-    }
+    previous = readBest(...record);
+    if (best < previous && !s.player.recovered) saveBest(...record, best);
     const ghost = s.player.recovered ? undefined : engine.recorder?.finish(s.player.finishTime);
     if (ghost && s.player.finishTime < (engine.ghost?.splits.at(-1) ?? Infinity)) {
       localStorage.setItem(ghostKey(), JSON.stringify(ghost));

@@ -46,13 +46,13 @@ test('a muted game stays muted after a reload', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await exposeAudio(page);
   await openGame(page);
-  const sound = page.getByRole('button', { name: 'Sound', exact: true });
-  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  const sound = page.locator('#menu-sound');
+  await expect(sound).toHaveText('SOUND ON');
   await sound.click();
-  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  await expect(sound).toHaveText('SOUND OFF');
   await page.reload();
   await page.locator('#title-gate').click();
-  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  await expect(sound).toHaveText('SOUND OFF');
   expect(await running(page)).toBe(false);
 });
 
