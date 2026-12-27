@@ -13,7 +13,7 @@ Open the local address printed by Vite. Enable hardware acceleration in your bro
 
 The title waits for any key, tap or gamepad button. Browsers only allow sound after a press, so music starts there. Mute with the speaker button, and the game stays muted next time. Pick a course, how hard the rivals ride, pickups, and your craft color on the setup screen. Color and rivals are remembered, and an online room starts with the same color if nobody there uses it.
 
-On phones the throttle is automatic. Slide the stick left and right to steer, up and down to lean. Hold BRAKE to slow down. Hold JUMP before a takeoff and let go in the air to flip or spin with the stick. RESET appears after a missed gate or when you are stuck. The pause menu has separate volumes for sounds and music.
+On phones the throttle is automatic. Slide the stick left and right to steer, up and down to lean. Hold BRAKE to slow down. Hold STUNT before a takeoff and let go in the air to flip or spin with the stick. RESET appears after a missed gate or when you are stuck. The pause menu has separate volumes for sounds and music.
 
 ```sh
 pnpm check

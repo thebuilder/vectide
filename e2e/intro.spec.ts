@@ -31,7 +31,8 @@ test('intro stages the interface and releases the race', async ({ page }) => {
       alignment: Math.sin(player.yaw) * gate.tx + Math.cos(player.yaw) * gate.tz,
     };
   });
-  expect(grid.distance).toBeLessThan(30);
+  // The player starts from the back of the grid, 40 m behind the line.
+  expect(grid.distance).toBeLessThan(45);
   expect(grid.alignment).toBeGreaterThan(0.99);
   expect(
     await page.evaluate(
