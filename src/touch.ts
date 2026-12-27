@@ -1,9 +1,7 @@
-import { itemIcon } from './item-icons';
 import { cancelTrickSetup } from './game/aerial';
 import type { Engine, Snapshot } from './game/engine';
 /** Pointer capture keeps the stick and action buttons independent during a drag. */
 export class TouchControls {
-  private item = 0;
   private stuck = false;
   private stuckSince: number | null = null;
   private stick?: { pointer: number; x: number; y: number; radius: number };
@@ -74,14 +72,6 @@ export class TouchControls {
   }
   sync(snapshot: Snapshot) {
     const { state, player, track, time, speed, missed } = snapshot;
-    this.root.querySelector<HTMLElement>('[data-touch-key="item"]')!.hidden =
-      state !== 'racing' || !player.item;
-    this.root.querySelector<HTMLButtonElement>('[data-touch-key="item"]')!.disabled =
-      player.itemReadyIn > 0;
-    if (player.item !== this.item) {
-      this.item = player.item;
-      document.getElementById('touch-item-icon')!.innerHTML = itemIcon(player.item);
-    }
     const mounted = player.recovery.phase === 'riding';
     const riding = state === 'racing' || state === 'freeride';
     const stalled =

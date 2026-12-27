@@ -77,8 +77,9 @@ test('pointer transitions fade and slide, reverse cleanly, and fit phones', asyn
   expect(motion.properties).toContain('opacity');
   expect(motion.properties).toContain('transform');
   expect(motion.duration).toContain('0.28s');
-  // Reverse before the first transition finishes, then enter again.
+  // Reverse before the first transition finishes, then enter again once the button has blinked.
   await page.locator('#setup-back').dispatchEvent('click', { detail: 1 });
+  await expect(page.locator('#menu-home')).toHaveJSProperty('inert', false);
   await page.locator('#open-setup').dispatchEvent('click', { detail: 1 });
   await expect(page.locator('#menu-home')).toBeHidden();
   await expect(page.locator('#race-setup')).toHaveJSProperty('inert', false);

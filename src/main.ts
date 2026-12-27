@@ -80,7 +80,8 @@ app.innerHTML = `
 <section id="hud" hidden aria-label="Race information">
   <div class="race-top"><strong id="position">1<span>/ 6</span></strong><div class="lap-info"><span class="label">Lap <b id="lap">1 / 3</b></span><strong id="timer">00:00.000</strong><span id="gap" hidden></span></div></div>
   <div id="checkpoint" class="checkpoint" role="img" aria-label="Next gate"><span id="direction" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 7-7 7 7M5 20l7-7 7 7"/></svg></span></div>
-  <div id="item-hud" hidden><span id="item-icon" aria-hidden="true"></span><div><strong id="item-name" aria-hidden="true"></strong><span id="item-announcement" class="sr-only" role="status"></span><small id="item-description">Ride through a pickup</small><span id="item-use"><span class="item-use-label"><kbd data-keyboard="Q" data-gamepad="LB" data-touch="USE button">Q</kbd> Use</span></span></div></div>
+  <div id="item-hud" class="item-slot" hidden><span class="item-tile" aria-hidden="true"></span><div><strong id="item-name" class="item-name" aria-hidden="true"></strong><small id="item-description"></small></div><kbd id="item-use" data-keyboard="Q" data-gamepad="LB" data-touch="USE">Q</kbd></div>
+  <span id="item-announcement" class="sr-only" role="status"></span>
   <div id="notice" class="notice" role="status"></div>
   <div class="race-bottom"><div class="map-wrap"><canvas id="map" width="220" height="190" aria-label="Course map"></canvas></div><div class="speed"><em id="tow" aria-hidden="true">Slipstream</em><strong id="speed">0</strong><span>km/h</span><div class="speed-bar"><i id="speed-fill"></i></div></div></div>
   <div id="online-race-status" hidden></div>
@@ -88,7 +89,7 @@ app.innerHTML = `
 </section>
 <div id="touch-controls" aria-label="Touch driving controls">
  <div class="touch-navigation"><button data-touch-key="reset" hidden>RESET</button><div class="touch-stick-wrap"><button data-touch-key="stick" class="touch-stick" aria-label="Slide to steer and lean" aria-describedby="stick-help"><span class="stick-axis" aria-hidden="true"></span><span class="stick-thumb" aria-hidden="true"></span></button><span id="stick-help">STEER / LEAN</span></div></div>
- <div class="touch-actions"><button data-touch-key="item" hidden aria-label="Use item"><span id="touch-item-icon"></span>USE</button><div><button data-touch-key="brake">BRAKE</button><button data-touch-key="flip">STUNT</button></div></div>
+ <div class="touch-actions"><button data-touch-key="item" class="item-slot" hidden aria-label="Use item"><span class="item-tile" aria-hidden="true"></span><b aria-hidden="true">USE</b><strong class="item-name" aria-hidden="true"></strong></button><div><button data-touch-key="brake">BRAKE</button><button data-touch-key="flip">STUNT</button></div></div>
 </div>
 <div id="stunt-hud" aria-hidden="true" hidden></div>
 <div id="threat" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="m4 15 8-8 8 8"/></svg></div>
@@ -162,7 +163,11 @@ const HELP_SECONDS = 12;
 const threatHud = new ThreatHud($('threat'));
 const schoolCard = new SchoolHud();
 const stuntHud = new StuntHud($('stunt-hud'), $('stunt-announcement'));
-const pickupHud = new PickupHud($('item-hud'));
+const pickupHud = new PickupHud(
+  $('item-hud'),
+  document.querySelector<HTMLButtonElement>('[data-touch-key="item"]')!,
+  $('item-announcement'),
+);
 const checkpointGuide = new CheckpointGuide($('checkpoint'));
 engine.onFrame = (now) => {
   controls.poll(now);

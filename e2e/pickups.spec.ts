@@ -91,7 +91,6 @@ test('riding through a crate awards an item, Q uses it, and restart clears items
     { timeout: 60000 },
   );
   await expect(page.locator('#item-hud')).toHaveAttribute('data-ready', 'false');
-  await expect(page.locator('#item-use')).toBeHidden();
   const revealHeight = await page.locator('#item-hud').evaluate((el) => el.clientHeight);
   await page.keyboard.down('q');
   await page.screenshot({ path: 'artifacts/pickups-revealing.png' });
@@ -100,7 +99,7 @@ test('riding through a crate awards an item, Q uses it, and restart clears items
   await page.keyboard.up('q');
   await expect(page.locator('#item-announcement')).toContainText('ready');
   expect(await page.locator('#item-hud').evaluate((el) => el.clientHeight)).toBe(revealHeight);
-  await expect(page.locator('#item-use .item-use-glitch')).toHaveCount(2);
+  await expect(page.locator('#item-use')).toHaveText('Q');
   await page.screenshot({ path: 'artifacts/pickups-held.png' });
   const held = (await state(page)).player.item;
   await expect(page.locator('#item-name')).not.toHaveText('EMPTY');
@@ -142,8 +141,15 @@ test('touch pickup control is reachable and uses an acquired item', async ({ bro
     await page.evaluate(() =>
       Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [] }),
     );
-    await page.locator('[data-touch-key="item"]').tap();
+    // The button is the whole item display on touch, so the panel must not repeat it.
+    const button = page.locator('[data-touch-key="item"]');
+    await expect(page.locator('#item-hud')).toBeHidden();
+    await expect(button).toBeEnabled();
+    await expect(button.locator('.item-name')).not.toBeEmpty();
+    await expect(button).toHaveAccessibleName(/^Use \w/);
+    await button.tap();
     await expect.poll(async () => (await state(page)).player.item).toBe(0);
+    await expect(button).toBeHidden();
     await page.screenshot({ path: 'artifacts/pickups-mobile.png' });
   } finally {
     await context.close();

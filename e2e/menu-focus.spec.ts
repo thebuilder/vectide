@@ -5,9 +5,11 @@ test('directions follow menu rows instead of jumping diagonally', async ({ page 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openGame(page);
   await page.locator('#open-setup').click();
-  await page.locator('#mode [value="trial"]').focus();
+  await page.locator('#mode [value="cup"]').focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#start')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#mode [value="cup"]')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('#mode [value="trial"]')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
@@ -129,32 +131,40 @@ for (const viewport of [
     const page = await context.newPage();
     await openGame(page);
     await page.locator('#open-setup').click();
-    // Cards stack on a tall phone and share one row on a wide one.
-    const along = viewport.width >= 700 ? 'ArrowRight' : 'ArrowDown';
-    await page.keyboard.press(along);
+    const press = async (...keys: string[]) => {
+      for (const key of keys) await page.keyboard.press(`Arrow${key}`);
+    };
+    await press('Right');
     await expect(page.locator('#course [value="1"]')).toBeFocused();
-    await page.keyboard.press(along);
+    await press('Right');
     await expect(page.locator('#course [value="2"]')).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.locator('#difficulty [value="normal"]')).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.locator('#pickups-toggle')).toBeFocused();
-    const visible = await page.locator('#pickups-toggle').evaluate((element) => {
-      const rect = element.getBoundingClientRect();
-      return (
-        document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === element
-      );
-    });
-    expect(visible).toBe(true);
-    await page.keyboard.press('ArrowDown');
-    await expect(page.locator('#rider-color [value="0"]')).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.locator('#mode [value] :focus, #mode [value]:focus')).toHaveCount(1);
+    const difficulty = page.locator('#difficulty [value="normal"]'),
+      pickups = page.locator('#pickups-toggle'),
+      color = page.locator('#rider-color [value="0"]'),
+      race = page.locator('#mode [value="race"]');
+    await press('Down');
     if (viewport.width >= 700) {
-      await page.keyboard.press('ArrowRight');
-      await expect(page.locator('#mode [value="trial"]')).toBeFocused();
-      await page.keyboard.press('ArrowRight');
-    } else await page.keyboard.press('ArrowDown');
+      // The options sit beside the courses, above the start button.
+      await expect(race).toBeFocused();
+      await press('Right', 'Right', 'Right');
+      await expect(page.locator('#start')).toBeFocused();
+      await press('Up');
+      await expect(color).toBeFocused();
+      await press('Up');
+      await expect(pickups).toBeFocused();
+      await press('Up');
+      await expect(difficulty).toBeFocused();
+      await press('Down', 'Down', 'Down');
+    } else {
+      await expect(difficulty).toBeFocused();
+      await press('Down');
+      await expect(pickups).toBeFocused();
+      await press('Down');
+      await expect(color).toBeFocused();
+      await press('Down');
+      await expect(race).toBeFocused();
+      await press('Down');
+    }
     await expect(page.locator('#start')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('#countdown')).toBeVisible();
