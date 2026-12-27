@@ -4,8 +4,10 @@ import {
   landmarkObstacles,
   type CourseTurnSign,
   type Landform,
+  type Sluice,
 } from './course-layout';
-import { waveZoneWeight, type WaveZone } from './water';
+import type { WaveZone } from './water';
+import { courseStyle } from './course-style';
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { createShoreField, type ShoreField } from './shore';
 
@@ -50,6 +52,8 @@ export interface Track {
   ramps: Ramp[];
   obstacles: Obstacle[];
   land: Landform[];
+  /** Low gates that only a diving craft fits under. */
+  sluices?: Sluice[];
   length: number;
   turnSigns?: CourseTurnSign[];
 }
@@ -65,7 +69,7 @@ const definitions = [
     sky: '#080a20',
     horizon: '#812b48',
     water: '#073438',
-    wave: 1.35,
+    wave: 0.8,
   },
   {
     id: 'harbor',
@@ -78,7 +82,7 @@ const definitions = [
     sky: '#07081d',
     horizon: '#402465',
     water: '#151f3e',
-    wave: 1.65,
+    wave: 0.95,
   },
   {
     id: 'storm',
@@ -91,7 +95,20 @@ const definitions = [
     sky: '#080f20',
     horizon: '#344c67',
     water: '#0a2839',
-    wave: 2.3,
+    wave: 1.25,
+  },
+  {
+    id: 'spillway',
+    name: 'SPILLWAY',
+    subtitle: 'Under the big dam',
+    description:
+      'Three jumps, each longer than the last, straight at a floodlit dam. Then through the boil below the turbines, and home around the wall or under it.',
+    sea: 'Boiling pool',
+    accent: '#5cc4ff',
+    sky: '#05080f',
+    horizon: '#4d3021',
+    water: '#0b2a2e',
+    wave: 0.8,
   },
 ];
 export const TRACKS: Track[] = definitions.map((d) => {
@@ -102,28 +119,16 @@ export const TRACKS: Track[] = definitions.map((d) => {
     'catmullrom',
     0.3,
   );
+  const { wildlife, landmark: landmarkAt } = courseStyle(d.id);
+  // Rivals look a number of points ahead, so a long course needs more of them.
   const points = curve
-    .getSpacedPoints(960)
+    .getSpacedPoints(Math.max(960, Math.round(curve.getLength() / 1.11)))
     .slice(0, -1)
     .map((p) => ({ x: p.x, z: p.z }));
   const at = (fraction: number): Gate => {
     const p = curve.getPointAt(fraction),
       t = curve.getTangentAt(fraction);
-    // The jump straight leaves room to pass each optional ramp on either side.
-    const exposed = layout.zones.some(
-      (zone) => zone.swell > 0 && waveZoneWeight(p.x, p.z, zone) > 0.15,
-    );
-    const width =
-      exposed || (d.id === 'storm' && fraction > 0.03 && fraction < 0.55)
-        ? 56
-        : fraction > 0.55 && fraction < 0.8
-          ? 46
-          : d.id === 'harbor'
-            ? 24
-            : d.id === 'palms'
-              ? 40
-              : 32;
-    return { x: p.x, z: p.z, tx: t.x, tz: t.z, width };
+    return { x: p.x, z: p.z, tx: t.x, tz: t.z, width: 40 };
   };
   // Checkpoints guard route choices; the centerline remains independent of gate count.
   const gates = layout.checkpoints.map((checkpoint, index) => {
@@ -198,10 +203,7 @@ export const TRACKS: Track[] = definitions.map((d) => {
     const next = gates.findIndex((gate) => gate.routeIndex > rampIndex);
     return { ...ramp, targetGate: next < 0 ? 0 : next };
   });
-  const landmark =
-    d.id === 'storm'
-      ? { x: 260, z: 130, tx: 0, tz: 1, width: 56 }
-      : at(d.id === 'palms' ? 0.4 : 0.46);
+  const landmark = d.id === 'storm' ? { x: 260, z: 130, tx: 0, tz: 1, width: 56 } : at(landmarkAt);
   if (d.id === 'palms') {
     const approach = at(0.37);
     const length = Math.hypot(landmark.x - approach.x, landmark.z - approach.z);
@@ -210,7 +212,6 @@ export const TRACKS: Track[] = definitions.map((d) => {
   }
   return {
     ...d,
-    wave: d.id === 'palms' ? 0.8 : d.id === 'harbor' ? 0.95 : 1.25,
     waveZones: layout.zones,
     shore: createShoreField(layout.land),
     points,
@@ -218,8 +219,9 @@ export const TRACKS: Track[] = definitions.map((d) => {
     ramps,
     land: layout.land,
     turnSigns: layout.turnSigns,
+    sluices: 'sluices' in layout ? layout.sluices : undefined,
     landmark,
-    dolphin: at(0.22),
+    dolphin: at(wildlife),
     obstacles: landmarkObstacles(d.id, landmark),
     length: curve.getLength(),
   };

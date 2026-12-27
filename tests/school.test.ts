@@ -36,7 +36,8 @@ function ride(school: School, seconds: number, follow = true) {
         Object.assign(input, { brake: 0.6, steer: Math.sign(input.steer) });
       if (/-lean$/.test(school.cue))
         Object.assign(input, { lean: 1, steer: r.air.armed ? 0 : input.steer });
-      if (/-(hold|ride)$/.test(school.cue)) input.trick = 1;
+      if (/^flip-(hold|ride)$/.test(school.cue)) input.trick = 1;
+      if (school.cue === 'dive-hold') Object.assign(input, { lean: -1, steer: 0 });
       if (school.cue === 'item-use') input.use = true;
       if (school.lesson === 'tow') {
         // Aim at the instructor's stern, as the card asks.
@@ -89,7 +90,9 @@ function ride(school: School, seconds: number, follow = true) {
 it('takes a rider who follows the card through every step', () => {
   const school = new School();
   const { log, r } = ride(school, 260);
-  expect(log).toEqual(expect.arrayContaining([...LESSONS, 'jump-lean', 'flip-lean', 'item-use']));
+  expect(log).toEqual(
+    expect.arrayContaining([...LESSONS, 'jump-lean', 'flip-lean', 'dive-release', 'item-use']),
+  );
   expect(log.filter((cue) => cue.endsWith('-again')).length).toBeLessThan(3);
   expect(school.complete).toBe(true);
   expect(r.recovery.crashes).toBe(0);
@@ -115,7 +118,7 @@ it('slows time while a move is due and never on the start grid', () => {
   expect([school.cue, school.pace]).toEqual(['jump-lean', 0.3]);
   school.step(r, { ...input, lean: 1 }, dt, { used: false });
   expect(school.pace).toBe(1);
-  for (let i = 0; i < 4; i++) school.skip();
+  for (let i = 0; i < 5; i++) school.skip();
   school.step(createRacer(SCHOOL, 0), input, dt, { used: false });
   expect([school.lesson, school.pace]).toEqual(['start', 1]);
 });

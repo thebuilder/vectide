@@ -1,0 +1,109 @@
+/** Everything about a course besides its map: light, scenery, music, pickups and records. */
+export interface CourseStyle {
+  /** Glow around the sun or moon, its face, and the light it leaves on the water. */
+  corona: string;
+  disc: string;
+  sunlight: string;
+  /** Second color of the music trace on the horizon. */
+  echo: string;
+  /** How many mountains or towers stand on the horizon. */
+  skyline: number;
+  /** Color of the mountains. Without one the skyline is a city. */
+  ridge?: number;
+  docks: 'cargo' | 'concrete';
+  rain: boolean;
+  showpieces: ('dolphins' | 'dragon' | 'boat' | 'waterspout' | 'lightning' | 'dam')[];
+  song: { name: string; url: string };
+  /** Pickup rows as fractions of the lap, how many lanes each has, and the meters between them. */
+  pickups: { rows: number[]; lanes: number; spacing: number; wideRows: number[] };
+  /** Share of the lap where the wildlife waits and where the landmark stands. */
+  wildlife: number;
+  landmark: number;
+  /** A change that makes laps faster or slower starts new records for that course. */
+  records: string;
+}
+/** Also used by the riding school and the free ride arena, which have no style of their own. */
+const PORT: CourseStyle = {
+  corona: '#f447d6',
+  disc: '#ffa6ed',
+  sunlight: '#f675df',
+  echo: '#50dfff',
+  skyline: 22,
+  docks: 'cargo',
+  rain: false,
+  showpieces: ['dragon'],
+  song: { name: 'Neon Slipway', url: '/music/apex-runner.mp3' },
+  pickups: { rows: [0.13, 0.3, 0.5, 0.71, 0.96], lanes: 3, spacing: 5, wideRows: [2] },
+  wildlife: 0.22,
+  landmark: 0.46,
+  records: 'v17',
+};
+const STYLES: Record<string, CourseStyle> = {
+  palms: {
+    ...PORT,
+    corona: '#ff7042',
+    disc: '#ffce67',
+    sunlight: '#ff8b52',
+    echo: '#ff668b',
+    skyline: 5,
+    ridge: 0x48273f,
+    showpieces: ['dolphins'],
+    song: { name: 'Sapphire Wake', url: '/music/sapphire-wake.mp3' },
+    pickups: { rows: [0.125, 0.25, 0.4, 0.595, 0.92], lanes: 5, spacing: 5, wideRows: [] },
+    landmark: 0.4,
+    records: 'v13',
+  },
+  harbor: PORT,
+  storm: {
+    ...PORT,
+    corona: '#87caff',
+    disc: '#c1eaff',
+    sunlight: '#95ceff',
+    skyline: 8,
+    ridge: 0x243b55,
+    rain: true,
+    showpieces: ['boat', 'waterspout', 'lightning'],
+    song: { name: 'Chrome Horizon', url: '/music/chrome-horizon.mp3' },
+    pickups: {
+      rows: [0.235, 0.405, 0.565, 0.725, 0.955],
+      lanes: 3,
+      spacing: 5,
+      wideRows: [0, 1, 2, 3, 4],
+    },
+    records: 'v18',
+  },
+  spillway: {
+    ...PORT,
+    // A pale moon, so the lamps are the only warm light.
+    corona: '#7d93c4',
+    disc: '#f0f3ff',
+    sunlight: '#b9c8ec',
+    echo: '#ff9a45',
+    skyline: 11,
+    ridge: 0x2a2a30,
+    docks: 'concrete',
+    showpieces: ['dam'],
+    song: { name: 'Crimson Slipstream', url: '/music/crimson-slipstream.mp3' },
+    pickups: {
+      rows: [0.26, 0.475, 0.601, 0.84, 0.972],
+      lanes: 3,
+      spacing: 5,
+      wideRows: [0, 1, 2, 3, 4],
+    },
+    records: 'v1',
+  },
+  school: {
+    ...PORT,
+    skyline: 8,
+    ridge: 0x243b55,
+    showpieces: [],
+    // One row on the start straight and one after the ramp.
+    pickups: { rows: [0.1, 0.72], lanes: 5, spacing: 5, wideRows: [] },
+  },
+  practice: { ...PORT, skyline: 8, ridge: 0x243b55, showpieces: [] },
+};
+export const courseStyle = (id: string): CourseStyle => STYLES[id] ?? PORT;
+/** Lengths a set of pickups can have, which is all an online guest needs to check. */
+export const PICKUP_COUNTS = [
+  ...new Set([0, ...Object.values(STYLES).map(({ pickups: p }) => p.rows.length * p.lanes)]),
+];

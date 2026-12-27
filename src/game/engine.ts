@@ -1,3 +1,4 @@
+import { courseStyle } from './course-style';
 import { PHYSICS_STEP, RacerPresentation } from './racer-presentation';
 import { CameraShake, RideCamera } from './ride-camera';
 import { AdaptiveResolution } from './resolution';
@@ -51,7 +52,7 @@ import { School, SCHOOL } from './school';
 import { GhostCraft, GhostRecorder, type Ghost } from './ghost';
 import { createJet, animateJet, inspectJet } from './jets';
 import { dark } from './geometry';
-import { waterHeight } from './water';
+import { waterHeight, type WaterProfile } from './water';
 import { RaceAudio } from './audio';
 import { ItemSoundEvents } from './item-sound-events';
 
@@ -253,6 +254,11 @@ export class Engine {
     );
     this.spray.onLanding = (id, strength) => {
       if (id === this.player.id) this.audio.landing(strength);
+    };
+    this.spray.onDive = (id, out) => {
+      if (id !== this.player.id) return;
+      if (out) this.audio.leap(Math.min(1, out / 7));
+      else this.audio.dive();
     };
     this.pickupVisuals.onSplash = (x, y, z, strength) => this.spray.burst(x, y, z, strength);
     this.pickupVisuals.onExplosion = (x, y, z) => {
@@ -990,6 +996,11 @@ export class Engine {
     } else this.viewYaw = p.yaw;
     return this.viewYaw;
   }
+  /** Meters of water over the usual waterline during a dive. Zero for ordinary riding. */
+  private depth(p: Racer, time: number, surface: WaterProfile) {
+    if (!p.air.diving && !p.air.rising && p.air.under === 0) return 0;
+    return Math.max(0, waterHeight(p.x, p.z, time, surface) - p.y - 0.2);
+  }
   private turning = false;
   private kick = new T.Vector3();
   /** Screen and sound responses to what just happened to the local rider. */
@@ -1011,7 +1022,7 @@ export class Engine {
     }
     // The wind builds near the waterspout.
     const wind = 1 + 1.6 * Math.max(0, 1 - this.spout.distance(p) / 110) ** 2;
-    this.audio.ambience(this.track.id === 'storm' && this.state !== 'paused' ? wind : 0);
+    this.audio.ambience(courseStyle(this.track.id).rain && this.state !== 'paused' ? wind : 0);
     const lifted =
       this.state === 'paused' ? this.lifted : live && this.spout.holds(p, this.visualTime);
     if (lifted && !this.lifted) {
@@ -1027,7 +1038,7 @@ export class Engine {
     this.kick.y += offset.y;
     this.camera.position.add(this.kick);
     this.speedPass.update(live ? Math.hypot(p.vx, p.vz) : 0, step, reduced);
-    this.rain.object.visible = this.track.id === 'storm' && !reduced;
+    this.rain.object.visible = courseStyle(this.track.id).rain && !reduced;
     if (this.rain.object.visible) this.rain.update(this.camera.position, this.visualTime, step);
     this.threat = live ? incomingThreat(this.network?.items ?? this.items, p) : undefined;
     this.threatClock = this.threat ? this.threatClock - step : 0;
@@ -1212,9 +1223,11 @@ export class Engine {
           this.reducedMotion.matches,
         ),
         view = this.followYaw(p, this.state === 'paused' ? 0 : dt),
+        // Watch a dive from above the surface instead of following the hull down.
+        sunk = this.depth(p, renderTime, itemSurface),
         desired = new T.Vector3(
           p.x - Math.sin(view + framing.yawOffset) * framing.distance,
-          p.y + framing.height,
+          p.y + sunk * 0.85 + framing.height,
           p.z - Math.cos(view + framing.yawOffset) * framing.distance,
         );
       this.camera.position.x += p.x - this.cameraAnchor.x;
@@ -1227,7 +1240,7 @@ export class Engine {
         waterHeight(this.camera.position.x, this.camera.position.z, renderTime, itemSurface) + 0.8,
       );
       this.camTarget.lerp(
-        new T.Vector3(p.x + Math.sin(view) * 4, p.y + 0.6, p.z + Math.cos(view) * 4),
+        new T.Vector3(p.x + Math.sin(view) * 4, p.y + sunk * 0.55 + 0.6, p.z + Math.cos(view) * 4),
         1 - Math.exp(-dt * 9),
       );
       this.camera.fov += (framing.fov - this.camera.fov) * (1 - Math.exp(-dt * 8));
@@ -1236,6 +1249,9 @@ export class Engine {
     this.cameraAnchor.set(p.x, p.y, p.z);
     this.camera.lookAt(this.camTarget);
     this.feedback(p, dt);
+    this.audio.submerge(
+      ['racing', 'freeride'].includes(this.state) && this.depth(p, renderTime, itemSurface) > 1.1,
+    );
     this.world.gates.forEach((gate) => {
       const marker = gate.getObjectByName('next')!;
       marker.rotation.y = Math.atan2(
@@ -1244,6 +1260,9 @@ export class Engine {
       );
     });
     if (this.state === 'racing' || this.state === 'finished' || this.lobby) {
+      for (const float of this.world.floats())
+        if (float.slap)
+          this.spray.burst(float.x + float.dx, float.y, float.z + float.dz, float.slap);
       this.spray.update(dt, rendered, this.track, renderTime, itemSurface, p.id);
       this.wake.update(rendered, renderTime, itemSurface);
     }

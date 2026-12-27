@@ -237,91 +237,6 @@ body:has(#menu:not([hidden]) #menu-home.is-active) .masthead #sound,
 #menu .home-actions .multiplayer-launch button:active {
   transform: scale(0.97);
 }
-#race-setup .courses {
-  gap: 12px;
-  border: 0;
-  padding: 4px 0;
-}
-#race-setup .courses ui-segmented-control-item {
-  min-height: 176px;
-  padding: 20px;
-  align-items: flex-end;
-  color: #e9f6f1;
-  background: #07171eed;
-  border: 1px solid #a0b4ad55;
-  box-shadow: none;
-  transition:
-    transform 160ms var(--menu-ease),
-    background 160ms ease-out,
-    border-color 160ms ease-out;
-}
-#race-setup .courses ui-segmented-control-item[data-checked] {
-  border-color: var(--course-accent);
-  background: #0c2925f5;
-}
-.course-tracer {
-  display: none;
-}
-#race-setup .course-name {
-  position: relative;
-  z-index: 1;
-  font-family: 'Roboto', Arial, sans-serif;
-  font-size: clamp(18px, 1.7vw, 24px);
-  font-style: italic;
-  font-weight: 900;
-}
-#race-setup .courses ui-segmented-control-item small {
-  margin-top: 8px;
-  font-size: 11px;
-  font-style: normal;
-  color: #c3d0cb;
-}
-#race-setup .courses ui-segmented-control-item small.is-best {
-  color: var(--course-accent);
-  font-size: 15px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-#race-setup .course-line {
-  display: block;
-  position: absolute;
-  inset: 18px 18px auto auto;
-  width: 104px;
-  height: 92px;
-  margin: 0;
-  color: var(--course-accent);
-  opacity: 0.7;
-  transform: scale(0.9);
-  transition:
-    opacity 180ms ease-out,
-    transform 240ms var(--menu-ease);
-}
-#race-setup .courses ui-segmented-control-item[data-checked] .course-line {
-  opacity: 1;
-  transform: none;
-}
-#race-setup .course-line > path:first-child {
-  opacity: 0.6;
-}
-#race-setup .courses ui-segmented-control-item[data-checked] .course-tracer {
-  display: block;
-  stroke: #e9fff8;
-  stroke-dasharray: 0.12 0.88;
-  stroke-dashoffset: 0;
-  animation: course-lap 4s linear infinite;
-  animation-play-state: paused;
-}
-#race-setup.is-active .courses ui-segmented-control-item[data-checked] .course-tracer {
-  animation-play-state: running;
-}
-.playing #race-setup .course-tracer {
-  animation-play-state: paused;
-}
-@keyframes course-lap {
-  to {
-    stroke-dashoffset: -1;
-  }
-}
 #race-setup .setup-options {
   background: #07171eed;
 }
@@ -367,16 +282,6 @@ body:has(#menu:not([hidden]) #menu-home.is-active) .masthead #sound,
   #menu .primary:hover svg {
     transform: translateX(5px);
   }
-  #race-setup .courses ui-segmented-control-item:hover {
-    transform: translateY(-3px);
-    border-color: var(--course-accent);
-  }
-  /* Keeps the gap below a raised card part of it. Otherwise a pointer there makes it bounce. */
-  #race-setup .courses ui-segmented-control-item:hover::after {
-    content: '';
-    position: absolute;
-    inset: 100% 0 -5px;
-  }
   #menu .home-actions .multiplayer-launch button:hover {
     background-color: #153c36;
   }
@@ -412,17 +317,9 @@ body:has(#menu:not([hidden]) #menu-home.is-active) .masthead #sound,
   #menu .primary,
   #menu .primary svg,
   #menu .home-actions .multiplayer-launch button,
-  #race-setup .courses ui-segmented-control-item,
-  #race-setup .courses ui-segmented-control-item:hover,
-  #race-setup .course-line,
   #race-setup .difficulty-toggle ui-segmented-control-item {
     transition: none;
     transform: none;
-  }
-  #race-setup .courses ui-segmented-control-item[data-checked] .course-tracer {
-    animation: none;
-    stroke-dasharray: none;
-    opacity: 0.7;
   }
 }
 
@@ -492,16 +389,6 @@ dialog .secondary {
 dialog button.quiet {
   font-size: 15px;
 }
-/* A cup rides every course, so all of them light up. */
-#menu #race-setup[data-mode='cup'] .courses ui-segmented-control-item {
-  border-color: var(--course-accent);
-  background: #0c2925f5;
-  box-shadow: none;
-  color: var(--text, #f2fff9);
-}
-#race-setup[data-mode='cup'] .course-line {
-  opacity: 1;
-}
 
 /* Short windows keep every option in view instead of scrolling the panel. */
 @media (min-width: 701px) and (min-height: 501px) and (max-height: 700px) {
@@ -513,10 +400,6 @@ dialog button.quiet {
   }
   #race-setup .setup-heading h2 {
     font-size: 38px;
-  }
-  #race-setup .courses ui-segmented-control-item {
-    min-height: 0;
-    height: clamp(86px, 100vh - 468px, 176px);
   }
   #race-setup .launch-row {
     margin-top: 0;

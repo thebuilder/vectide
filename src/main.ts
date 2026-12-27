@@ -29,6 +29,7 @@ import './choice.css';
 import './multiplayer/style.css';
 import './menu.css';
 import './setup-phone.css';
+import './course-cards.css';
 import './results-phone.css';
 import './title-gate.css';
 import './focus.css';
@@ -72,7 +73,7 @@ app.innerHTML = `
     <div class="launch-row">${choice('mode', 'Mode', 'mode-switch', [
       { value: 'race', html: 'RACE <small>6 riders, 3 laps</small>' },
       { value: 'trial', html: 'TIME TRIAL <small>Solo, 1 lap</small>' },
-      { value: 'cup', html: 'CUP <small>3 races, points</small>' },
+      { value: 'cup', html: `CUP <small>${TRACKS.length} races, points</small>` },
     ])}<button id="start" class="primary"><span id="start-label">START RACE</span><svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button></div>
   </div></section>
   </div>
@@ -224,7 +225,7 @@ onChoice('mode', (value) => {
   $('race-setup').dataset.mode = mode;
   // A cup rides every course, so there is nothing to pick.
   $('course').inert = mode === 'cup';
-  $('setup-title').textContent = mode === 'cup' ? 'Ride all three' : 'Choose a course';
+  $('setup-title').textContent = mode === 'cup' ? 'Ride every course' : 'Choose a course';
   pickupsToggle.disabled = mode === 'trial';
   pickupsToggle.checked = mode !== 'trial' && engine.pickupsEnabled;
   $('start-label').textContent =

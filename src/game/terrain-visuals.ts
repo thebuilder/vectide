@@ -5,6 +5,8 @@ import { box, dark, glowing } from './geometry';
 import { createBeachPlants, createPalm } from './palm';
 import { loft, panel } from './modeling';
 import { finish, type Steps } from './steps';
+import { courseStyle } from './course-style';
+import { wallGeometry } from './dam';
 import { islandGeometry } from './island-geometry';
 
 function quayGeometry(land: Landform) {
@@ -27,6 +29,7 @@ export const addTerrain = (parent: T.Group, track: Track) => finish(terrainSteps
 /** Course-owned outlines are also the visible bank edges. The lower ring forms the shore slope. */
 export function* terrainSteps(parent: T.Group, track: Track): Steps<T.Group[]> {
   const turbines: T.Group[] = [];
+  const concrete = courseStyle(track.id).docks === 'concrete';
   for (const [index, land] of track.land.entries()) {
     yield;
     const radius = Math.min(
@@ -38,7 +41,11 @@ export function* terrainSteps(parent: T.Group, track: Track): Steps<T.Group[]> {
         );
       }),
     );
-    const geo = land.kind === 'dock' ? quayGeometry(land) : islandGeometry(land, index);
+    const geo = concrete
+      ? wallGeometry(land)
+      : land.kind === 'dock'
+        ? quayGeometry(land)
+        : islandGeometry(land, index);
     const shore = new T.Mesh(
       geo,
       new T.MeshStandardMaterial({
@@ -152,6 +159,7 @@ export function* terrainSteps(parent: T.Group, track: Track): Steps<T.Group[]> {
         }
       }
     }
+    if (concrete) continue;
     if (land.kind === 'dock' && land.name !== 'Inner basin cross-quay') {
       const long =
         land.outline.length === 4

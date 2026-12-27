@@ -24,6 +24,8 @@ export function createCheckpointPost(color: number) {
     return mesh;
   };
   add(new T.CylinderGeometry(0.75, 1.25, 0.7, 6), dark, 0, 0.4);
+  // Below the waterline, so a leaning float never shows its flat underside.
+  add(new T.CylinderGeometry(1.25, 0.5, 1.1, 6), dark, 0, -0.5);
   add(new T.CylinderGeometry(0.9, 1.05, 0.12, 6), fabric, 0, 0.65);
   add(new T.CylinderGeometry(0.15, 0.22, 7.8, 6), trim, 0, 4.55);
   add(new T.CylinderGeometry(0.35, 0.35, 0.25, 6), dark, 0, 8.45);

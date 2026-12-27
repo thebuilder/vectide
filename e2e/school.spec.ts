@@ -19,7 +19,7 @@ test('the riding school starts from the menu, skips step by step, and leads to a
   await expect(card).toBeHidden();
   await page.getByRole('button', { name: 'SKIP THIS STEP' }).click();
   await expect(card.getByRole('heading', { name: 'Big air' })).toBeVisible();
-  for (const name of ['Backflip', 'Slipstream', 'Pickups', 'Start boost']) {
+  for (const name of ['Backflip', 'Dive', 'Slipstream', 'Pickups', 'Start boost']) {
     await page.locator('#school-skip').click();
     await expect(card.getByRole('heading', { name })).toBeVisible();
   }

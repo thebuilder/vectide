@@ -12,7 +12,7 @@ import { createWaterspout } from '../src/game/waterspout';
 const [palm, port, storm] = TRACKS;
 
 it('gives each course its own showpiece', () => {
-  const pieces = ['dolphin-pod', 'light-dragon', 'waterspout'];
+  const pieces = ['dolphin-pod', 'light-dragon', 'waterspout', 'dam'];
   for (const [i, track] of TRACKS.entries()) {
     const world = createWorld(track);
     expect(pieces.map((name) => !!world.group.getObjectByName(name))).toEqual(

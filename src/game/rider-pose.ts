@@ -47,11 +47,14 @@ export function stepRiderPose(p: RiderPose, r: Racer, dt: number): void {
     -0.4,
     0.65,
   );
-  const target = Math.max(compression, r.body.compression);
+  // Tuck in behind the bars under water, and stay low until the craft is back in the air.
+  const tuck = Math.max(r.air.under, r.air.rising ? 0.7 : 0);
+  const target = Math.max(compression, r.body.compression, tuck * 0.45);
   const rate = target > p.compression ? 16 + p.impact * 16 : 16 - p.impact * 9;
   p.compression += (target - p.compression) * (1 - Math.exp(-dt * rate));
   p.lean += (lean - p.lean) * (1 - Math.exp(-dt * 11));
-  p.forward += (forward - p.forward) * (1 - Math.exp(-dt * (9 + p.impact * 8)));
+  p.forward +=
+    (forward + (0.65 - forward) * tuck - p.forward) * (1 - Math.exp(-dt * (9 + p.impact * 8)));
   p.previousVy = r.vy;
   p.previousSpeed = speed;
   p.previousWet = r.wet;

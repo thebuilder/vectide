@@ -33,6 +33,16 @@ export class SoundEffects {
     this.rush(680, 150, 0.24, 0.28 * strength);
     this.rush(3400, 850, 0.32 + strength * 0.55, 0.14 * strength, 0.095);
   }
+  /** The hull goes under: a closing slap and a low gulp as the water shuts over it. */
+  dive() {
+    if (!this.sample('landing', 0.34, 0.8)) this.rush(1500, 180, 0.4, 0.2);
+    this.note(210, 58, 0.42, 0.05);
+  }
+  /** Bursting back out, louder with more upward speed. */
+  leap(strength: number) {
+    if (!this.sample('breach', 0.2 + 0.3 * strength, 1.08 - strength * 0.1))
+      this.rush(400, 2600, 0.45, 0.24 * strength);
+  }
   /** Boost paid out by a landed trick. Pitch rises with its length. */
   stunt(seconds: number) {
     if (!this.sample('boost', 0.34, 1.05 + seconds * 0.12))

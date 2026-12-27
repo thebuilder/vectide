@@ -36,7 +36,7 @@ it.each(TRACKS)('leaves the navigation line clear of authored shores on $name', 
   }
 });
 it.each(TRACKS.filter((track) => track.ramps.length > 1))(
-  'can chain both ramps and settle between them on $name',
+  'can chain the first two ramps and settle between them on $name',
   (track) => {
     const first = track.ramps[0],
       r = createRacer(track, 0);
@@ -61,11 +61,11 @@ it.each(TRACKS.filter((track) => track.ramps.length > 1))(
         !touched.has(1) &&
         !r.onRamp &&
         r.wet > 0 &&
-        r.x < first.x - first.length / 2
+        (r.x - first.x) * first.tx + (r.z - first.z) * first.tz > first.length / 2
       )
         waterBetween = true;
     }
-    expect([...touched]).toEqual([0, 1]);
+    expect([...touched].slice(0, 2)).toEqual([0, 1]);
     expect(waterBetween).toBe(true);
   },
 );

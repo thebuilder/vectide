@@ -17,6 +17,8 @@ for (const [index, gateName, boardName] of [
   [2, 'Cross-swell reef', 'East sweep turn board'],
   [2, 'Signal east turn', 'Signal approach turn board'],
   [2, 'Signal north turn', 'Home sweep turn board'],
+  [3, 'Third step', 'Dam turn board'],
+  [3, 'Outflow', 'Powerhouse turn board'],
 ] as const) {
   it(`shows ${boardName} before crossing ${gateName}`, () => {
     const track = TRACKS[index];

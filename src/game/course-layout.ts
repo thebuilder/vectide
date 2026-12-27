@@ -19,6 +19,14 @@ export interface CourseTurnSign {
   width?: number;
   height?: number;
 }
+/** A steel gate hanging across an opening, down to just below the surface. */
+export interface Sluice extends Point {
+  /** The way through. It works from both sides. */
+  tx: number;
+  tz: number;
+  width: number;
+  thickness: number;
+}
 const island = (
   name: string,
   x: number,
@@ -38,12 +46,19 @@ const island = (
     z: z + (Math.sin((i * Math.PI) / 5) * length) / 2,
   })),
 });
-const dock = (name: string, x: number, z: number, width: number, length: number): Landform => ({
+const dock = (
+  name: string,
+  x: number,
+  z: number,
+  width: number,
+  length: number,
+  height = 3,
+): Landform => ({
   name,
   kind: 'dock',
   x,
   z,
-  height: 3,
+  height,
   outline: [
     { x: x - width / 2, z: z - length / 2 },
     { x: x + width / 2, z: z - length / 2 },
@@ -252,7 +267,7 @@ export const COURSE_LAYOUTS = {
       dock('Outer breakwater', 297, 105.75, 20.25, 135),
       // Close the false straight-ahead passage after the Inner basin checkpoint.
       dock('Inner basin cross-quay', 139.05, 73, 41.25, 26.3),
-      { ...dock('Finish approach divider', 12, 74, 60, 16), height: 6 },
+      dock('Finish approach divider', 12, 74, 60, 16, 6),
     ],
     zones: [
       zone('Entrance channel', 0, -31.5, 0, 1, 162, 76.5, 0.92, 0),
@@ -320,6 +335,74 @@ export const COURSE_LAYOUTS = {
     // Inside the home sweep, with calm water beside it for anyone who rides past.
     rampCenters: [[4, -102, -0.848, 0.53, 16, 7, 10]],
   },
+  spillway: {
+    turnSigns: [
+      { name: 'Dam turn board', at: [0, -486], facing: [0, 1], direction: 'right', height: 9 },
+      {
+        name: 'Powerhouse turn board',
+        at: [150, 186],
+        facing: [0, -1],
+        direction: 'right',
+        height: 9,
+      },
+    ],
+    checkpoints: [
+      { name: 'Start / finish', at: [0, 0], width: 46 },
+      { name: 'Third step', at: [0, -320], width: 46 },
+      { name: 'Reservoir turn', at: [105, -445], width: 52 },
+      { name: 'Turbine pool', at: [182, -210], width: 56 },
+      { name: 'Outflow', at: [150, -20], width: 46 },
+      // Past the training wall, so the way under the sluice and the way around it both count.
+      { name: 'Powerhouse turn', at: [3, 80], width: 46 },
+    ],
+    route: [
+      [0, 0],
+      [0, -100],
+      [0, -210],
+      [0, -320],
+      [0, -385],
+      [38, -440],
+      [105, -445],
+      [150, -395],
+      [150, -320],
+      [182, -250],
+      [182, -170],
+      [150, -100],
+      [150, -20],
+      [150, 50],
+      [150, 88],
+      [122, 144],
+      [75, 160],
+      [28, 144],
+      [4, 100],
+      [0, 45],
+    ],
+    land: [
+      dock('Centre wall', 75, -42.5, 60, 125, 5),
+      dock('Training wall north', 75, 59, 10, 78, 5),
+      dock('Training wall south', 75, 122, 10, 16, 5),
+      dock('Turbine hall', 85, -270, 70, 170, 8),
+      dock('West wall', -55, -154, 30, 612, 9),
+      dock('East wall', 245, -154, 30, 612, 9),
+      dock('Dam', 75, -515, 360, 30, 34),
+      dock('Powerhouse', 75, 208, 300, 30, 9),
+    ],
+    sluices: [{ x: 75, z: 106, tx: -1, tz: 0, width: 16, thickness: 5 }],
+    zones: [
+      zone('Steps', 0, -160, 0, -1, 420, 60, 0.92, 0),
+      zone('Turbine pool', 178, -215, 0, 1, 150, 80, 0.1, 2.3),
+      zone('Outflow', 150, -20, 0, 1, 150, 60, 0.9, 0),
+      zone('Reservoir', 75, -430, 1, 0, 180, 70, 0.6, 0.4),
+      zone('Tailrace', 75, 110, 1, 0, 230, 150, 0.85, 0),
+    ],
+    // Slope sets the airtime: 1.1 s, 1.7 s and 2.1 s on the way up, then one more on the way back.
+    rampCenters: [
+      [0, -62, 0, -1, 24, 5.1, 12],
+      [0, -150, 0, -1, 20, 6, 12],
+      [0, -252, 0, -1, 18, 7.7, 12],
+      [150, -62, 0, 1, 20, 7, 12],
+    ],
+  },
 } satisfies Record<
   string,
   {
@@ -330,6 +413,7 @@ export const COURSE_LAYOUTS = {
     /** x, z, then optional heading x and z, length, height and width. */
     rampCenters: number[][];
     turnSigns: CourseTurnSign[];
+    sluices?: Sluice[];
   }
 >;
 
@@ -347,7 +431,7 @@ export function landmarkObstacles(id: string, gate: Gate): Obstacle[] {
       { x: 235, z: 52, radius: 1 },
     ];
   if (id === 'harbor') return Array.from({ length: 9 }, (_, i) => at(100, i * 10 - 40, 12));
-  return [at(75, 0, 25)];
+  return id === 'storm' ? [at(75, 0, 25)] : [];
 }
 
 /** Include the submerged shore slope and space for a buoy plus a passing hull. */

@@ -1,14 +1,14 @@
+import { courseStyle } from './course-style';
+import { TRACKS } from './tracks';
 import { EngineAudio } from './engine-audio';
 import { SoundEffects } from './sound-effects';
 import { SampleBank, SampleLoop } from './samples';
 import { MusicSpectrum } from './spectrum';
 const TITLE_SONG = { name: 'Before the First Credit', url: '/music/before-the-first-credit.mp3' };
 const FREE_RIDE_SONG = { name: 'Horizon Lane', url: '/music/horizon-lane.mp3' };
-const COURSE_SONGS = [
-  { name: 'Sapphire Wake', url: '/music/sapphire-wake.mp3' },
-  { name: 'Neon Slipway', url: '/music/apex-runner.mp3' },
-  { name: 'Chrome Horizon', url: '/music/chrome-horizon.mp3' },
-];
+const COURSE_SONGS = TRACKS.map((track) => courseStyle(track.id).song);
+/** Above hearing, so the filter changes nothing out of the water. */
+const OPEN_AIR = 20000;
 export class RaceAudio {
   private context?: AudioContext;
   private engine?: EngineAudio;
@@ -23,6 +23,8 @@ export class RaceAudio {
   readonly spectrum = new MusicSpectrum();
   readonly music = new Audio();
   private analyser?: AnalyserNode;
+  /** Everything passes through here, so the sea can close over the whole mix. */
+  private ears?: BiquadFilterNode;
   private bins = new Uint8Array(1024);
   private signal = new Uint8Array(2048);
   private suspended = false;
@@ -182,10 +184,17 @@ export class RaceAudio {
   private async initialize() {
     this.context ??= new AudioContext();
     await this.context.resume();
+    if (!this.ears) {
+      this.ears = this.context.createBiquadFilter();
+      this.ears.type = 'lowpass';
+      this.ears.Q.value = 0.4;
+      this.ears.frequency.value = OPEN_AIR;
+      this.ears.connect(this.context.destination);
+    }
     if (!this.soundsGain) {
       this.soundsGain = this.context.createGain();
       this.soundsGain.gain.value = 0;
-      this.soundsGain.connect(this.context.destination);
+      this.soundsGain.connect(this.ears);
     }
     if (!this.analyser) {
       this.musicGain = this.context.createGain();
@@ -197,7 +206,7 @@ export class RaceAudio {
         .createMediaElementSource(this.music)
         .connect(this.musicGain)
         .connect(this.analyser)
-        .connect(this.context.destination);
+        .connect(this.ears);
     }
     if (!this.engine) {
       this.effects = new SoundEffects(this.context, this.soundsGain, this.samples);
@@ -217,6 +226,23 @@ export class RaceAudio {
   }
   update(speed: number, throttle: number, active: boolean, contact = 1, boost = 0) {
     this.engine?.update(speed, throttle, this.enabled && !this.suspended && active, contact, boost);
+  }
+  /** Muffles the mix while the rider's head is under water. */
+  submerge(under: boolean) {
+    if (!this.context || !this.ears || under === this.under) return;
+    this.under = under;
+    this.ears.frequency.setTargetAtTime(
+      under ? 520 : OPEN_AIR,
+      this.context.currentTime,
+      under ? 0.05 : 0.03,
+    );
+  }
+  private under = false;
+  dive() {
+    if (this.enabled && !this.suspended) this.effects?.dive();
+  }
+  leap(strength: number) {
+    if (this.enabled && !this.suspended) this.effects?.leap(strength);
   }
   /** Rain and wind, from 0 to 1. */
   ambience(level: number) {

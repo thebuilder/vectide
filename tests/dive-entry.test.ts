@@ -16,7 +16,6 @@ function entry(lean: number) {
   r.body.airtime = 0.3;
   let minY = Infinity,
     minNose = Infinity,
-    surfaceSpeed = 0,
     submerged = 0;
   for (let i = 0; i < 120 * 4; i++) {
     stepRacer(
@@ -28,21 +27,19 @@ function entry(lean: number) {
     );
     minY = Math.min(minY, r.y);
     minNose = Math.min(minNose, r.y + Math.sin(r.pitch) * 1.55);
-    if (r.y < 0) {
-      submerged++;
-      surfaceSpeed = Math.hypot(r.vx, r.vz);
-    }
+    if (r.y < 0) submerged++;
   }
-  return { r, minY, minNose, surfaceSpeed, submerged };
+  return { r, minY, minNose, submerged };
 }
-it('a forward entry briefly submerges the hull and buoyancy returns it to the surface', () => {
+it('a nose-first entry goes straight into a dive and comes back up', () => {
   const dive = entry(-1),
     normal = entry(0);
-  expect(dive.minY).toBeLessThan(normal.minY - 0.03);
-  expect(dive.surfaceSpeed).toBeLessThan(normal.surfaceSpeed - 0.3);
+  expect(dive.minY).toBeLessThan(normal.minY - 0.8);
+  // It looks good and keeps the speed up, but it is no faster than landing flat.
+  expect(dive.r.z).toBeLessThan(normal.r.z);
   expect(dive.minNose).toBeLessThan(normal.minNose - 0.2);
   expect(dive.submerged).toBeGreaterThan(5);
-  expect(dive.submerged).toBeLessThan(120);
+  expect(dive.submerged).toBeLessThan(330);
   expect(dive.r.y).toBeGreaterThan(0.1);
   expect(dive.r.recovery.phase).toBe('riding');
   expect(dive.r.recovery.crashes).toBe(0);
