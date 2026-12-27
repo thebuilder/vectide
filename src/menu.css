@@ -276,6 +276,12 @@ body:has(#menu:not([hidden]) #menu-home.is-active) .masthead #sound,
   font-style: normal;
   color: #c3d0cb;
 }
+#race-setup .courses ui-segmented-control-item small.is-best {
+  color: var(--course-accent);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 #race-setup .course-line {
   display: block;
   position: absolute;

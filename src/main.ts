@@ -1,4 +1,5 @@
 import { bindVolume, volumeSlider } from './volume-slider';
+import { courseVersion, readBest, saveBest, showBestLaps } from './records';
 import { finishingOrder, formatTime, ordinal, setupResults } from './results';
 import { Championship } from './championship';
 import { StuntHud } from './stunt-hud';
@@ -157,6 +158,7 @@ setupPress((confirm) => engine.audio.tone(confirm ? 990 : 660, confirm ? 0.12 : 
 const pickupsToggle = toggleElement('pickups-toggle');
 pickupsToggle.addEventListener('checkedchange', (event) => {
   engine.pickupsEnabled = event.detail.value;
+  showBests();
 });
 /** The controls line covers the first straight, then clears the view. */
 const HELP_SECONDS = 12;
@@ -199,7 +201,17 @@ onChoice('rider-color', (value) => {
   engine.setRiderColor(Number(value));
   saveSettings({ color: Number(value) });
 });
-const menuScreens = setupMenuScreens((screen) => (engine.showCraft = screen === 'setup'));
+/** Cup rounds are races, so they share those records. */
+const showBests = () =>
+  showBestLaps(
+    $('course'),
+    mode === 'trial' ? 'trial' : 'race',
+    mode !== 'trial' && engine.pickupsEnabled,
+  );
+const menuScreens = setupMenuScreens((screen) => {
+  engine.showCraft = screen === 'setup';
+  if (screen === 'setup') showBests();
+});
 let selectedTrack = 0;
 showChoice('course', selectedTrack);
 onChoice('course', (value) => {
@@ -217,6 +229,7 @@ onChoice('mode', (value) => {
   pickupsToggle.checked = mode !== 'trial' && engine.pickupsEnabled;
   $('start-label').textContent =
     mode === 'trial' ? 'START TIME TRIAL' : mode === 'cup' ? 'START CUP' : 'START RACE';
+  showBests();
 });
 let finishTimer: ReturnType<typeof setTimeout> | undefined;
 let shownLaps = 0;
@@ -239,7 +252,6 @@ function showRace() {
   document.body.classList.add('playing');
   $('start').blur();
 }
-const courseVersion = (id: string) => (id === 'storm' ? 'v18' : id === 'harbor' ? 'v17' : 'v13');
 const ghostKey = () => `vectide:ghost:${courseVersion(engine.track.id)}:${engine.track.id}`;
 function readGhost() {
   try {
@@ -479,18 +491,17 @@ engine.onUpdate = (s) => {
 engine.onFinish = (s) => {
   engine.audio.finish();
   const best = Math.min(...s.player.laps),
-    recordMode = engine.network ? 'online' : s.mode === 'race' ? 'race-v2' : 'trial',
-    key = `vectide:best:${courseVersion(s.track.id)}:${s.track.id}:${recordMode}${(engine.network?.items ?? engine.items).enabled ? ':pickups' : ''}`;
+    record = [
+      s.track.id,
+      engine.network ? 'online' : s.mode === 'race' ? 'race' : 'trial',
+      (engine.network?.items ?? engine.items).enabled,
+    ] as const;
   let previous = Infinity,
     saved = true,
     ghostSaved = false;
   try {
-    const raw = localStorage.getItem(key);
-    const value = raw === null ? Infinity : Number(raw);
-    previous = Number.isFinite(value) && value > 0 ? value : Infinity;
-    if (best < previous && !s.player.recovered) {
-      localStorage.setItem(key, String(best));
-    }
+    previous = readBest(...record);
+    if (best < previous && !s.player.recovered) saveBest(...record, best);
     const ghost = s.player.recovered ? undefined : engine.recorder?.finish(s.player.finishTime);
     if (ghost && s.player.finishTime < (engine.ghost?.splits.at(-1) ?? Infinity)) {
       localStorage.setItem(ghostKey(), JSON.stringify(ghost));
