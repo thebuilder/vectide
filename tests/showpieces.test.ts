@@ -6,7 +6,8 @@ import { createLightning, flashLevel, STRIKE_GAP, strikeAt } from '../src/game/l
 import { createRacer } from '../src/game/physics';
 import { TRACKS } from '../src/game/tracks';
 import { createWorld } from '../src/game/visuals';
-import { createWaterspout, spoutBearing, spoutPosition } from '../src/game/waterspout';
+import { Spout } from '../src/game/spout';
+import { createWaterspout } from '../src/game/waterspout';
 
 const [palm, port, storm] = TRACKS;
 
@@ -57,11 +58,17 @@ it('meets the rider at the same places every lap', () => {
 it('keeps the waterspout at sea, clear of the course, the rocks and the ship', () => {
   const boat = createCargoBoat(storm),
     spout = createWaterspout(storm),
-    calm = createRacer(storm, 0);
+    path = new Spout(storm),
+    rider = createRacer(storm, 0);
+  path.place(rider);
+  expect(path.position.z).toBeGreaterThan(200);
+  spout.update(0, path.bearing);
   let previous = spout.group.position.clone();
   for (let t = 0; t < 240; t += 1 / 30) {
-    const rider = storm.points[Math.floor((t / 46) * 960) % 960];
-    spout.update(t, rider);
+    const at = storm.points[Math.floor((t / 46) * 960) % 960];
+    Object.assign(rider, { x: at.x, z: at.z });
+    path.drift([rider], 1 / 30);
+    spout.update(t, path.bearing);
     boat.update(t);
     const { x, z } = spout.group.position;
     expect(Math.min(...storm.points.map((p) => Math.hypot(p.x - x, p.z - z)))).toBeGreaterThan(90);
@@ -73,7 +80,6 @@ it('keeps the waterspout at sea, clear of the course, the rocks and the ship', (
     if (t > 0) expect(Math.hypot(x - previous.x, z - previous.z) * 30).toBeLessThan(34);
     previous = spout.group.position.clone();
   }
-  expect(spoutPosition(spoutBearing(calm)).z).toBeGreaterThan(200);
 });
 
 it('spaces lightning safely, with two soft pulses at most', () => {

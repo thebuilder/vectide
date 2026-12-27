@@ -1,32 +1,10 @@
 import * as T from 'three';
-import type { Point, Track } from './tracks';
+import { spoutPosition } from './spout';
+import type { Track } from './tracks';
 import { waterHeight } from './water';
 
 const HEIGHT = 190,
   DROPS = 520;
-
-const CENTER = { x: 60, z: 24 },
-  /** The open sea runs from the east channel round to the south. */
-  EAST = -0.5,
-  SOUTH = 1.95,
-  /** Where the column stands, by its bearing from the middle of the course. */
-  RADIUS = { x: 272, z: 262 },
-  /** It travels no faster than this, in m/s. */
-  DRIFT = 32;
-
-export const spoutPosition = (bearing: number) => ({
-  x: CENTER.x + Math.cos(bearing) * RADIUS.x,
-  z: CENTER.z + Math.sin(bearing) * RADIUS.z,
-});
-
-/** The bearing that puts the column ahead of a rider, on the seaward side of the course. */
-export function spoutBearing(rider: Point) {
-  const at = Math.atan2(rider.z - CENTER.z, rider.x - CENTER.x);
-  // Riders go counterclockwise, so the sea ahead of them is about a quarter turn back.
-  const ahead = Math.atan2(Math.sin(at - 1.7), Math.cos(at - 1.7));
-  // On the way home, opposite the open sea, it returns south to meet the next lap.
-  return ahead < -1.6 ? SOUTH : T.MathUtils.clamp(ahead, EAST, SOUTH);
-}
 
 // The funnel leans and snakes. Drops and walls share the same axis.
 const axisGLSL = `
@@ -38,7 +16,7 @@ const axisGLSL = `
          + vec2(26., 14.)*h*h;
   }`;
 
-/** A column of spray and cloud between the storm and the sea. It never touches the racing line. */
+/** A column of spray and cloud between the storm and the sea. It never crosses the racing line. */
 export function createWaterspout(track: Track) {
   const group = new T.Group();
   group.name = 'waterspout';
@@ -185,21 +163,10 @@ export function createWaterspout(track: Track) {
     spray.material.uniforms.uPixels.value = (height * camera.projectionMatrix.elements[5]) / 2;
   };
   group.add(spray);
-  let bearing = SOUTH,
-    last = -1;
   return {
     group,
-    update(time: number, rider: Point, flash = 0, reducedMotion = false) {
+    update(time: number, bearing: number, flash = 0, reducedMotion = false) {
       const t = reducedMotion ? 0 : time;
-      const dt = time - last;
-      const target = spoutBearing(rider);
-      if (last < 0 || dt < 0 || dt > 1) bearing = target;
-      else {
-        // Eases in and out, so the column never starts or stops with a jerk.
-        const step = (DRIFT / RADIUS.x) * dt;
-        bearing += T.MathUtils.clamp((target - bearing) * 0.5 * dt, -step, step);
-      }
-      last = time;
       const { x, z } = spoutPosition(bearing);
       group.position.set(x, waterHeight(x, z, time, track) * 0.5 - 1, z);
       uniforms.uTime.value = t;

@@ -10,7 +10,7 @@ import { TRACKS } from '../game/tracks';
 
 export const MAX_RACERS = 12;
 // Course geometry and handling must match on host and predicting clients.
-export const VERSION = 33;
+export const VERSION = 34;
 // Discovery must survive protocol updates so the join handshake can explain mismatches.
 // Keep the deployed v13 address for compatibility; do not bump this with VERSION.
 export const ROOM_PREFIX = 'vectide-v13-';
@@ -34,6 +34,8 @@ export interface RaceSnapshot {
   ack: number[];
   disconnected: number[];
   items: PickupState;
+  /** Bearing of the waterspout. Constant on courses without one. */
+  spout: number;
 }
 export type Message =
   | { type: 'join'; version: number; name: string }
@@ -198,6 +200,7 @@ export function validSnapshot(value: unknown): value is RaceSnapshot {
     !record(value) ||
     !validItems(value.items) ||
     !integer(value.tick, 0, 1e9) ||
+    !finite(value.spout, -4, 4) ||
     !Array.isArray(value.racers) ||
     value.racers.length < 1 ||
     value.racers.length > MAX_RACERS ||

@@ -35,12 +35,14 @@ import {
   type Input,
   type Racer,
   secondsBehind,
+  angle,
 } from './physics';
 import { createWorld, type World } from './visuals';
 import { VoxelSpray } from './spray';
 import { rivalDrive, rivalEffort } from './rival-pace';
 import { launch, LaunchTimer, rivalLaunch } from './launch';
 import { stepTows } from './slipstream';
+import { Spout } from './spout';
 import { AirStream } from './air-stream';
 import { Shields } from './shields';
 import { guardBloom } from './finite';
@@ -99,6 +101,9 @@ export class Engine {
   private knockClock = 0;
   private landings = 0;
   private launched = false;
+  private lifted = false;
+  /** The way the chase camera looks. It follows the craft, except while the waterspout turns it. */
+  private viewYaw = 0;
   private crash = 0;
   /** The torpedo currently heading for the local rider, if any. */
   threat?: Threat;
@@ -126,6 +131,10 @@ export class Engine {
   difficulty: Difficulty = 'normal';
   pickupsEnabled = true;
   items = new Pickups(this.track, false);
+  private localSpout = new Spout(this.track);
+  get spout() {
+    return this.network?.spout ?? this.localSpout;
+  }
   state: State = 'menu';
   racers: Racer[] = [];
   time = 0;
@@ -391,6 +400,9 @@ export class Engine {
       return jet;
     });
     const p = this.player;
+    this.localSpout = new Spout(this.track);
+    this.localSpout.place(p);
+    this.lifted = this.turning = false;
     if (menu) {
       this.camera.fov = 62;
       this.camera.updateProjectionMatrix();
@@ -841,6 +853,7 @@ export class Engine {
     const strength = this.startTimer.step(input, this.time);
     if (strength) launch(this.player, strength);
     stepTows(this.racers, dt);
+    this.localSpout.drift([this.player], dt);
     for (const r of this.racers) {
       const before = { x: r.x, z: r.z };
       const effort =
@@ -875,6 +888,7 @@ export class Engine {
               ),
       );
       stepRacer(r, control, this.track, this.visualTime, dt, power, this.items.surface);
+      this.localSpout.lift(r, this.visualTime, dt, this.items.surface);
       advanceFinishLap(r, before, this.track);
       if (
         updateProgress(
@@ -918,6 +932,17 @@ export class Engine {
       this.onFinish(this.snapshot());
     }
   }
+  /** Inside the waterspout the craft turns in front of a steady camera, which then swings behind it. */
+  private followYaw(p: Racer, dt: number) {
+    const behind = angle(p.yaw - this.viewYaw);
+    if (this.lifted) this.turning = true;
+    else if (this.turning) {
+      this.viewYaw += behind * (1 - Math.exp(-dt * 4));
+      this.turning = Math.abs(behind) > 0.02;
+    } else this.viewYaw = p.yaw;
+    return this.viewYaw;
+  }
+  private turning = false;
   private kick = new T.Vector3();
   /** Screen and sound responses to what just happened to the local rider. */
   private feedback(p: Racer, dt: number) {
@@ -936,7 +961,16 @@ export class Engine {
       this.knockClock = 0.16;
       this.audio.knock(Math.min(1, jolt / 9));
     }
-    this.audio.ambience(this.track.id === 'storm' && this.state !== 'paused' ? 1 : 0);
+    // The wind builds near the waterspout.
+    const wind = 1 + 1.6 * Math.max(0, 1 - this.spout.distance(p) / 110) ** 2;
+    this.audio.ambience(this.track.id === 'storm' && this.state !== 'paused' ? wind : 0);
+    const lifted =
+      this.state === 'paused' ? this.lifted : live && this.spout.holds(p, this.visualTime);
+    if (lifted && !this.lifted) {
+      this.audio.dolphin('breach', 0);
+      this.shake.hit(0.6);
+    }
+    this.lifted = lifted;
     this.landings = p.air.landings;
     if (live && p.recovery.crashes > this.crash) this.shake.hit(0.8);
     this.crash = p.recovery.crashes;
@@ -1045,6 +1079,7 @@ export class Engine {
       this.reducedMotion.matches,
       music,
       rendered,
+      this.spout.bearing,
     );
     // A strike lights everything for a moment, not only the sky behind it.
     this.renderer.toneMappingExposure = EXPOSURE * (1 + 0.3 * this.world.flash());
@@ -1128,10 +1163,11 @@ export class Engine {
           this.state === 'finished',
           this.reducedMotion.matches,
         ),
+        view = this.followYaw(p, this.state === 'paused' ? 0 : dt),
         desired = new T.Vector3(
-          p.x - Math.sin(p.yaw + framing.yawOffset) * framing.distance,
+          p.x - Math.sin(view + framing.yawOffset) * framing.distance,
           p.y + framing.height,
-          p.z - Math.cos(p.yaw + framing.yawOffset) * framing.distance,
+          p.z - Math.cos(view + framing.yawOffset) * framing.distance,
         );
       this.camera.position.x += p.x - this.cameraAnchor.x;
       this.camera.position.z += p.z - this.cameraAnchor.z;
@@ -1143,7 +1179,7 @@ export class Engine {
         waterHeight(this.camera.position.x, this.camera.position.z, renderTime, itemSurface) + 0.8,
       );
       this.camTarget.lerp(
-        new T.Vector3(p.x + Math.sin(p.yaw) * 4, p.y + 0.6, p.z + Math.cos(p.yaw) * 4),
+        new T.Vector3(p.x + Math.sin(view) * 4, p.y + 0.6, p.z + Math.cos(view) * 4),
         1 - Math.exp(-dt * 9),
       );
       this.camera.fov += (framing.fov - this.camera.fov) * (1 - Math.exp(-dt * 8));
