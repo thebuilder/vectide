@@ -6,12 +6,20 @@ const PATIENCE = 10;
  * Rivals look for a target twice a second, each on their own clock. If nothing turns up they use the
  * item anyway after a while, so a held item never blocks them from collecting the next one.
  */
-export function aiUsesItem(r: Racer, racers: readonly Racer[], time: number, dt: number): boolean {
+export function aiUsesItem(
+  r: Racer,
+  racers: readonly Racer[],
+  time: number,
+  dt: number,
+  threatened = false,
+): boolean {
   if (!r.item || Math.hypot(r.vx, r.vz) < 5) return false;
   const clock = time + r.id * 1.9;
   if (clock % PATIENCE < dt) return true;
   if (clock % 0.5 >= dt) return false;
   if (r.item === 4 || r.item === 5) return r.wet > 0 && Math.abs(r.steer) < 0.25;
+  // The half-second look round means a torpedo fired from close by still beats the shield.
+  if (r.item === 7) return threatened;
   const fx = Math.sin(r.yaw),
     fz = Math.cos(r.yaw);
   return racers.some((other) => {

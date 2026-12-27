@@ -255,6 +255,9 @@ export class RaceAudio {
   threat() {
     if (this.enabled && !this.suspended) this.effects?.threat();
   }
+  shieldBreak(distance: number) {
+    if (this.enabled && !this.suspended) this.effects?.shieldBreak(distance);
+  }
   useItem(item: number) {
     if (this.enabled && !this.suspended) this.effects?.useItem(item);
   }

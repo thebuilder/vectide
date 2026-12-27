@@ -33,6 +33,7 @@ import './checkpoint-guide.css';
 import { setupMenuScreens } from './menu';
 import { Engine, type Mode, type Snapshot } from './game/engine';
 import { TRACKS } from './game/tracks';
+import { parseGhost } from './game/ghost';
 
 inject();
 
@@ -73,7 +74,7 @@ app.innerHTML = `
   <footer class="menu-footer"><a class="creator-credit" href="https://thebuilder.dk/" target="_blank" rel="noopener noreferrer">by thebuilder.dk</a></footer>
 </main>
 <section id="hud" hidden aria-label="Race information">
-  <div class="race-top"><strong id="position">1<span>/ 6</span></strong><div class="lap-info"><span class="label">Lap <b id="lap">1 / 3</b></span><strong id="timer">00:00.000</strong></div></div>
+  <div class="race-top"><strong id="position">1<span>/ 6</span></strong><div class="lap-info"><span class="label">Lap <b id="lap">1 / 3</b></span><strong id="timer">00:00.000</strong><span id="gap" hidden></span></div></div>
   <div id="checkpoint" class="checkpoint" role="img" aria-label="Next gate"><span id="direction" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 7-7 7 7M5 20l7-7 7 7"/></svg></span></div>
   <div id="item-hud" hidden><span id="item-icon" aria-hidden="true"></span><div><strong id="item-name" aria-hidden="true"></strong><span id="item-announcement" class="sr-only" role="status"></span><small id="item-description">Ride through a pickup</small><span id="item-use"><span class="item-use-label"><kbd data-keyboard="Q" data-gamepad="LB" data-touch="USE button">Q</kbd> Use</span></span></div></div>
   <div id="notice" class="notice" role="status"></div>
@@ -216,8 +217,18 @@ function showRace() {
   document.body.classList.add('playing');
   $('start').blur();
 }
+const courseVersion = (id: string) => (id === 'storm' ? 'v17' : id === 'harbor' ? 'v16' : 'v13');
+const ghostKey = () => `vectide:ghost:${courseVersion(engine.track.id)}:${engine.track.id}`;
+function readGhost() {
+  try {
+    return parseGhost(localStorage.getItem(ghostKey()));
+  } catch {
+    return undefined;
+  }
+}
 function start() {
   showRace();
+  engine.ghost = mode === 'trial' ? readGhost() : undefined;
   engine.start(mode);
 }
 function menu(screen: 'home' | 'setup' = 'setup') {
@@ -284,6 +295,12 @@ function drawMap(s: Snapshot) {
     map.fillStyle = '#f2fff9';
     map.fillRect(x(gate.x) - 1.5, z(gate.z) - 1.5, 3, 3);
   }
+  if (s.ghost) {
+    map.strokeStyle = '#b8f0ff';
+    map.beginPath();
+    map.arc(x(s.ghost.x), z(s.ghost.z), 4, 0, Math.PI * 2);
+    map.stroke();
+  }
   const gate = s.track.gates[s.player.nextGate];
   map.strokeStyle = '#ffbc57';
   map.lineWidth = 2;
@@ -349,6 +366,11 @@ engine.onUpdate = (s) => {
   $('lap').textContent =
     `${Math.min(Math.max(s.player.lap, 1), s.mode === 'race' ? 3 : 1)} / ${s.mode === 'race' ? 3 : 1}`;
   $('timer').textContent = formatTime(s.time);
+  $('gap').hidden = s.gap === undefined;
+  if (s.gap !== undefined) {
+    $('gap').textContent = `${s.gap < 0 ? '-' : '+'}${Math.abs(s.gap).toFixed(2)}`;
+    $('gap').dataset.ahead = String(s.gap < 0);
+  }
   $('speed').textContent = String(Math.round(s.speed));
   // Leave the upper portion of the gauge for boosted speeds.
   $('speed-fill').style.setProperty('--empty', `${100 - Math.min(s.speed / 1.6, 100)}%`);
@@ -376,16 +398,23 @@ engine.onUpdate = (s) => {
 engine.onFinish = (s) => {
   engine.audio.finish();
   const best = Math.min(...s.player.laps),
-    courseVersion = s.track.id === 'storm' ? 'v17' : s.track.id === 'harbor' ? 'v16' : 'v13',
     recordMode = engine.network ? 'online' : s.mode === 'race' ? 'race-v2' : 'trial',
-    key = `vectide:best:${courseVersion}:${s.track.id}:${recordMode}${(engine.network?.items ?? engine.items).enabled ? ':pickups' : ''}`;
+    key = `vectide:best:${courseVersion(s.track.id)}:${s.track.id}:${recordMode}${(engine.network?.items ?? engine.items).enabled ? ':pickups' : ''}`;
   let previous = Infinity,
-    saved = true;
+    saved = true,
+    ghostSaved = false;
   try {
     const raw = localStorage.getItem(key);
     const value = raw === null ? Infinity : Number(raw);
     previous = Number.isFinite(value) && value > 0 ? value : Infinity;
-    if (best < previous && !s.player.recovered) localStorage.setItem(key, String(best));
+    if (best < previous && !s.player.recovered) {
+      localStorage.setItem(key, String(best));
+    }
+    const ghost = s.player.recovered ? undefined : engine.recorder?.finish(s.player.finishTime);
+    if (ghost && s.player.finishTime < (engine.ghost?.splits.at(-1) ?? Infinity)) {
+      localStorage.setItem(ghostKey(), JSON.stringify(ghost));
+      ghostSaved = true;
+    }
   } catch {
     saved = false;
   }
@@ -404,7 +433,7 @@ engine.onFinish = (s) => {
     : !saved
       ? 'This browser could not save your best lap.'
       : best < previous
-        ? `New best lap, ${formatTime(best)}${Number.isFinite(previous) ? `. ${(previous - best).toFixed(2)} s faster` : ''}`
+        ? `New best lap, ${formatTime(best)}${Number.isFinite(previous) ? `. ${(previous - best).toFixed(2)} s faster` : ''}${ghostSaved ? '. Your ghost rides this lap next time.' : ''}`
         : `Best lap ${formatTime(previous)}. You were ${(best - previous).toFixed(2)} s off.`;
   finishTimer = setTimeout(() => {
     if (engine.state === 'finished') {

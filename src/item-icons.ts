@@ -12,6 +12,7 @@ const SHAPES = [
   '<path d="m3 5 7 7-7 7m9-14 7 7-7 7"/>',
   `<path d="m4 2.5 5.5 5.5L4 13.5m8-11L17.5 8 12 13.5"/>${WAVES(20)}`,
   `${WAVES(7)}${WAVES(13.5)}${WAVES(20)}`,
+  '<path d="M12 2.5 20 5.5V12c0 4.5-3.2 7.6-8 9.5-4.8-1.9-8-5-8-9.5V5.5Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
 ];
 
 export const itemIcon = (item: number) =>

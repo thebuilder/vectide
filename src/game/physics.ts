@@ -32,6 +32,8 @@ export interface Racer {
   /** How far this craft is into a rival's slipstream, from 0 to 1. */
   tow: number;
   launched: boolean;
+  /** Seconds left of a shield that takes the next hit. */
+  shield: number;
   name: string;
   color: string;
   x: number;
@@ -86,6 +88,7 @@ export function createRacer(track: Track, id: number, gridSlot = id): Racer {
     boostPower: 1,
     tow: 0,
     launched: false,
+    shield: 0,
     name: ['YOU', 'NOVA', 'ECHO', 'FLUX', 'ONYX', 'SOL'][id],
     color: ['#86fadd', '#ff5b82', '#ffbc57', '#b890ff', '#8dbdf5', '#ffffff'][id],
     x,

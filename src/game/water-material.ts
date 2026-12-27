@@ -140,7 +140,8 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
         return sqrt(next)-sqrt(near);
       }
       void main() {
-        vec3 facet=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
+        // Never quite zero, or a pixel whose neighbors line up would turn into NaN.
+        vec3 facet=normalize(cross(dFdx(vWorld),dFdy(vWorld))+vec3(0.,1e-12,0.));
         if(facet.y<0.) facet=-facet;
         vec3 viewDir=normalize(cameraPosition-vWorld);
         float distanceToCamera=length(cameraPosition-vWorld);

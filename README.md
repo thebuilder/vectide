@@ -137,16 +137,22 @@ Q, gamepad LB or the touch USE button activates the held item. Straight and seek
 torpedoes follow the swell just under the surface and require near-direct hull contact to explode. A direct hit halves the victim's speed, cancels any boost and spins the craft; blast waves push nearby craft but cannot raise their speed. A red marker at the screen edge points to a torpedo on course for you. Rivals aim: they hold an item until a target is in range, or use it after ten seconds. Sea mines toss and grow from
 the stern, splash down, then arm. Jet boost gives a short speed increase; wake boost is stronger
 and leaves waves behind. Wake emitter builds a wave at the stern that spreads
-outward and travels backwards. Explosions
+outward and travels backwards. A shield surrounds the craft for eight seconds. It takes one
+torpedo or mine, breaks, and lets wakes and blast waves pass while it lasts. Rivals save theirs
+until a torpedo is on its way. Explosions
 raise expanding waves. Each crest shoves a craft once while its hull is in water contact;
 airborne riders and craft supported by ramps receive no weapon shove. Vertical lift comes
 from buoyancy against the displaced water, with no extra launch impulse or height snap.
 The same water field drives the ocean mesh, hull buoyancy, camera clearance and spray. The craft are sit-down racers: a V hull with hard chines, a saddle the rider stands over and drops onto in hard landings, and a jet nozzle that turns with the bars. The drawn hull follows the collision outline.
 
-First place receives mostly wake emitters and some mines, never boosts or torpedoes.
+First place receives wake emitters, shields and some mines, never boosts or torpedoes.
 The trailing third receives torpedoes and boosts only. Middle positions get a mix.
 The host owns collection, random rewards, item use and hits in multiplayer; guests
 send only input and receive bounded item snapshots alongside the race state.
+
+## Time trial ghost
+
+Your fastest clean lap on each course is stored in the browser, ten poses a second, and rides along as an outline of light the next time. It touches nothing and fades when it overlaps your craft. The gap to it appears under the timer at every gate. A reset during the run means it is not saved.
 
 ## Courses
 
@@ -186,9 +192,9 @@ Load a trick by holding E or gamepad RB on the approach, then release near takeo
 
 Glancing contact with docks, rocks, ramps and other craft turns the bow along the surface, so holding the throttle leads out of a wall instead of into it.
 
-The scene renders with 4x multisampling at up to the device's pixel ratio. If the frame rate stays under 48 for three seconds, multisampling is turned off. If that is not enough, resolution drops in 20 percent steps to a floor of 0.75. Both stay that way for the visit. Above about 90 km/h the screen edges blur slightly; reduced motion turns off this blur, camera shake and Storm's rain. Airborne craft cast a shadow on the water, and an armed stunt adds a faint ring at the touchdown point.
+The scene renders with 4x multisampling at up to the device's pixel ratio. If the frame rate stays under 48 for three seconds, multisampling is turned off. If that is not enough, resolution drops in 20 percent steps to a floor of 0.75. Both stay that way for the visit. Above about 90 km/h the screen edges blur slightly; reduced motion turns off this blur, camera shake and Storm's rain. A pixel that fails to compute is dropped before the bloom, which would otherwise spread it into a black shape. Airborne craft cast a shadow on the water, and an armed stunt adds a faint ring at the touchdown point.
 
-The chase camera moves closer and widens its field of view with speed, keeping the rider framed as more nearby water passes through view. On longer jumps the camera rises and pulls back slightly to show the landing. Reduced motion keeps the lens and distance fixed. Local races interpolate craft position, orientation and rider load between the two latest 120 Hz physics steps. The camera, water and contact effects use that same presentation time, so uneven display timing does not repeat a pose and then jump ahead. Pausing holds the presentation state and resets discard its history. The game pauses when focus is lost or the page is hidden. The course menu shows a single floating craft with course markers hidden. Multiplayer lobbies show the joined racers lined up on the water. Palm beaches rise through sand, clusters of rocks and broad-leaf plants into a canopy of palms. The trees follow the shoreline with roots placed on the terrain. On Storm, stepped cliffs and boulders surround the turbine bases. A shared shoreline distance field tapers the rendered waves and buoyancy near land; small breakers travel toward the coast and dissolve into broken foam. Offshore swell remains unchanged. Sparse island clusters and varied tower silhouettes break up repeated scenery. On Palm and Port, a three-dolphin pod breaches near the first third of the course when approached, then dives away, once per lap. Their bodies arch through each jump and flex as they swim away. Storm has a distant cargo boat cruising beyond the offshore ridge with navigation lights and a small wake. The menu and HUD are semantic HTML over the WebGL canvas.
+The chase camera moves closer and widens its field of view with speed, keeping the rider framed as more nearby water passes through view. On longer jumps the camera rises and pulls back slightly to show the landing. Reduced motion keeps the lens and distance fixed. Local races interpolate craft position, orientation and rider load between the two latest 120 Hz physics steps. The camera, water and contact effects use that same presentation time, so uneven display timing does not repeat a pose and then jump ahead. Pausing holds the presentation state and resets discard its history. The game pauses when focus is lost or the page is hidden. The course menu shows a single floating craft with course markers hidden. Multiplayer lobbies show the joined racers lined up on the water. Palm beaches rise through sand, clusters of rocks and broad-leaf plants into a canopy of palms. The trees follow the shoreline with roots placed on the terrain. On Storm, stepped cliffs and boulders surround the turbine bases. A shared shoreline distance field tapers the rendered waves and buoyancy near land; the same field knows docks from beaches. On beaches the crests bend, arrive in sets, break along separate stretches and end in a wash that runs up the sand and slides back. Along dock walls the water slops in place and collects loose foam. Offshore swell remains unchanged. Sparse island clusters and varied tower silhouettes break up repeated scenery. On Palm and Port, a three-dolphin pod breaches near the first third of the course when approached, then dives away, once per lap. Their bodies arch through each jump and flex as they swim away. Storm has a distant cargo boat cruising beyond the offshore ridge with navigation lights and a small wake. The menu and HUD are semantic HTML over the WebGL canvas.
 
 ## Verification
 

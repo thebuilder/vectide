@@ -70,7 +70,20 @@ export class SoundEffects {
         this.rush(950, 180, 0.55, 0.22);
         this.note(260, 65, 0.5, 0.08);
         break;
+      case 7:
+        // Two rising notes a fifth apart, so it reads as protection and not as an attack.
+        this.note(330, 660, 0.4, 0.06, 0, 'triangle');
+        this.note(495, 990, 0.45, 0.045, 0.05, 'triangle');
+        this.rush(1200, 3200, 0.35, 0.06);
+        break;
     }
+  }
+  /** A shield breaking takes the note it started with back down. */
+  shieldBreak(distance: number) {
+    const near = Math.max(0, 1 - distance / 70) ** 2;
+    if (near < 0.02) return;
+    this.note(990, 330, 0.3, 0.07 * near, 0, 'triangle');
+    this.rush(3600, 500, 0.35, 0.16 * near);
   }
   /** Hull against a dock, a pylon or another craft. */
   knock(strength: number) {

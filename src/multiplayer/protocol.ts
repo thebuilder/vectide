@@ -1,11 +1,16 @@
 import { COLORS } from '../game/colors';
-import { ITEM_REVEAL_SECONDS, MAX_EFFECTS, type PickupState } from '../game/pickups';
+import {
+  ITEM_REVEAL_SECONDS,
+  SHIELD_SECONDS,
+  MAX_EFFECTS,
+  type PickupState,
+} from '../game/pickups';
 import { createRacer, type Input, type Racer } from '../game/physics';
 import { TRACKS } from '../game/tracks';
 
 export const MAX_RACERS = 12;
 // Course geometry and handling must match on host and predicting clients.
-export const VERSION = 32;
+export const VERSION = 33;
 // Discovery must survive protocol updates so the join handshake can explain mismatches.
 // Keep the deployed v13 address for compatibility; do not bump this with VERSION.
 export const ROOM_PREFIX = 'vectide-v13-';
@@ -209,11 +214,12 @@ export function validSnapshot(value: unknown): value is RaceSnapshot {
       (r) =>
         matches(r, racerTemplate) &&
         integer(r.id, 0, MAX_RACERS - 1) &&
-        integer(r.item, 0, 6) &&
+        integer(r.item, 0, 7) &&
         finite(r.itemReadyIn, 0, ITEM_REVEAL_SECONDS) &&
         finite(r.boost, 0, 4) &&
         finite(r.boostPower, 1, 2.8) &&
         finite(r.tow, 0, 1) &&
+        finite(r.shield, 0, SHIELD_SECONDS) &&
         integer(r.nextGate, 0, maxGateIndex) &&
         integer(r.lap, 0, 4) &&
         integer(r.passed, 0, 100) &&

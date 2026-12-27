@@ -45,9 +45,9 @@ describe('race pickups', () => {
   it('respects front and back exclusions while keeping random rewards', () => {
     const choices = (rank: number) =>
       new Set(Array.from({ length: 100 }, (_, i) => rollItem(rank, 6, () => i / 100)));
-    expect(choices(1)).toEqual(new Set([3, 6]));
+    expect(choices(1)).toEqual(new Set([3, 6, 7]));
     expect(choices(6)).toEqual(new Set([1, 2, 4, 5]));
-    expect(choices(3).size).toBe(6);
+    expect(choices(3).size).toBe(7);
     for (let i = 0; i < 100; i++) expect([1, 2, 4, 5]).toContain(rollItem(2, 2, () => i / 100));
   });
   it('collects one item, leaves neighboring boxes and respawns after seven seconds', () => {
@@ -208,7 +208,7 @@ it('awards leader items for every roll, including tied HUD leaders and solo race
       Object.assign(collector, box, { y: waterHeight(box.x, box.z, 0, track) + 1 });
       expect(racePosition(collector, racers, track)).toBe(1);
       items.step(1 / 120, 0, racers);
-      expect([3, 6]).toContain(collector.item);
+      expect([3, 6, 7]).toContain(collector.item);
     }
   }
 });

@@ -56,7 +56,7 @@ export class AirStream {
               + vec3(0., .7 + sin(angle) * radius * .8, 0.);
             vec4 view = viewMatrix * vec4(at, 1.);
             vec3 flow = mat3(viewMatrix) * uForward;
-            view.xyz += normalize(cross(flow, view.xyz)) * position.x * .013;
+            view.xyz += normalize(cross(flow, view.xyz) + vec3(0., 1e-9, 0.)) * position.x * .013;
             vAcross = position.x;
             vAlpha = uAmount * smoothstep(0., .25, run) * (1. - smoothstep(.7, 1., run))
               * (.35 + .65 * position.y);

@@ -1378,3 +1378,15 @@ body:has(#menu:not([hidden]) #menu-home.is-active) .wordmark {
   background: #05090acc;
   pointer-events: none;
 }
+#gap {
+  display: block;
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #ff9aa3;
+  text-shadow: 0 1px 4px #05090a;
+}
+#gap[data-ahead='true'] {
+  color: #81f6a6;
+}

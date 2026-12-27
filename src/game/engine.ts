@@ -41,6 +41,9 @@ import { VoxelSpray } from './spray';
 import { launch, LaunchTimer, rivalLaunch } from './launch';
 import { stepTows } from './slipstream';
 import { AirStream } from './air-stream';
+import { Shields } from './shields';
+import { guardBloom } from './finite';
+import { GhostCraft, GhostRecorder, type Ghost } from './ghost';
 import { createJet, animateJet, inspectJet } from './jets';
 import { dark } from './geometry';
 import { waterHeight } from './water';
@@ -62,6 +65,9 @@ export interface Snapshot {
   speed: number;
   missed: boolean;
   fps: number;
+  /** Seconds behind the ghost at the last gate, shown for a moment. */
+  gap?: number;
+  ghost?: Racer;
 }
 export class Engine {
   readonly renderer: T.WebGLRenderer;
@@ -76,6 +82,12 @@ export class Engine {
   private speedPass = new SpeedPass();
   private rain = new Rain();
   private airStream = new AirStream();
+  private shields = new Shields();
+  /** The lap to ride against in a time trial. Set it before `start`. */
+  ghost?: Ghost;
+  recorder?: GhostRecorder;
+  private ghostCraft?: GhostCraft;
+  private gap = { seconds: 0, until: 0 };
   private resolution = new AdaptiveResolution(Math.min(devicePixelRatio, 1.5));
   private threatClock = 0;
   private struck = 0;
@@ -200,6 +212,7 @@ export class Engine {
       this.pickupVisuals.group,
       this.rain.object,
       this.airStream.object,
+      this.shields.group,
     );
     this.spray.onLanding = (id, strength) => {
       if (id === this.player.id) this.audio.landing(strength);
@@ -211,6 +224,12 @@ export class Engine {
       const distance = Math.hypot(this.player.x - x, this.player.z - z);
       this.shake.hit(1 - distance / 45);
       if (this.state !== 'paused') this.audio.explosion(distance);
+    };
+    this.shields.onPop = (r) => {
+      this.spray.burst(r.x, r.y, r.z, 0.5);
+      if (r.id === this.player.id) this.shake.hit(0.35);
+      if (this.state !== 'paused')
+        this.audio.shieldBreak(Math.hypot(this.player.x - r.x, this.player.z - r.z));
     };
     this.pickupVisuals.onRun = (x, z, yaw) => {
       if (this.state !== 'paused')
@@ -227,6 +246,7 @@ export class Engine {
     this.composer.setPixelRatio(this.resolution.value);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new T.Vector2(1, 1), 0.28, 0.25, 1.1);
+    guardBloom(this.bloom);
     this.composer.addPass(this.bloom);
     this.composer.addPass(this.speedPass);
     this.composer.addPass(new OutputPass());
@@ -315,10 +335,20 @@ export class Engine {
   private visibility = () => {
     if (document.hidden) this.blur();
   };
+  private clearGhost() {
+    this.recorder = undefined;
+    this.gap.until = 0;
+    if (!this.ghostCraft) return;
+    this.scene.remove(this.ghostCraft.object);
+    this.ghostCraft.dispose();
+    this.ghostCraft = undefined;
+  }
   private gridSlot(id: number): number {
     return !this.network && !this.lobby && this.mode === 'race' ? (id + 5) % 6 : id;
   }
   private resetRacers(menu = this.state === 'menu') {
+    this.clearGhost();
+    this.shields.clear();
     this.spray.clear();
     this.wake.clear();
     this.rideCamera.clear();
@@ -516,6 +546,13 @@ export class Engine {
     this.countdown = 3;
     this.startTimer.reset();
     this.resetRacers(false);
+    if (mode === 'trial') {
+      this.recorder = new GhostRecorder();
+      if (this.ghost) {
+        this.ghostCraft = new GhostCraft(this.ghost, this.track);
+        this.scene.add(this.ghostCraft.object);
+      }
+    }
     this.items =
       this.network?.items ?? new Pickups(this.track, this.pickupsEnabled && mode === 'race');
     this.keys.clear();
@@ -686,6 +723,8 @@ export class Engine {
       speed: Math.hypot(p.vx, p.vz) * 3.6,
       missed: !this.track.practiceRadius && (p.x - g.x) * g.tx + (p.z - g.z) * g.tz > 12,
       fps: this.fps,
+      gap: this.time < this.gap.until ? this.gap.seconds : undefined,
+      ghost: this.ghostCraft?.object.visible ? this.ghostCraft.racer : undefined,
     };
   }
   private tick(dt: number) {
@@ -740,14 +779,30 @@ export class Engine {
         r.id === 0 && !r.finished
           ? input
           : aiInput(r, this.track, this.racers, this.difficulty, power);
-      this.items.use(r, r.id === 0 ? !!control.use : aiUsesItem(r, this.racers, this.time, dt));
+      this.items.use(
+        r,
+        r.id === 0
+          ? !!control.use
+          : aiUsesItem(
+              r,
+              this.racers,
+              this.time,
+              dt,
+              r.item === 7 && !!incomingThreat(this.items, r),
+            ),
+      );
       stepRacer(r, control, this.track, this.visualTime, dt, power, this.items.surface);
       advanceFinishLap(r, before, this.track);
       if (
         updateProgress(r, before, this.track, this.time, this.mode === 'race' ? 3 : 1) &&
         r.id === 0
-      )
+      ) {
         this.audio.tone(r.nextGate === 1 ? 880 : 660, 0.08);
+        const seconds = this.ghostCraft?.gap(r.passed - 1, this.time);
+        if (seconds !== undefined) this.gap = { seconds, until: this.time + 2.5 };
+        this.recorder?.split(this.time);
+      }
+      if (r.id === 0 && !r.finished) this.recorder?.sample(r, this.time);
       if (
         r.id > 0 &&
         !r.finished &&
@@ -930,6 +985,17 @@ export class Engine {
             : undefined;
       animateJet(jet, r, this.state === 'paused' ? 0 : dt, throttle);
     });
+    this.ghostCraft?.update(
+      renderTime - (this.visualTime - this.time),
+      this.state === 'paused' ? 0 : dt,
+      p,
+    );
+    this.shields.update(
+      rendered,
+      renderTime,
+      this.state === 'paused' ? 0 : dt,
+      this.reducedMotion.matches,
+    );
     if (this.state === 'menu') {
       // Look across the islands toward the sunset instead of the empty outer sea.
       const portrait = this.camera.aspect < 1;
@@ -1032,6 +1098,8 @@ export class Engine {
     this.world.dispose();
     this.pickupVisuals.dispose();
     this.speedPass.dispose();
+    this.clearGhost();
+    this.shields.dispose();
     this.airStream.dispose();
     this.rain.object.geometry.dispose();
     this.rain.object.material.dispose();

@@ -14,9 +14,11 @@ export const ITEMS = [
   { name: 'JET BOOST', description: 'Short burst of speed', color: '#86fadd' },
   { name: 'WAKE BOOST', description: 'Speed, with waves behind you', color: '#50c7ed' },
   { name: 'WAKE EMITTER', description: 'Sends a wave behind you', color: '#b890ff' },
+  { name: 'SHIELD', description: 'Takes the next hit for you', color: '#8ec5ff' },
 ] as const;
 export const RESPAWN = 7;
 export const ITEM_REVEAL_SECONDS = 0.8;
+export const SHIELD_SECONDS = 8;
 export const MINE_TOSS_SECONDS = 0.55;
 export const MAX_EFFECTS = 32;
 export interface Pickup {
@@ -101,13 +103,14 @@ export function pickupRows(track: Track): Pickup[] {
 export function rollItem(position: number, count: number, random = Math.random): number {
   const weights =
     position === 1
-      ? [0, 0, 3, 0, 0, 7]
+      ? [0, 0, 3, 0, 0, 5, 4]
       : position > Math.floor((count * 2) / 3)
-        ? [2, 3, 0, 3, 4, 0]
-        : [3, 2, 2, 3, 2, 3];
+        ? [2, 3, 0, 3, 4, 0, 0]
+        : [3, 2, 2, 3, 2, 3, 3];
   let roll = random() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < weights.length; i++) if ((roll -= weights[i]) < 0) return i + 1;
-  return 6;
+  // Rounding can leave a sliver of the roll. Give it to the last item this rider can get.
+  return position === 1 ? 7 : position > Math.floor((count * 2) / 3) ? 5 : 7;
 }
 /**
  * Mines float on the displaced surface. Torpedoes run just under the natural swell, so they stay
@@ -164,6 +167,10 @@ export class Pickups {
       r.boostPower = item === 4 ? 1.65 : 2.8;
       return;
     }
+    if (item === 7) {
+      r.shield = SHIELD_SECONDS;
+      return;
+    }
     const back = item === 3 || item === 6;
     const effect = this.add(
       item === 6 ? 5 : item,
@@ -189,6 +196,7 @@ export class Pickups {
   step(dt: number, time: number, racers: Racer[]) {
     this.waterTime = time;
     if (!this.enabled) return;
+    for (const r of racers) r.shield = Math.max(0, r.shield - dt);
     const active = racers.filter(canUseItem);
     this.state.cooldowns = this.state.cooldowns.map((t) => Math.max(0, t - dt));
     this.boxes.forEach((box, index) => {
@@ -274,13 +282,16 @@ export class Pickups {
     )
       contact = Math.min(contact ?? 1, 1);
     if (contact !== null) {
-      if (victim) this.strike(victim, e);
+      const blocked = !!victim && victim.shield > 0;
+      if (blocked) victim!.shield = 0;
+      else if (victim) this.strike(victim, e);
       e.x = oldX + (e.x - oldX) * contact;
       e.z = oldZ + (e.z - oldZ) * contact;
       e.kind = 4;
       delete e.launch;
       e.age = 0;
-      e.hit = 0;
+      // The shield also takes the blast that follows, or it would be spent for nothing.
+      e.hit = blocked ? 1 << victim!.id : 0;
     }
   }
   /** A direct hit costs about half the rider's speed and knocks the stern round. */
@@ -298,7 +309,7 @@ export class Pickups {
       if (e.hit & (1 << r.id) || (e.kind === 5 && r.id === e.owner)) continue;
       // The initial wake shove and travelling explosion shockwave require hull contact.
       // Buoyancy owns vertical lift; neither can kick an airborne or ramp-supported rider.
-      if (r.wet === 0 || r.onRamp) continue;
+      if (r.wet === 0 || r.onRamp || r.shield > 0) continue;
       const dx = r.x - e.x,
         dz = r.z - e.z;
       const d = Math.hypot(dx, dz);
