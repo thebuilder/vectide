@@ -75,7 +75,7 @@ app.innerHTML = `
     ])}<button id="start" class="primary"><span id="start-label">START RACE</span><svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button></div>
   </div></section>
   </div>
-  <footer class="menu-footer"><a class="creator-credit" href="https://thebuilder.dk/" target="_blank" rel="noopener noreferrer">by thebuilder.dk</a></footer>
+  <footer class="menu-footer"><a class="creator-credit" href="https://thebuilder.dk/" target="_blank" rel="noopener noreferrer">by thebuilder.dk</a><button id="menu-sound" class="quiet"><svg class="speaker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5Z"/><path class="speaker-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="speaker-muted" d="m15 9 6 6m0-6-6 6"/></svg><span role="status">SOUND ON</span></button></footer>
 </main>
 <section id="hud" hidden aria-label="Race information">
   <div class="race-top"><strong id="position">1<span>/ 6</span></strong><div class="lap-info"><span class="label">Lap <b id="lap">1 / 3</b></span><strong id="timer">00:00.000</strong><span id="gap" hidden></span></div></div>
@@ -333,7 +333,7 @@ $('result-exit').onclick = exitRace;
 $('pause').onclick = () => engine.pause();
 $('resume').onclick = () => engine.pause();
 setupRideHelp();
-$('sound').onclick = async () => {
+$('menu-sound').onclick = $('sound').onclick = async () => {
   if (!engine.audio.enabled || engine.audio.error) await engine.audio.start();
   else engine.audio.mute();
 };
@@ -435,6 +435,11 @@ engine.onUpdate = (s) => {
   if ($('sound-error').textContent !== audio.error) $('sound-error').textContent = audio.error;
   $('sound').setAttribute('aria-pressed', String(audio.enabled));
   $('sound').title = audio.enabled ? 'Mute' : 'Unmute';
+  const soundLabel = audio.error || (audio.enabled ? 'SOUND ON' : 'SOUND OFF'),
+    menuSound = $('menu-sound');
+  menuSound.classList.toggle('is-muted', !audio.enabled);
+  if (menuSound.lastElementChild!.textContent !== soundLabel)
+    menuSound.lastElementChild!.textContent = soundLabel;
   if (s.state === 'menu') return;
   $('position').hidden = s.mode === 'trial';
   $('position').innerHTML = `${s.position}<span>/ ${s.racers.length}</span>`;

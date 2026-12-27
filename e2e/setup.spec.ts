@@ -141,3 +141,24 @@ test('the title carries the logo and the corner mark returns on desktop screens 
   await page.locator('#start').click();
   await expect(logo).toBeHidden();
 });
+
+test('the main menu keeps its sound switch with the other buttons', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openGame(page);
+  const menuSound = page.locator('#menu-sound');
+  await expect(page.locator('#sound')).toBeHidden();
+  await expect(menuSound).toHaveText('SOUND ON');
+  await page.locator('#join-online').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(menuSound).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menuSound).toHaveText('SOUND OFF');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#join-online')).toBeFocused();
+  await page.locator('#open-setup').click();
+  await expect(menuSound).toBeHidden();
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#sound').click();
+  await page.locator('#setup-back').click();
+  await expect(menuSound).toHaveText('SOUND ON');
+});

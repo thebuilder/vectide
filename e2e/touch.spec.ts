@@ -226,6 +226,6 @@ test('thumbstick slides continuously in both axes and clears on interruption', a
   expect(timer.x).toBeLessThan(24);
   expect(timer.y).toBeLessThan(100);
   expect(timer.x + timer.width).toBeLessThan(sound.x);
-  await expect(page.locator('.speaker-icon')).toBeVisible();
+  await expect(page.locator('#sound .speaker-icon')).toBeVisible();
   await page.screenshot({ path: 'artifacts/mobile-thumbstick.png' });
 });
