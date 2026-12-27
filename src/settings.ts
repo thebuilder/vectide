@@ -6,6 +6,8 @@ export interface RiderSettings {
   /** Unset until the player picks one, so a room can still hand out distinct colors. */
   color?: number;
   difficulty: Difficulty;
+  /** Set after the first start boost, which hides the tip. */
+  startLearned?: true;
 }
 
 export function loadSettings(): RiderSettings {
@@ -19,6 +21,7 @@ export function loadSettings(): RiderSettings {
       difficulty: ['easy', 'normal', 'expert'].includes(saved?.difficulty)
         ? saved.difficulty
         : 'normal',
+      ...(saved?.startLearned === true && { startLearned: true }),
     };
   } catch {
     return { difficulty: 'normal' };

@@ -75,7 +75,7 @@ app.innerHTML = `
   <div id="checkpoint" class="checkpoint" role="img" aria-label="Next gate"><span id="direction" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 7-7 7 7M5 20l7-7 7 7"/></svg></span></div>
   <div id="item-hud" hidden><span id="item-icon" aria-hidden="true">◇</span><div><strong id="item-name" aria-hidden="true"></strong><span id="item-announcement" class="sr-only" role="status"></span><small id="item-description">Ride through a pickup</small><span id="item-use"><span class="item-use-label"><kbd data-keyboard="Q" data-gamepad="LB" data-touch="USE button">Q</kbd> Use</span></span></div></div>
   <div id="notice" class="notice" role="status"></div>
-  <div class="race-bottom"><div class="map-wrap"><canvas id="map" width="220" height="190" aria-label="Course map"></canvas></div><div class="speed"><strong id="speed">0</strong><span>km/h</span><div class="speed-bar"><i id="speed-fill"></i></div></div></div>
+  <div class="race-bottom"><div class="map-wrap"><canvas id="map" width="220" height="190" aria-label="Course map"></canvas></div><div class="speed"><em id="tow" aria-hidden="true">Slipstream</em><strong id="speed">0</strong><span>km/h</span><div class="speed-bar"><i id="speed-fill"></i></div></div></div>
   <div id="online-race-status" hidden></div>
   <div class="race-help" id="race-help"><kbd data-keyboard="R" data-touch="RESET button" data-gamepad="X">R</kbd> Reset <kbd data-keyboard="HOLD E" data-touch="HOLD STUNT" data-gamepad="HOLD RB">HOLD E</kbd> before a jump, let go in the air, then lean to flip</div>
 </section>
@@ -88,6 +88,7 @@ app.innerHTML = `
 <div id="stunt-announcement" class="sr-only" role="status" aria-atomic="true"></div>
 <div id="lap-split" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="countdown" hidden aria-live="polite"></div>
+<p id="start-tip" hidden data-keyboard="Press W on GO for a faster start" data-touch="Hold BRAKE and let go on GO for a faster start" data-gamepad="Press RT on GO for a faster start">Press W on GO for a faster start</p>
 <dialog id="pause-dialog"><h2 id="pause-title">Paused</h2><p id="pause-note"></p><div class="pause-volume">${volumeSlider('sounds-volume', 'Sounds')}${volumeSlider('music-volume', 'Music')}</div><button autofocus id="resume" class="primary">RESUME <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button><button id="restart" class="secondary">RESTART RACE</button><button id="exit" class="quiet">BACK TO COURSES</button><button id="pause-help" class="quiet">CONTROLS</button></dialog>
 ${rideHelp}
 <dialog id="results" aria-labelledby="result-title"><h2 id="result-title"></h2><div class="result-time" id="result-time"></div><div id="lap-results"></div><p id="best-result"></p><ol id="race-results" aria-label="Race positions" hidden></ol><button id="again" class="primary">RIDE AGAIN</button><button id="result-exit" class="quiet">BACK TO COURSES</button></dialog>
@@ -226,7 +227,7 @@ function menu(screen: 'home' | 'setup' = 'setup') {
   $('menu').hidden = false;
   $('hud').hidden = true;
   $('pause').hidden = true;
-  $('countdown').hidden = true;
+  $('countdown').hidden = $('start-tip').hidden = true;
   document.body.classList.remove('playing');
   menuScreens.show(screen, false);
 }
@@ -360,6 +361,12 @@ engine.onUpdate = (s) => {
   $('countdown').hidden = s.state !== 'countdown' && !go;
   $('countdown').textContent = go ? 'GO!' : String(Math.max(1, Math.ceil(s.countdown)));
   $('countdown').classList.toggle('go', go);
+  $('start-tip').hidden = s.state !== 'countdown' || !!settings.startLearned;
+  if (s.player.launched && !settings.startLearned) {
+    settings.startLearned = true;
+    saveSettings({ startLearned: true });
+  }
+  $('tow').style.opacity = s.player.boost > 0 || s.player.finished ? '0' : s.player.tow.toFixed(2);
   $('race-help').classList.toggle('done', s.time > HELP_SECONDS);
   drawMap(s);
 };
@@ -416,7 +423,7 @@ const multiplayer = setupMultiplayer(
     document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
     $('hud').hidden = true;
     $('pause').hidden = true;
-    $('countdown').hidden = true;
+    $('countdown').hidden = $('start-tip').hidden = true;
     document.body.classList.remove('playing');
   },
 );

@@ -38,6 +38,9 @@ import {
 } from './physics';
 import { createWorld, type World } from './visuals';
 import { VoxelSpray } from './spray';
+import { launch, LaunchTimer, rivalLaunch } from './launch';
+import { stepTows } from './slipstream';
+import { AirStream } from './air-stream';
 import { createJet, animateJet, inspectJet } from './jets';
 import { dark } from './geometry';
 import { waterHeight } from './water';
@@ -72,11 +75,13 @@ export class Engine {
   private shake = new CameraShake();
   private speedPass = new SpeedPass();
   private rain = new Rain();
+  private airStream = new AirStream();
   private resolution = new AdaptiveResolution(Math.min(devicePixelRatio, 1.5));
   private threatClock = 0;
   private struck = 0;
   private knockClock = 0;
   private landings = 0;
+  private launched = false;
   private crash = 0;
   /** The torpedo currently heading for the local rider, if any. */
   threat?: Threat;
@@ -109,6 +114,7 @@ export class Engine {
   time = 0;
   private visualTime = 0;
   private countdown = 3;
+  private startTimer = new LaunchTimer();
   network?: NetworkRace;
   onlineMenuOpen = false;
   private lobby?: { members: Member[]; slot: number };
@@ -193,6 +199,7 @@ export class Engine {
       this.wake.object,
       this.pickupVisuals.group,
       this.rain.object,
+      this.airStream.object,
     );
     this.spray.onLanding = (id, strength) => {
       if (id === this.player.id) this.audio.landing(strength);
@@ -507,6 +514,7 @@ export class Engine {
     this.visualTime = 0;
     this.accumulator = 0;
     this.countdown = 3;
+    this.startTimer.reset();
     this.resetRacers(false);
     this.items =
       this.network?.items ?? new Pickups(this.track, this.pickupsEnabled && mode === 'race');
@@ -689,8 +697,10 @@ export class Engine {
       this.visualTime = this.network.tick / 120;
       this.countdown = this.network.countdown;
       if (this.track.practiceRadius) return;
-      if (this.network.running && Math.ceil(this.countdown) !== before)
+      if (this.network.running && Math.ceil(this.countdown) !== before) {
         this.audio.countdownCue(this.countdown <= 0);
+        this.hudElapsed = 1;
+      }
       if (this.player.finished && this.state !== 'finished') {
         this.state = 'finished';
         this.onFinish(this.snapshot());
@@ -701,8 +711,18 @@ export class Engine {
     if (this.state === 'countdown') {
       const before = Math.ceil(this.countdown);
       this.countdown -= dt;
-      if (Math.ceil(this.countdown) !== before) this.audio.countdownCue(this.countdown <= 0);
-      if (this.countdown <= 0) this.state = 'racing';
+      // The step that crosses zero can already return the strength of a press made just before it.
+      const early = this.startTimer.step(this.input(), -this.countdown);
+      if (early) launch(this.player, early);
+      if (Math.ceil(this.countdown) !== before) {
+        this.audio.countdownCue(this.countdown <= 0);
+        // Show the new number on the same frame as its beep. Riders time their start by both.
+        this.hudElapsed = 1;
+      }
+      if (this.countdown <= 0) {
+        this.state = 'racing';
+        for (const r of this.racers) if (r.id > 0) launch(r, rivalLaunch(this.difficulty));
+      }
       return;
     }
     if (this.state !== 'racing' && this.state !== 'finished') return;
@@ -710,6 +730,9 @@ export class Engine {
     this.visualTime += dt;
     const input = this.input();
     this.itemRequested = false;
+    const strength = this.startTimer.step(input, this.time);
+    if (strength) launch(this.player, strength);
+    stepTows(this.racers, dt);
     for (const r of this.racers) {
       const before = { x: r.x, z: r.z };
       const power = r.id === 0 ? 1 : catchupPower(r, this.player, this.track);
@@ -753,6 +776,9 @@ export class Engine {
     const step = this.state === 'paused' ? 0 : dt;
     const reduced = this.reducedMotion.matches;
     if (live && p.air.landings > this.landings && p.boost > 0) this.audio.stunt(p.boost);
+    if (live && p.launched && !this.launched) this.audio.stunt(p.boost);
+    this.launched = p.launched;
+    this.airStream.update(p, live && !p.finished && !reduced ? p.tow : 0, step);
     // Water landings grade their own impact. Any other jolt is the hull meeting something solid.
     this.knockClock -= step;
     const jolt = p.body.impact - this.struck;
@@ -976,7 +1002,7 @@ export class Engine {
       p.finished ? 0.65 : control.throttle * (1 - control.brake),
       ['racing', 'finished', 'freeride'].includes(this.state) && p.recovery.phase === 'riding',
       p.onRamp ? 0 : p.wet,
-      p.boost > 0 ? p.boostPower - 1 : 0,
+      p.boost > 0 ? p.boostPower - 1 : p.tow * 0.4,
     );
     this.intro?.update(dt);
     this.renderer.info.reset();
@@ -1006,6 +1032,7 @@ export class Engine {
     this.world.dispose();
     this.pickupVisuals.dispose();
     this.speedPass.dispose();
+    this.airStream.dispose();
     this.rain.object.geometry.dispose();
     this.rain.object.material.dispose();
     this.audio.dispose();

@@ -11,6 +11,10 @@ export const rideHelp = `
     <dt data-keyboard="HOLD E" data-touch="HOLD STUNT" data-gamepad="HOLD RB">HOLD E</dt><dd>Get ready for a stunt</dd>
     <dt data-keyboard="R" data-touch="RESET" data-gamepad="X">R</dt><dd>Return to the last gate. A run with a reset does not count as a best lap.</dd>
   </dl>
+  <details><summary>Going faster</summary>
+    <p>Open the throttle just as the count reaches GO for a start boost. The closer you hit it, the longer it lasts. On a phone the throttle is automatic, so hold BRAKE and let go on GO. The brake works the same way on a keyboard or gamepad.</p>
+    <p>Ride in the wake of a rival, up to 20 meters behind, and their slipstream pulls you along faster than you can go alone. It builds in about a second and lasts a moment after you pull out, so use it to pass.</p>
+  </details>
   <details><summary>Jumps and stunts</summary>
     <p>Waves and ramps launch you. Lean back just before a crest to go higher. In the air, leaning back floats the craft a little longer and leaning forward brings it down sooner. Match the slope you land on. Too far forward and the bow dives, too far back and the stern bounces.</p>
     <p>For a stunt, hold the stunt button before takeoff and let go in the air. Then lean to flip or steer to spin. Keep holding the direction for more turns, and let go of it when the craft is nearly level.</p>
@@ -27,7 +31,7 @@ export function setupRideHelp() {
     const button = document.getElementById(id)!;
     button.onclick = () => {
       origin = button;
-      dialog.querySelector('details')!.open = false;
+      dialog.querySelectorAll('details').forEach((section) => (section.open = false));
       dialog.showModal();
       dialog.scrollTop = 0;
       heading.focus({ preventScroll: true });

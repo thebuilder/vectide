@@ -1351,3 +1351,30 @@ body:has(#menu:not([hidden]) #menu-home.is-active) .wordmark {
     right: 124px;
   }
 }
+#tow {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  font:
+    italic 900 15px 'Roboto',
+    sans-serif;
+  color: var(--phosphor);
+  opacity: 0;
+}
+#start-tip {
+  position: fixed;
+  z-index: 4;
+  top: calc(50% + 92px);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  margin: 0;
+  padding: 8px 14px;
+  transform: translateX(-50%);
+  text-align: center;
+  text-wrap: balance;
+  font-size: 16px;
+  color: #e6f5f0;
+  background: #05090acc;
+  pointer-events: none;
+}

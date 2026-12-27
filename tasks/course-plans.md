@@ -37,7 +37,7 @@ A river mouth at first light, with a road bridge over the main channel. Wide wat
 - 82 / 89 / 91 km/h. Longest straight 374 m. Every gate is 52 m or wider.
 - Waves are long and low (44 m between crests) in the channel, so the craft skims. The river mouth is the one rough place and the one place to lose the line. About three small hops a lap.
 - The ramp sits 14 m left of the racing line, before the bridge. Rivals ignored it in every run, so it is purely the player's risk. Landing a flip there is worth the detour, missing it is not.
-- **Needs slipstream or a current first.** Without one it is pleasant but not faster. Proposal: an ebb current along the outer third of both long legs, +3 m/s, drawn by the direction and speed of the foam.
+- **Slipstream is now in the game,** and it raises top speed from 95 to 111 km/h behind a rival. The numbers above predate it, so measure this course again before building. A lone rider still gets nothing from the long legs. Proposal: an ebb current along the outer third of both long legs, +3 m/s, drawn by the direction and speed of the foam.
 - Sky: pale gold horizon, cool blue overhead. The first bright course.
 
 ## 2. Spillway: tricks
@@ -78,6 +78,6 @@ Course facts are spread over the code. Fix this once, in this order:
 
 ## Order
 
-Spillway first: it needs no new physics and gives the trick system a home. Then Ice Floes, which needs only art and the swell. Estuary last, after slipstream or currents exist.
+Spillway first: it needs no new physics and gives the trick system a home. Then Ice Floes, which needs only art and the swell. Estuary last, once it has been measured again with slipstream.
 
 Each course is done when: six rivals finish three laps on every difficulty with no more than one fall between them, a race on it renders in budget on a real phone, and someone who has not seen the map finds every gate on their first lap.

@@ -5,6 +5,7 @@ import { createAerialState, stepAerial, landAerial, type AerialState } from './a
 import { createRecoveryState, stepRecovery, type RecoveryState } from './recovery';
 import { hullPoints, polygonContact } from './hull-contact';
 import { deflect, spin } from './deflection';
+import { TOW_RELIEF, towFrom } from './slipstream';
 import { aiStunt } from './ai-stunts';
 import { collideTerrain } from './terrain-collision';
 import { createRiderLoad, stepRiderLoad, type RiderLoad } from './rider-load';
@@ -18,6 +19,8 @@ export interface Input {
   lean: number;
   trick?: number;
   use?: boolean;
+  /** Strength of a timed start, sent once on the step it is earned. */
+  launch?: number;
 }
 export interface Racer {
   id: number;
@@ -26,6 +29,9 @@ export interface Racer {
   itemReadyIn: number;
   boost: number;
   boostPower: number;
+  /** How far this craft is into a rival's slipstream, from 0 to 1. */
+  tow: number;
+  launched: boolean;
   name: string;
   color: string;
   x: number;
@@ -78,6 +84,8 @@ export function createRacer(track: Track, id: number, gridSlot = id): Racer {
     itemReadyIn: 0,
     boost: 0,
     boostPower: 1,
+    tow: 0,
+    launched: false,
     name: ['YOU', 'NOVA', 'ECHO', 'FLUX', 'ONYX', 'SOL'][id],
     color: ['#86fadd', '#ff5b82', '#ffbc57', '#b890ff', '#8dbdf5', '#ffffff'][id],
     x,
@@ -250,8 +258,10 @@ export function stepRacer(
   // full-throttle equilibrium stays at 26.5 m/s, independent of contact.
   const response = 1 - 0.42 * clamp((Math.abs(forward) - 10) / 14, 0, 1);
   const thrust = input.throttle * 21 * power * response * grip;
+  // A boost already runs faster than any wake, so the two do not add up.
+  const relief = r.boost > 0 ? 1 : 1 - TOW_RELIEF * r.tow;
   const drag =
-    (0.03 * forward * Math.abs(forward) * (0.15 + (response - 0.15) * input.throttle) +
+    (0.03 * forward * Math.abs(forward) * relief * (0.15 + (response - 0.15) * input.throttle) +
       input.brake * forward * handling.braking +
       r.air.dive * clamp((height + 0.25 - r.y) / 0.75, 0, 1) * forward * 1.4 +
       (1 - input.throttle) * forward * (0.08 + 0.8 * clamp((8 - speed) / 6, 0, 1))) *
@@ -524,6 +534,16 @@ export function aiInput(
       avoidance += (side > 0 ? -0.25 : 0.25) * (1 - d / 12);
     }
   }
+  // Experts line up behind a rider ahead to use the wake, then the avoidance above takes them past.
+  if (difficulty === 'expert' && !r.approachingGate)
+    for (const other of racers) {
+      const dx = other.x - r.x,
+        dz = other.z - r.z,
+        along = dx * Math.sin(r.yaw) + dz * Math.cos(r.yaw),
+        side = dx * Math.cos(r.yaw) - dz * Math.sin(r.yaw);
+      if (along > 12 && along < 24 && Math.abs(side) < 5 && towFrom(r, other) < 1)
+        avoidance += clamp(side / 5, -1, 1) * 0.12;
+    }
   const turn = angle(desired - r.yaw),
     steer = clamp(turn * 2.4 + avoidance, -1, 1);
   const pace = {
@@ -536,7 +556,8 @@ export function aiInput(
   const targetSpeed = r.approachingGate
     ? 11
     : pace.cruise +
-      catchup * (difficulty === 'normal' ? 3 : 1) -
+      catchup * (difficulty === 'normal' ? 3 : 1) +
+      r.tow * (difficulty === 'easy' ? 0 : 3.5) -
       Math.min(
         Math.abs(turn) * (pace.corner - catchup * (difficulty === 'normal' ? 4 : 1)),
         pace.maxSlowdown,
@@ -563,6 +584,7 @@ export function recoverRacer(r: Racer, track: Track, time: number, gridSlot = r.
   r.vx = 0;
   r.vz = 0;
   r.vy = 0;
+  r.tow = 0;
   r.pitch = 0;
   r.roll = 0;
   r.pitchVelocity = 0;

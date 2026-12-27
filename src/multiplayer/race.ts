@@ -1,5 +1,7 @@
 import { COLORS } from '../game/colors';
+import { launch, LaunchTimer } from '../game/launch';
 import { Pickups } from '../game/pickups';
+import { stepTows } from '../game/slipstream';
 import { createLobbyRacers } from './lobby';
 import { containPractice } from './practice';
 import {
@@ -47,6 +49,7 @@ export class NetworkRace {
   private latestTick = -1;
   private remoteTick = 0;
   private snapshots: RaceSnapshot[] = [];
+  private start = new LaunchTimer();
   private correction = { x: 0, y: 0, z: 0 };
   onInput: (commands: Command[]) => void = () => {};
   onSnapshot: (snapshot: RaceSnapshot) => void = () => {};
@@ -149,6 +152,7 @@ export class NetworkRace {
     const docked = !!this.track.practiceRadius && !this.riding.has(r.id);
     if (progress && tick > 360 && !docked && !this.disconnected.has(r.id))
       this.items.use(r, !!input.use);
+    if (input.launch && tick > 360 && !docked) launch(r, input.launch);
     stepRacer(
       r,
       docked || this.disconnected.has(r.id)
@@ -173,7 +177,16 @@ export class NetworkRace {
     if (!this.running) return;
     this.tick++;
     this.remoteTick++;
+    if (!this.track.practiceRadius) {
+      // Each rider's start is timed on their own machine, so a slow connection cannot spoil it.
+      const strength = this.start.step(input, (this.tick - 360) * STEP);
+      if (strength) input = { ...input, launch: strength };
+    }
     if (this.host) {
+      stepTows(
+        this.racers.filter((r) => !this.disconnected.has(r.id)),
+        STEP,
+      );
       for (const r of this.racers) {
         let control = input,
           reset = this.resetRequested;

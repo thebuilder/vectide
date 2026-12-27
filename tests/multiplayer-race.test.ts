@@ -87,7 +87,7 @@ describe('authoritative multiplayer simulation', () => {
     }
     expect(host.racers.every((r) => r.finished)).toBe(true);
     expect(
-      host.racers.every((r) => r.laps.length === 3 && r.finishTime > 150 && r.finishTime < 300),
+      host.racers.every((r) => r.laps.length === 3 && r.finishTime > 135 && r.finishTime < 300),
     ).toBe(true);
     expect(validSnapshot(host.snapshot())).toBe(true);
     const decoded = parseMessage(
