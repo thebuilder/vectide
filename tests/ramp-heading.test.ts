@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import { nearestPoint, TRACKS } from '../src/game/tracks';
-import { createRacer, stepRacer } from '../src/game/physics';
+import { createRacer, stepRacer, updateProgress } from '../src/game/physics';
 import { waterHeight } from '../src/game/water';
 it.each(TRACKS)('ramps lead naturally toward a later route checkpoint on $name', (track) => {
   track.ramps.forEach((ramp) => {
@@ -16,15 +16,19 @@ it.each(TRACKS)('ramps lead naturally toward a later route checkpoint on $name',
       vz: ramp.tz * 22,
     });
     r.y = waterHeight(r.x, r.z, 0, track) + 0.6;
+    r.nextGate = ramp.targetGate!;
     let touched = false,
       landed = false;
     for (let frame = 0; frame < 120 * 4; frame++) {
+      const before = { x: r.x, z: r.z };
       stepRacer(r, { throttle: 1, steer: 0, brake: 0, lean: 0 }, track, frame / 120, 1 / 120);
+      updateProgress(r, before, track, frame / 120, 3);
       touched ||= r.onRamp;
       landed ||= touched && !r.onRamp && r.wet > 0;
       const gate = track.gates[ramp.targetGate!];
       // A straight takeoff cannot put the rider behind an unmet checkpoint plane.
-      expect((r.x - gate.x) * gate.tx + (r.z - gate.z) * gate.tz).toBeLessThan(12);
+      if (r.passed === 0)
+        expect((r.x - gate.x) * gate.tx + (r.z - gate.z) * gate.tz).toBeLessThan(12);
     }
     expect(touched).toBe(true);
     expect(landed).toBe(true);

@@ -510,6 +510,7 @@ export function aiInput(
   power = 1,
 ): Input {
   const nearest = nearestPoint(track, r),
+    deck = rampSurface(r.x, r.z, track)?.ramp,
     speed = Math.hypot(r.vx, r.vz);
   let target = routePoint(track, nearest + Math.max(4, speed * 0.7));
   const gate = track.gates[r.nextGate];
@@ -570,7 +571,7 @@ export function aiInput(
     brake: clamp((speed - targetSpeed - 1) / 12, 0, 0.7),
     steer,
     lean: 0,
-    ...aiStunt(r, difficulty),
+    ...aiStunt(r, difficulty, deck ? deck.height / deck.length : 0),
   };
 }
 export function recoverRacer(r: Racer, track: Track, time: number, gridSlot = r.id): void {

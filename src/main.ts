@@ -217,7 +217,7 @@ function showRace() {
   document.body.classList.add('playing');
   $('start').blur();
 }
-const courseVersion = (id: string) => (id === 'storm' ? 'v17' : id === 'harbor' ? 'v16' : 'v13');
+const courseVersion = (id: string) => (id === 'storm' ? 'v18' : id === 'harbor' ? 'v17' : 'v13');
 const ghostKey = () => `vectide:ghost:${courseVersion(engine.track.id)}:${engine.track.id}`;
 function readGhost() {
   try {

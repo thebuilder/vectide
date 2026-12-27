@@ -12,7 +12,7 @@ Status: plan. Nothing here is in the game yet. The three layouts exist as data i
 
 - They look different but ride alike: 45 to 50 s laps at nearly the same speeds. None is a fast course, and none is about tricks.
 - Palm is the best of the three. It has a wave section, a rest, and two linked jumps.
-- Port has almost no air. A player who learned to flip on Palm has nowhere to do it. Add one ramp in the west basin, 8 m inside the racing line, so it is a choice.
+- Port has almost no air. A player who learned to flip on Palm has nowhere to do it. Add one ramp in the west basin, 8 m inside the racing line, so it is a choice. (Done, and Storm has one too.)
 - Storm has the best waves, but its long flights start in different places each lap because the swell moves. Keep that. Add a turn board before the west wave train so the big set is announced.
 
 ## Two things the prototypes taught us

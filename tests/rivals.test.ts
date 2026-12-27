@@ -45,7 +45,7 @@ it('only flips off some ramps, with enough speed, and never on Easy', () => {
   const asked = (difficulty: 'easy' | 'normal' | 'expert', change = {}) =>
     [0, 1, 2, 3, 4, 5].filter((id) => {
       const r = Object.assign(createRacer(TRACKS[0], id), { onRamp: true, vz: 25 }, change);
-      return aiStunt(r, difficulty).trick === 1;
+      return aiStunt(r, difficulty, 0.45).trick === 1;
     }).length;
   expect(asked('easy')).toBe(0);
   expect(asked('normal')).toBe(2);

@@ -4,8 +4,8 @@ import { pickupRows } from '../src/game/pickups';
 
 it('keeps ramp combos on Palm and sends Storm around in the opposite direction', () => {
   expect(TRACKS[0].ramps).toHaveLength(3);
-  expect(TRACKS[1].ramps).toHaveLength(0);
-  expect(TRACKS[2].ramps).toHaveLength(0);
+  expect(TRACKS[1].ramps).toHaveLength(1);
+  expect(TRACKS[2].ramps).toHaveLength(1);
   const direction = (points: (typeof TRACKS)[number]['points']) =>
     Math.sign(
       points.reduce((sum, p, i) => {

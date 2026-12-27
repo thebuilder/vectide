@@ -51,7 +51,7 @@ export function pickupRows(track: Track): Pickup[] {
     track.id === 'palms'
       ? [0.125, 0.25, 0.4, 0.595, 0.92]
       : track.id === 'storm'
-        ? [0.235, 0.405, 0.565, 0.725, 0.925]
+        ? [0.235, 0.405, 0.565, 0.725, 0.955]
         : [0.13, 0.3, 0.5, 0.71, 0.96];
   return fractions.flatMap((fraction, row) => {
     const pointIndex = Math.round(fraction * track.points.length),

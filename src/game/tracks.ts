@@ -175,17 +175,18 @@ export const TRACKS: Track[] = definitions.map((d) => {
       routeIndex,
     };
   });
-  const ramps: Ramp[] = layout.rampCenters.map(([x, z, tx = -1, tz = 0]) => {
-    const early = d.id === 'palms' && tz === -1;
+  const ramps: Ramp[] = layout.rampCenters.map(([x, z, tx = -1, tz = 0, ...size]) => {
+    const early = d.id === 'palms' && tz === -1,
+      heading = Math.hypot(tx, tz);
     const ramp = {
       x,
       z,
-      tx,
-      tz,
-      width: early ? 9 : 12,
-      length: d.id === 'palms' && !early ? 16 : 20,
+      tx: tx / heading,
+      tz: tz / heading,
+      width: size[2] ?? (early ? 9 : 12),
+      length: size[0] ?? (early ? 20 : 16),
       baseHeight: -4.2,
-      height: d.id === 'palms' && !early ? 7.2 : 7,
+      height: size[1] ?? (early ? 7 : 7.2),
     };
     const rampIndex = points.reduce(
       (best, p, i) =>
