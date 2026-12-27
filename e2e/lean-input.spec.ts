@@ -12,6 +12,7 @@ test.beforeEach(async ({ page }) => {
   await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
+  await expect(page.locator('#menu')).toBeHidden();
 });
 
 for (const code of ['KeyC', 'ShiftLeft']) {

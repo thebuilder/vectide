@@ -130,6 +130,7 @@ test('stunt text freezes during pause and clears on restart', async ({ page }) =
   const pausedAt = await advance(page, 1);
   expect(await advance(page, 90)).toBe(pausedAt);
   await page.locator('#resume').click();
+  await expect(page.locator('#pause-dialog')).toBeHidden();
   expect(Number(await advance(page, 12))).toBeGreaterThan(Number(pausedAt));
   await page.locator('#pause').click();
   await page.locator('#restart').click();
@@ -152,6 +153,7 @@ test('crashes show yellow wipeout feedback while ordinary jumps stay quiet', asy
   const pausedAt = await advance(page, 1);
   expect(await advance(page, 90)).toBe(pausedAt);
   await page.locator('#resume').click();
+  await expect(page.locator('#pause-dialog')).toBeHidden();
   await advance(page, 150);
   await expect(hud).toBeHidden();
   // The staged landing is off course; normal missed-gate help can return after recovery.

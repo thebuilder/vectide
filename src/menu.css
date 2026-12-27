@@ -474,3 +474,23 @@ dialog button.quiet {
 #race-setup[data-mode='cup'] .course-line {
   opacity: 1;
 }
+
+/* Short windows keep every option in view instead of scrolling the panel. */
+@media (min-width: 701px) and (min-height: 501px) and (max-height: 700px) {
+  #race-setup {
+    padding: 0;
+  }
+  #race-setup .setup-heading {
+    margin-bottom: 14px;
+  }
+  #race-setup .setup-heading h2 {
+    font-size: 38px;
+  }
+  #race-setup .courses ui-segmented-control-item {
+    min-height: 0;
+    height: clamp(86px, 100vh - 468px, 176px);
+  }
+  #race-setup .launch-row {
+    margin-top: 0;
+  }
+}

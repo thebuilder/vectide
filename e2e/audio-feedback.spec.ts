@@ -209,6 +209,7 @@ test('real pickup use triggers sound and boosts lengthen the visible stern exhau
   await expect.poll(async () => (await plume()).visible).toBe(false);
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await page.locator('#restart').click();
+  await expect(page.locator('#pause-dialog')).toBeHidden();
   expect(await page.evaluate(() => (window as any).__audioCalls)).toEqual(['pickup', item]);
   expect(errors).toEqual([]);
 });

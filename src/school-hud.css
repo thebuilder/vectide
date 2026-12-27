@@ -1,6 +1,6 @@
 #school-card {
   position: fixed;
-  z-index: 4;
+  z-index: 6;
   top: max(24px, env(safe-area-inset-top));
   left: 50%;
   width: min(460px, calc(100vw - 32px));

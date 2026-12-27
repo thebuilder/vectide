@@ -49,6 +49,7 @@ test('pickups toggle persists and time trials always exclude items', async ({ pa
   await expect(page.locator('#pickups-toggle')).toHaveAttribute('aria-checked', 'true');
   await page.locator('#pickups-toggle').click();
   await page.locator('#start').click();
+  await expect(page.locator('#menu')).toBeHidden();
   expect((await state(page)).pickups.enabled).toBe(false);
   expect((await state(page)).pickups.boxes).toHaveLength(0);
   await expect(page.locator('#item-hud')).toBeHidden();
@@ -59,6 +60,7 @@ test('pickups toggle persists and time trials always exclude items', async ({ pa
   await page.locator('#mode [value="trial"]').click();
   await expect(page.locator('#pickups-toggle')).toBeDisabled();
   await page.locator('#start').click();
+  await expect(page.locator('#menu')).toBeHidden();
   expect((await state(page)).pickups.enabled).toBe(false);
 });
 test('riding through a crate awards an item, Q uses it, and restart clears items', async ({
@@ -71,6 +73,7 @@ test('riding through a crate awards an item, Q uses it, and restart clears items
   await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
+  await expect(page.locator('#menu')).toBeHidden();
   expect((await state(page)).pickups.boxes).toHaveLength(25);
   await expect(page.locator('#item-hud')).toBeHidden();
   await autopilot(page);
@@ -115,6 +118,7 @@ test('riding through a crate awards an item, Q uses it, and restart clears items
   ).toBe(true);
   await page.keyboard.press('Escape');
   await page.locator('#restart').click();
+  await expect(page.locator('#pause-dialog')).toBeHidden();
   expect((await state(page)).player.item).toBe(0);
   expect((await state(page)).pickups.effects).toHaveLength(0);
   expect((await state(page)).pickups.cooldowns.every((t) => t === 0)).toBe(true);

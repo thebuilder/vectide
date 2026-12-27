@@ -15,7 +15,8 @@ test('final split leads into animated results while autopilot keeps riding', asy
   await page.locator('#open-setup').click();
   await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
   await page.locator('#start').click();
-  await expect(page.locator('#countdown')).toBeHidden({ timeout: 10000 });
+  // The button blinks before the race starts, and the countdown is hidden until then.
+  await page.waitForFunction(() => (window as any).__vectide.state === 'racing');
   await page.evaluate(() => {
     const e = (window as any).__testEngine;
     const r = e.racers[0],
@@ -70,7 +71,7 @@ test('race standings stay ordered, fill in late times, and fit a phone with redu
   await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
-  await expect(page.locator('#countdown')).toBeHidden({ timeout: 10000 });
+  await page.waitForFunction(() => (window as any).__vectide.state === 'racing');
   await page.evaluate(() => {
     const e = (window as any).__testEngine;
     e.time = 180;

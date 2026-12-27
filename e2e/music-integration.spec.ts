@@ -125,6 +125,7 @@ for (const track of [0, 1, 2]) {
       )
       .toBe(true);
     await page.locator('#resume').click();
+    await expect(page.locator('#pause-dialog')).toBeHidden();
     await page.evaluate(() => (window as any).__testEngine.audio.setVolume('music', 0));
     await expect
       .poll(() =>

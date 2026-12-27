@@ -149,7 +149,7 @@ for (const viewport of [
       await press('Right', 'Right', 'Right');
       await expect(page.locator('#start')).toBeFocused();
       await press('Up');
-      await expect(color).toBeFocused();
+      await expect(page.locator('#rider-color [value]:focus')).toHaveCount(1);
       await press('Up');
       await expect(pickups).toBeFocused();
       await press('Up');
@@ -176,6 +176,7 @@ test('focus has a stable inner ring and a pulsing halo that respects reduced mot
 }) => {
   await openGame(page);
   await page.locator('#open-setup').click();
+  await expect(page.locator('#course [value="0"]')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#race-setup')).toHaveCSS('opacity', '1');
   await expect(page.locator('#menu-home')).toHaveCSS('opacity', '0');

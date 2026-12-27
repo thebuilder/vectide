@@ -19,7 +19,7 @@ test('select courses, ride, pause, recover and restart', async ({ page }) => {
   await page.getByRole('radio', { name: /PALM CIRCUIT/ }).click();
   await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
   await page.locator('#start').click();
-  await expect(page.locator('#countdown')).toBeHidden({ timeout: 10000 });
+  await page.waitForFunction(() => (window as any).__vectide.state === 'racing');
   await page.keyboard.down('w');
   await expect
     .poll(async () => Number(await page.locator('#speed').innerText()), { timeout: 10000 })
@@ -54,7 +54,7 @@ test('rider joints stay connected while absorbing rough water and turning', asyn
   await page.getByRole('radio', { name: /STORM SIGNAL/ }).click();
   await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
   await page.locator('#start').click();
-  await expect(page.locator('#countdown')).toBeHidden({ timeout: 10000 });
+  await page.waitForFunction(() => (window as any).__vectide.state === 'racing');
   await page.keyboard.down('w');
   let minimum = 1,
     maximum = 0;
@@ -117,7 +117,7 @@ test('coasting settles to zero speed and stays stopped', async ({ page }) => {
   await page.locator('#open-setup').click();
   await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
   await page.locator('#start').click();
-  await expect(page.locator('#countdown')).toBeHidden({ timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__vectide.state === 'racing');
   await page.keyboard.down('w');
   await expect
     .poll(async () => Number(await page.locator('#speed').innerText()), { timeout: 10000 })
@@ -133,7 +133,7 @@ test('Shift visibly leans the rider back while hands and feet stay attached', as
   await page.locator('#open-setup').click();
   await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
   await page.locator('#start').click();
-  await expect(page.locator('#countdown')).toBeHidden({ timeout: 15000 });
+  await page.waitForFunction(() => (window as any).__vectide.state === 'racing');
   const pose = () =>
     page.evaluate(
       () =>
@@ -157,6 +157,7 @@ test('returning to the title clears race spray as the waves keep moving', async 
   await openGame(page);
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
+  await expect(page.locator('#menu')).toBeHidden();
   await page.keyboard.down('w');
   await page.waitForFunction(
     () => (window as unknown as { __vectide: { sprayCount: number } }).__vectide.sprayCount > 30,

@@ -16,6 +16,7 @@ test('collects all Storm rows on a rendered checkpoint-to-checkpoint lap', async
   await page.locator('#open-setup').click();
   await page.locator('#course [value="2"]').click();
   await page.locator('#start').click();
+  await expect(page.locator('#menu')).toBeHidden();
   await page.evaluate(async () => {
     const path = '/src/game/physics.ts';
     const { angle, clamp } = await import(path);

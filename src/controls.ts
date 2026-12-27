@@ -1,6 +1,27 @@
 import type { Engine } from './game/engine';
 import type { TitleGate } from './title-gate';
 
+function scrollPanel(element: HTMLElement) {
+  let panel = element.parentElement;
+  while (
+    panel &&
+    !(
+      panel.scrollHeight > panel.clientHeight &&
+      /auto|scroll/.test(getComputedStyle(panel).overflowY)
+    )
+  )
+    panel = panel.parentElement;
+  return panel;
+}
+function inView(element: HTMLElement, from: HTMLElement) {
+  const panel = scrollPanel(element);
+  if (!panel || panel.contains(from)) return true;
+  const { top, height } = element.getBoundingClientRect(),
+    bounds = panel.getBoundingClientRect(),
+    middle = top + height / 2;
+  return middle > bounds.top && middle < bounds.bottom;
+}
+
 /** Menu actions use press edges; held directions repeat after a deliberate delay. */
 export class Controls {
   private buttons: boolean[] = [];
@@ -77,7 +98,8 @@ export class Controls {
     }
     const from = current.getBoundingClientRect();
     const candidates = targets
-      .filter((element) => element !== current)
+      // Options scrolled out of a panel still have a position, but nobody can see them there.
+      .filter((element) => element !== current && (!dx || inView(element, current)))
       .map((element) => {
         const rect = element.getBoundingClientRect();
         const gap =
@@ -99,16 +121,7 @@ export class Controls {
       // Horizontal movement stays in the row. Vertical movement may enter a staggered row.
       .filter(({ gap, overlap }) => gap >= -2 && (!dx || overlap > 2));
     // Finish navigating a scroll panel before moving to its fixed surrounding actions.
-    let panel = current.parentElement;
-    while (
-      panel &&
-      !(
-        panel.scrollHeight > panel.clientHeight &&
-        /auto|scroll/.test(getComputedStyle(panel).overflowY)
-      )
-    ) {
-      panel = panel.parentElement;
-    }
+    const panel = scrollPanel(current);
     const inside = panel ? candidates.filter(({ element }) => panel.contains(element)) : [];
     const rowCandidates = inside.length ? inside : candidates;
     const nearest = Math.min(...rowCandidates.map(({ gap }) => gap));
