@@ -288,10 +288,10 @@ function createBoats(track: Track) {
       ].flatMap(([x, z]) => [new T.Vector3(x, 1, z), new T.Vector3(0, 11.3, 0.9)]),
     ),
     wire = new T.LineBasicMaterial({ color: accent, transparent: true, opacity: 0.6 });
-  const boats = Array.from({ length: 9 }, (_, i) => {
+  const boats = Array.from({ length: 6 }, (_, i) => {
     const boat = new T.Group(),
       size = 0.85 + 0.35 * random();
-    boat.position.set(land.x - 48 + i * 12 + random() * 2, 0, land.z + 7.4);
+    boat.position.set(land.x - 24 + i * 9 + random() * 1.5, 0, land.z + 7.4);
     boat.scale.setScalar(size);
     const part = (geometry: T.BufferGeometry, material: T.Material, y: number, z: number) => {
       const mesh = outlined(geometry, accent, material);

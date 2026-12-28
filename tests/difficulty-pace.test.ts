@@ -23,7 +23,7 @@ it.each(TRACKS)('Normal is competitive and difficulties stay ordered on $name', 
   expect(laps.normal).toBeGreaterThan(track.id === 'storm' ? 40 : 45);
   // The newer courses are longer. Estuary Run makes up for it with one lap less.
   expect(laps.normal).toBeLessThan(
-    track.id === 'estuary' ? 80 : ['spillway', 'floes'].includes(track.id) ? 65 : 55,
+    track.id === 'estuary' ? 90 : ['spillway', 'floes'].includes(track.id) ? 65 : 55,
   );
   expect(laps.normal).toBeLessThan(laps.easy);
   expect(laps.expert).toBeLessThan(laps.normal);

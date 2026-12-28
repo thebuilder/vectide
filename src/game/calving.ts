@@ -19,7 +19,8 @@ const hash = (n: number) => {
 export function calvingAt(time: number) {
   const slot = Math.floor(time / SLOT),
     at = slot * SLOT + 9 + hash(slot) * 6;
-  return { slot, x: 62 + (hash(slot + 0.5) - 0.5) * 34, age: time - at };
+  // Off the first hairpin, clear of the ice wall.
+  return { slot, x: 46 + (hash(slot + 0.5) - 0.5) * 34, age: time - at };
 }
 /** The ring it leaves on the water. The last one can still be running when the next slot starts. */
 export function calvingWave(time: number): WaterPulse {

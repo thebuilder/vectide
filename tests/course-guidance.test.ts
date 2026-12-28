@@ -19,6 +19,9 @@ for (const [index, gateName, boardName] of [
   [2, 'Signal north turn', 'Home sweep turn board'],
   [3, 'Third step', 'Dam turn board'],
   [3, 'Outflow', 'Powerhouse turn board'],
+  [4, 'First hairpin', 'First hairpin board'],
+  [4, 'Second hairpin', 'Second hairpin board'],
+  [4, 'Third hairpin', 'Third hairpin board'],
   [5, 'River mouth', 'River mouth turn board'],
   [5, 'Marina', 'Marina turn board'],
 ] as const) {
@@ -35,7 +38,8 @@ for (const [index, gateName, boardName] of [
     world.traverse((object) => {
       if (object instanceof Mesh) meshes.push(object);
     });
-    for (const distance of [45, 20]) {
+    // A board that sends riders back stands behind the bend, so it has to be read before the bend.
+    for (const distance of definition.back ? [70, 50] : [45, 20]) {
       const approach =
         gate.routeIndex === 0
           ? { x: gate.x - gate.tx * distance, z: gate.z - gate.tz * distance }
@@ -46,13 +50,16 @@ for (const [index, gateName, boardName] of [
                 track.points.length
             ];
       const eye = new Vector3(approach.x, 4, approach.z);
+      const [ax, az] = definition.back
+        ? [-definition.facing[0], -definition.facing[1]]
+        : [gate.tx, gate.tz];
       for (const side of [-1, 0, 1]) {
         const target = board.localToWorld(
           new Vector3(side * (definition.width ?? 24) * 0.29, definition.height ?? 5, 0.46),
         );
         const toward = target.clone().sub(eye);
         const horizontal = Math.hypot(toward.x, toward.z);
-        expect((toward.x * gate.tx + toward.z * gate.tz) / horizontal).toBeGreaterThan(0.65);
+        expect((toward.x * ax + toward.z * az) / horizontal).toBeGreaterThan(0.65);
         const hit = new Raycaster(eye, toward.normalize()).intersectObjects(meshes, false)[0];
         expect(hit, `from ${distance}m before gate`).toBeDefined();
         let object = hit.object;
@@ -64,6 +71,30 @@ for (const [index, gateName, boardName] of [
     }
   });
 }
+
+it('shows only ice and a sign straight ahead after the first hairpin', () => {
+  const track = TRACKS[4],
+    world = new Group();
+  addTerrain(world, track);
+  addCourseGuidance(world, track);
+  world.updateMatrixWorld(true);
+  const gate = track.gates.find((g) => g.name === 'First hairpin')!,
+    ahead = track.gates.find((g) => g.name === 'Third hairpin')!,
+    meshes: Mesh[] = [];
+  world.traverse((object) => {
+    if (object instanceof Mesh) meshes.push(object);
+  });
+  // The water that leads to the third hairpin looked like the way on.
+  for (const z of [-20, 0, 20]) {
+    const eye = new Vector3(gate.x, 2.5, gate.z + z / 3),
+      target = new Vector3(ahead.x, 1, ahead.z + z);
+    const reach = target.distanceTo(eye);
+    expect(
+      new Raycaster(eye, target.sub(eye).normalize(), 0, reach).intersectObjects(meshes, false),
+    ).not.toEqual([]);
+  }
+  expect(new Vector3(1, 0, 0).dot(new Vector3(gate.tx, 0, gate.tz))).toBeGreaterThan(0.9);
+});
 
 it('keeps every next Storm checkpoint ahead and unobscured by terrain', () => {
   const track = TRACKS[2];

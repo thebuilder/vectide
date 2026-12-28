@@ -116,7 +116,7 @@ describe('fair racing', () => {
     expect(r.laps[0]).toBeGreaterThan(track.id === 'storm' ? 40 : 45);
     // The newer courses are longer. Estuary Run makes up for it with one lap less.
     expect(r.laps[0]).toBeLessThan(
-      track.id === 'estuary' ? 80 : ['spillway', 'floes'].includes(track.id) ? 65 : 55,
+      track.id === 'estuary' ? 90 : ['spillway', 'floes'].includes(track.id) ? 65 : 55,
     );
   });
 });

@@ -35,14 +35,14 @@ A river mouth at first light, with a road bridge over the main channel. Long low
 
 **Built.** The map and the numbers show the finished course.
 
-- 1605 m lap, 63 s for a rival riding alone on normal, 72 s on easy. 85 / 95 / 111 km/h on normal. A race is two laps and takes just over two minutes.
-- The plan said straights do not make a course fast, and that held. The top speed comes from the currents and from slipstream.
-- The ebb runs at 4.5 m/s along the outside of the first leg, under the far opening of the bridge. Riding both currents well beats the straight line by up to a second a lap.
-- The ramp stands in the ebb, off the line rivals ride. It is the player's risk and costs the current if the landing is poor.
+- 1824 m lap, 74 s for a rival riding alone on normal, 83 s on easy. 82 / 94 / 107 km/h on normal. A race is two laps and takes about two and a half minutes.
+- The first layout was one long oval and mostly straight racing. The course now leaves the river after the mouth and winds into a tidal creek: right, a tight left around the tongue of marsh, right again. The marina has a quay, a pontoon and a slipway to thread, left and then right.
+- The ebb runs at 4.5 m/s along the outside of the first leg, under the far opening of the bridge. The flood runs at 5.5 m/s from the creek back to the marina.
+- One ramp stands in the ebb, off the line rivals ride. The second stands in the flood beside the reed island, the fastest jump on the course.
 - One bridge pier stands in the water and splits the channel in two. Both openings count for the gate behind them.
-- Every gate reaches from bank to bank, so nobody misses one by riding close to the shore. The shortest way around over open water is 90% of the drawn route, the highest share of the six courses.
-- Turn boards stand at the two bends where the next gate is out of sight.
-- 22 simulated races on all three difficulties ended without a fall. On normal the quickest rival finishes less than three seconds from the rider, at a steady pace and at a fast one.
+- Every gate reaches from bank to bank, so nobody misses one by riding close to the shore.
+- Turn boards stand at every bend where the next gate is out of sight. The one at the creek hairpin shows a U-turn.
+- 510 legs of simulated six-rider races without a rider losing more than four seconds, and no falls on any difficulty.
 - The first version of the marsh and sky was too realistic next to the other courses. It now has flat colors and lit edges, and the bridge cables glow with the music.
 
 ## 2. Spillway: tricks
@@ -71,6 +71,7 @@ A glacier lagoon under an aurora. Three hairpins between flat floes, then open s
 **Built.** The map and the numbers show the finished course.
 
 - 1250 m lap, 52 s for a rival riding alone on normal, 57 s on easy. In a race, 49 to 51 s. 77 / 92 / 95 km/h on normal.
+- The first hairpin used to face open water, with the third hairpin's board straight ahead, so it read as a plain right turn. A wall of ice now closes that side, and the boards at the hairpins show a U-turn.
 - The floes join at the ends, so no hairpin can be skipped. The Needle gate is 24 m, the narrowest in the game.
 - The swell is 62 m between crests, twice as long as anywhere else. It lifts you slowly and hides the next gate in the trough.
 - One ramp where the course leaves the open water, 1.5 to 1.8 s, for a flip that sets up the return leg.
