@@ -62,13 +62,11 @@ test('two rendered racers join, sync course and countdown, drive, open menu and 
     await expect.poll(async () => (await state(guest)).racers.length).toBe(2);
     await guest.getByLabel('Your name').fill('WAVE RUNNER');
     await guest.getByLabel('Your name').press('Enter');
-    await guest.getByRole('radio', { name: 'Gold', exact: true }).click();
+    await guest.locator('#room-color button').click();
+    await guest.getByRole('option', { name: 'Gold', exact: true }).click();
     await expect(host.locator('#room-racers')).toContainText('WAVE RUNNER');
     await expect.poll(async () => (await state(host)).racers[1].color).toBe('#ffbc57');
-    await expect(guest.getByRole('radio', { name: 'Gold', exact: true })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    await expect(guest.locator('#room-color button')).toHaveText('Gold');
     await host.getByLabel('Your name').fill('HOST');
     await host.getByLabel('Your name').press('Enter');
     await expect(guest.locator('#room-racers')).toContainText('HOST');
@@ -259,7 +257,8 @@ test('phone menu exposes host and join without scrolling and opens a water lobby
     await expect(page.getByLabel('Your name')).toHaveCSS('user-select', 'text');
     await expect(page.getByLabel('Your name')).toHaveAttribute('placeholder', 'RACER 1');
     await expect(page.locator('#room-racers')).toContainText('RACER 1');
-    await page.getByRole('radio', { name: 'Gold', exact: true }).tap();
+    await page.locator('#room-color button').tap();
+    await page.getByRole('option', { name: 'Gold', exact: true }).tap();
     await expect(page.getByLabel('Your name')).toHaveValue('');
     for (const id of ['room-code', 'leave-room', 'profile-name', 'room-courses', 'start-room']) {
       const box = await page.locator(`#${id}`).boundingBox();

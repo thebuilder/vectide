@@ -3,7 +3,7 @@ import { openGame } from './open';
 test('plays each fixed course soundtrack, analyses their spectrum, and mutes cleanly', async ({
   page,
 }) => {
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   await openGame(page);
   await page.locator('#open-setup').click();
   const audio = () =>
@@ -25,10 +25,19 @@ test('plays each fixed course soundtrack, analyses their spectrum, and mutes cle
     );
   await expect.poll(async () => (await audio()).playing).toBe(true);
   expect((await audio()).song).toBe('Before the First Credit');
-  for (let i = 0; i < 3; i++) {
+  const songs = [
+    'Sapphire Wake',
+    'Neon Slipway',
+    'Chrome Horizon',
+    'Crimson Slipstream',
+    'Blue Lead',
+  ];
+  for (const [i, song] of songs.entries()) {
     await page.locator(`#course [value="${i}"]`).click();
     expect((await audio()).song).toBe('Before the First Credit');
     await page.locator('#start').click();
+    // The title song plays on until the course is ready.
+    await expect.poll(async () => (await audio()).song, { timeout: 30000 }).toBe(song);
     await expect
       .poll(
         async () => {
@@ -39,7 +48,6 @@ test('plays each fixed course soundtrack, analyses their spectrum, and mutes cle
       )
       .toBe(true);
     expect((await audio()).error).toBe('');
-    expect((await audio()).song).toBe(['Sapphire Wake', 'Neon Slipway', 'Chrome Horizon'][i]);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'BACK TO COURSES' }).click();
     await expect.poll(async () => (await audio()).song).toBe('Before the First Credit');
