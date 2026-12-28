@@ -268,6 +268,55 @@ describe('room ownership and lifecycle', () => {
     expect(line.open).toBe(false);
     expect(host.members).toHaveLength(2);
   });
+  it('keeps the room open when one racer cannot connect', async () => {
+    const { host, guest } = await pair(),
+      ended = vi.fn();
+    host.onEnd = guest.onEnd = ended;
+    const peer = mock.peers.get(`${ROOM_PREFIX}${host.code}`)!;
+    for (const type of ['webrtc', 'peer-unavailable']) peer.emit('error', { type });
+    expect(host.phase).toBe('lobby');
+    const next = room();
+    await next.open(false, 'NEXT', host.code);
+    await settle();
+    expect(host.members.map((m) => m.name)).toEqual(['HOST', 'GUEST', 'NEXT']);
+    host.start();
+    peer.emit('error', { type: 'webrtc' });
+    expect(['loading', 'racing']).toContain(host.phase);
+    expect(ended).not.toHaveBeenCalled();
+  });
+
+  it('calls the host once more when the first call gets no answer', async () => {
+    const host = room(),
+      guest = room(),
+      ended = vi.fn();
+    await host.open(true, 'HOST');
+    await settle();
+    const peer = mock.peers.get(`${ROOM_PREFIX}${host.code}`)!,
+      emit = peer.emit.bind(peer);
+    // The host sees the call but its handshake fails, so neither side opens.
+    let calls = 0;
+    peer.emit = (event, value) => {
+      const channel = value as (typeof peer.channels)[number];
+      if (event === 'connection' && calls++ === 0) {
+        channel.open = channel.pair!.open = false;
+        channel.emit = channel.pair!.emit = () => {};
+      }
+      emit(event, value);
+    };
+    guest.onEnd = ended;
+    await guest.open(false, 'GUEST', host.code);
+    await settle();
+    expect(guest.phase).toBe('connecting');
+    for (let i = 0; i < 8; i++) {
+      vi.advanceTimersByTime(1000);
+      await settle();
+    }
+    expect(calls).toBe(2);
+    expect(guest.phase).toBe('lobby');
+    expect(host.members.map((m) => m.name)).toEqual(['HOST', 'GUEST']);
+    expect(ended).not.toHaveBeenCalled();
+  });
+
   it('ends free ride if the host simulation stalls while signaling stays alive', async () => {
     const { host, guest } = await pair();
     guest.setRiding(true);

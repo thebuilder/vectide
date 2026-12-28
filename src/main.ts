@@ -153,13 +153,15 @@ for (const channel of ['sounds', 'music'] as const)
   bindVolume(`${channel}-volume`, engine.audio.volumes[channel], (level) =>
     engine.audio.setVolume(channel, level),
   );
+engine.atTitle = true;
 const touch = new TouchControls(engine, $('touch-controls'));
 const title = new TitleGate(
   () => engine.audio.enter(),
   () => engine.audio.enabled,
   () => {
-    atTitle = false;
+    atTitle = engine.atTitle = false;
     syncIntro(1);
+    engine.gesture('wave');
     $('open-setup').focus({ preventScroll: true });
   },
 );
@@ -237,6 +239,7 @@ function showBests() {
 let selectedTrack = 0;
 const menuScreens = setupMenuScreens((screen) => {
   engine.showCraft = screen === 'setup';
+  if (screen === 'setup') engine.gesture('rev');
   if (screen === 'setup') showBests();
 });
 showChoice('course', selectedTrack);

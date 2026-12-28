@@ -17,7 +17,7 @@ it('parks settings users, predicts guest riding and confines it without race pro
   host.syncLobby(members, [1]);
   guest.syncLobby(members, [1]);
   const parked = { x: host.player.x, z: host.player.z };
-  const start = guest.player.z;
+  const start = guest.player.x;
   guest.onInput = (commands) => host.receiveInput(1, commands);
   host.onSnapshot = (state) => {
     const decoded = parseMessage(encodeMessage({ type: 'snapshot', race: 0, state }));
@@ -28,7 +28,7 @@ it('parks settings users, predicts guest riding and confines it without race pro
   for (let tick = 0; tick < 2400; tick++) {
     guest.step(drive);
     host.step(drive);
-    distance = Math.max(distance, guest.player.z - start);
+    distance = Math.max(distance, start - guest.player.x);
     for (const racer of [...host.racers, ...guest.racers]) {
       expect(Math.hypot(racer.x, racer.z)).toBeLessThanOrEqual(
         PRACTICE.practiceRadius! - 2 + 0.001,

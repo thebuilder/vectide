@@ -53,6 +53,8 @@ export class Room {
   private raceId = 0;
   private since = 0;
   private lastSnapshot = 0;
+  /** Asks the host once more, for a guest whose first call got no answer. */
+  private callAgain?: () => void;
 
   async open(host: boolean, name: string, code = '') {
     this.close();
@@ -78,13 +80,27 @@ export class Room {
       // v12 used a different discovery address. Probe it only if the current room is absent,
       // allowing its existing handshake to report the mismatch to an updated guest.
       const addresses = [`${ROOM_PREFIX}${this.code}`, `vectide-v12-${this.code}`];
-      const connect = () => {
-        const channel = peer.connect(addresses.shift()!, {
+      const call = (address: string) => {
+        const channel = peer.connect(address, {
           reliable: true,
           serialization: 'json',
           label: 'vectide-v1',
         });
         this.attach(channel, cleanName(name));
+      };
+      const hangUp = () => {
+        const failed = [...this.connections.values()];
+        this.connections.clear();
+        for (const connection of failed) connection.channel.close();
+      };
+      const connect = () => {
+        const address = addresses.shift()!;
+        call(address);
+        this.callAgain = () => {
+          this.callAgain = undefined;
+          hangUp();
+          call(address);
+        };
       };
       peer.on('open', () => {
         if (this.peer !== peer) return;
@@ -109,6 +125,12 @@ export class Room {
         if (this.peer !== peer) {
           channel.close();
           return;
+        }
+        // A guest who calls again never got through the first time.
+        const stale = this.connections.get(channel.peer);
+        if (host && stale && stale.slot === undefined) {
+          this.connections.delete(channel.peer);
+          stale.channel.close();
         }
         if (
           !host ||
@@ -146,20 +168,13 @@ export class Room {
           error.type === 'peer-unavailable' &&
           addresses.length
         ) {
-          const failed = [...this.connections.values()];
-          this.connections.clear();
-          for (const connection of failed) connection.channel.close();
+          hangUp();
           connect();
           return;
         }
-        // Signaling can fail while established WebRTC data channels remain healthy.
-        if (
-          this.phase !== 'connecting' &&
-          ['network', 'server-error', 'socket-error', 'socket-closed', 'unavailable-id'].includes(
-            error.type,
-          )
-        )
-          return;
+        // Once the room is open, an error concerns signaling or one racer's handshake. Neither may
+        // end it for the others: signaling reconnects, and dead connections are dropped by themselves.
+        if (this.phase !== 'connecting') return;
         const reasons: Record<string, string> = {
           'peer-unavailable':
             'Room not found. Check the code. If it is correct, reload both browsers and have the host create a new room.',
@@ -525,6 +540,11 @@ export class Room {
       this.close('The host stopped responding. Join a new room to race again.');
       return;
     }
+    // Later than the signaling server takes to report a missing room.
+    if (!this.host && this.phase === 'connecting' && this.callAgain)
+      for (const { channel, opened } of this.connections.values())
+        if (now - opened > 6500 && !channel.open && !channel.peerConnection?.remoteDescription)
+          this.callAgain();
     // Retry at the heartbeat cadence, preserving data channels during signaling outages.
     if (this.peer?.disconnected && !this.peer.destroyed) this.peer.reconnect();
     for (const connection of this.connections.values()) {
@@ -540,6 +560,7 @@ export class Room {
     clearInterval(this.timer);
     const peer = this.peer;
     this.peer = undefined;
+    this.callAgain = undefined;
     const connections = [...this.connections.values()];
     this.connections.clear();
     for (const connection of connections) connection.channel.close();
