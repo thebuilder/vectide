@@ -1407,7 +1407,7 @@ export class Engine {
       this.camera.position.lerp(desired, this.reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 2));
       this.camTarget.set(
         x + Math.sin(a) * lead,
-        p.y + (portrait ? -4.1 - lower : 1),
+        p.y + (portrait ? -3.7 - lower : 1),
         z + Math.cos(a) * lead,
       );
       this.frameMenu(dt);
