@@ -5,7 +5,7 @@ import { CALVING, calvingAt } from './calving';
 import { iceGLSL, noGlint } from './ice-shader';
 import type { Landform, Sluice } from './course-layout';
 import { diveSign, noiseGLSL } from './dam';
-import { clamp, seededRandom } from './math';
+import { clamp, seededRandom, swell } from './math';
 import { shoreDistance, shoreGLSL } from './shore';
 import { SLUICE_DRAFT } from './sluice';
 import type { Point, Track } from './tracks';
@@ -163,21 +163,6 @@ function paint(positions: number[], depths: number[], height: number, snow = 1) 
   return geometry;
 }
 
-/** Smooth random height for a place, between 0 and 1. */
-function swell(x: number, z: number, scale: number, salt: number) {
-  const hash = (i: number, k: number) => {
-      const n = Math.sin(i * 127.1 + k * 311.7 + salt * 74.7) * 43758.5453;
-      return n - Math.floor(n);
-    },
-    [u, v] = [x / scale, z / scale],
-    [i, k] = [Math.floor(u), Math.floor(v)],
-    [fu, fv] = [T.MathUtils.smoothstep(u - i, 0, 1), T.MathUtils.smoothstep(v - k, 0, 1)];
-  return T.MathUtils.lerp(
-    T.MathUtils.lerp(hash(i, k), hash(i + 1, k), fu),
-    T.MathUtils.lerp(hash(i, k + 1), hash(i + 1, k + 1), fu),
-    fv,
-  );
-}
 /** How high the surface is away from the edge. Pressure has pushed it up into low humps. */
 export function iceTop({ height, outline, x: cx, z: cz }: Landform, x: number, z: number) {
   const rough = 0.42 * swell(x, z, 30, 1) + 0.34 * swell(x, z, 12, 2);

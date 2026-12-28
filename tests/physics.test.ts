@@ -114,8 +114,10 @@ describe('fair racing', () => {
     expect(r.finished).toBe(true);
     // At racing pace Storm has the shortest open-water line.
     expect(r.laps[0]).toBeGreaterThan(track.id === 'storm' ? 40 : 45);
-    // Spillway and Ice Floes are several hundred meters longer than the others.
-    expect(r.laps[0]).toBeLessThan(['spillway', 'floes'].includes(track.id) ? 65 : 55);
+    // The newer courses are longer. Estuary Run makes up for it with one lap less.
+    expect(r.laps[0]).toBeLessThan(
+      track.id === 'estuary' ? 80 : ['spillway', 'floes'].includes(track.id) ? 65 : 55,
+    );
   });
 });
 

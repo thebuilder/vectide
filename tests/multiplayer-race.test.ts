@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { courseStyle } from '../src/game/course-style';
 import { aiInput, createRacer } from '../src/game/physics';
 import { TRACKS } from '../src/game/tracks';
 import { NetworkRace, interpolateRacer } from '../src/multiplayer/race';
@@ -61,43 +62,59 @@ describe('authoritative multiplayer simulation', () => {
     expect(Math.hypot(guest.player.x - racer.x, guest.player.z - racer.z)).toBeLessThan(1);
     expect(host.player.finished).toBe(false);
   });
-  it('finishes a full twelve-racer race with bounded wire snapshots', () => {
-    const host = new NetworkRace(TRACKS[0], members, 0, true);
-    host.running = true;
-    const sequences = Array(12).fill(0);
-    let largest = 0;
-    host.onSnapshot = (snapshot) => {
-      largest = Math.max(
-        largest,
-        new TextEncoder().encode(
-          JSON.stringify(encodeMessage({ type: 'snapshot', race: 1, state: snapshot })),
-        ).length,
+  it.each(
+    // One course with three laps and the one with two.
+    TRACKS.filter((track) => ['palms', 'estuary'].includes(track.id)),
+  )(
+    'finishes a full twelve-racer race with bounded wire snapshots on $name',
+    (track) => {
+      const host = new NetworkRace(track, members, 0, true);
+      host.running = true;
+      const sequences = Array(12).fill(0);
+      let largest = 0;
+      host.onSnapshot = (snapshot) => {
+        largest = Math.max(
+          largest,
+          new TextEncoder().encode(
+            JSON.stringify(encodeMessage({ type: 'snapshot', race: 1, state: snapshot })),
+          ).length,
+        );
+      };
+      for (let tick = 0; tick < 72000 && !host.racers.every((r) => r.finished); tick++) {
+        if (tick % 6 === 0)
+          for (const racer of host.racers.slice(1)) {
+            const input = aiInput(racer, host.track, host.racers, 'normal');
+            host.receiveInput(
+              racer.id,
+              Array.from({ length: 6 }, () => ({
+                seq: ++sequences[racer.id],
+                input,
+                reset: false,
+              })),
+            );
+          }
+        host.step(aiInput(host.player, host.track, host.racers, 'normal'));
+      }
+      expect(host.racers.every((r) => r.finished)).toBe(true);
+      expect(
+        host.racers.every(
+          (r) =>
+            r.laps.length === courseStyle(track.id).laps &&
+            r.finishTime > 120 &&
+            r.finishTime < 300,
+        ),
+      ).toBe(true);
+      expect(validSnapshot(host.snapshot())).toBe(true);
+      const decoded = parseMessage(
+        encodeMessage({ type: 'snapshot', race: 1, state: host.snapshot() }),
       );
-    };
-    for (let tick = 0; tick < 72000 && !host.racers.every((r) => r.finished); tick++) {
-      if (tick % 6 === 0)
-        for (const racer of host.racers.slice(1)) {
-          const input = aiInput(racer, host.track, host.racers, 'normal');
-          host.receiveInput(
-            racer.id,
-            Array.from({ length: 6 }, () => ({ seq: ++sequences[racer.id], input, reset: false })),
-          );
-        }
-      host.step(aiInput(host.player, host.track, host.racers, 'normal'));
-    }
-    expect(host.racers.every((r) => r.finished)).toBe(true);
-    expect(
-      host.racers.every((r) => r.laps.length === 3 && r.finishTime > 135 && r.finishTime < 300),
-    ).toBe(true);
-    expect(validSnapshot(host.snapshot())).toBe(true);
-    const decoded = parseMessage(
-      encodeMessage({ type: 'snapshot', race: 1, state: host.snapshot() }),
-    );
-    expect(decoded?.type).toBe('snapshot');
-    if (decoded?.type === 'snapshot')
-      expect(decoded.state.racers[0].finishTime).toBeCloseTo(host.player.finishTime, 3);
-    expect(largest).toBeLessThan(8000);
-  }, 30000);
+      expect(decoded?.type).toBe('snapshot');
+      if (decoded?.type === 'snapshot')
+        expect(decoded.state.racers[0].finishTime).toBeCloseTo(host.player.finishTime, 3);
+      expect(largest).toBeLessThan(8000);
+    },
+    30000,
+  );
 
   it('starts twelve unique racers on one grid and holds them for the shared countdown', () => {
     const host = new NetworkRace(TRACKS[0], members, 0, true);

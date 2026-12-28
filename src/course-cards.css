@@ -6,7 +6,7 @@
 }
 .courses {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
 }
 .courses ui-segmented-control-item {
@@ -172,8 +172,11 @@
     inset: 100% 0 -5px;
   }
 }
-/* Five cards side by side on a tablet leave little room for the names. */
+/* Six cards side by side on a tablet leave no room for the names. */
 @media (max-width: 900px) {
+  .courses {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   #race-setup .courses ui-segmented-control-item {
     padding: 12px;
   }
@@ -187,6 +190,7 @@
 }
 @media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
   .courses {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 6px;
   }
   .courses ui-segmented-control-item,

@@ -962,7 +962,7 @@ export class Engine {
           before,
           this.track,
           this.time,
-          { race: 3, trial: 1, school: Infinity }[this.mode],
+          { race: courseStyle(this.track.id).laps, trial: 1, school: Infinity }[this.mode],
         ) &&
         r.id === 0
       ) {

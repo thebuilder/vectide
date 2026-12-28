@@ -2,8 +2,11 @@ import * as T from 'three';
 import { finish, type Steps } from './steps';
 import type { World } from './visuals';
 
-/** Shared by every scan, because a compiled shader keeps the uniforms it was built with. */
-const scan = {
+/**
+ * Shared by every scan, because a compiled shader keeps the uniforms it was built with. Instanced
+ * plants use them to grow as the scan passes.
+ */
+export const scan = {
   uIntroEnabled: { value: 0 },
   uIntroRadius: { value: 0 },
   uIntroOrigin: { value: new T.Vector3(-180, -40, 140) },

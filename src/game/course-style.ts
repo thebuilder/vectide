@@ -6,6 +6,8 @@ export interface CourseStyle {
   sunlight: string;
   /** No sun or moon in the sky, so nothing outshines the aurora. */
   dark?: boolean;
+  /** The sun is up: no stars, bright flat clouds, and water that reflects a lighter sky. */
+  day?: boolean;
   /** Color of the light on craft and scenery, for a course without a warm sun. */
   keyLight?: string;
   /** Second color of the music trace on the horizon. */
@@ -15,12 +17,22 @@ export interface CourseStyle {
   /** Color of the mountains. Without one the skyline is a city. */
   ridge?: number;
   /** What the walls and islands are made of. */
-  docks: 'cargo' | 'concrete' | 'ice';
+  docks: 'cargo' | 'concrete' | 'ice' | 'marsh';
   rain: boolean;
   showpieces: (
-    'dolphins' | 'dragon' | 'boat' | 'waterspout' | 'lightning' | 'dam' | 'glacier' | 'aurora'
+    | 'dolphins'
+    | 'dragon'
+    | 'boat'
+    | 'waterspout'
+    | 'lightning'
+    | 'dam'
+    | 'glacier'
+    | 'aurora'
+    | 'starlings'
   )[];
   song: { name: string; url: string };
+  /** Laps in a race, so every race takes about as long. */
+  laps: number;
   /** Pickup rows as fractions of the lap, how many lanes each has, and the meters between them. */
   pickups: { rows: number[]; lanes: number; spacing: number; wideRows: number[] };
   /** Share of the lap where the wildlife waits and where the landmark stands. */
@@ -40,6 +52,7 @@ const PORT: CourseStyle = {
   rain: false,
   showpieces: ['dragon'],
   song: { name: 'Neon Slipway', url: '/music/apex-runner.mp3' },
+  laps: 3,
   pickups: { rows: [0.13, 0.3, 0.5, 0.71, 0.96], lanes: 3, spacing: 5, wideRows: [2] },
   wildlife: 0.22,
   landmark: 0.46,
@@ -90,7 +103,7 @@ const STYLES: Record<string, CourseStyle> = {
     ridge: 0x2a2a30,
     docks: 'concrete',
     showpieces: ['dam'],
-    song: { name: 'Crimson Slipstream', url: '/music/crimson-slipstream.mp3' },
+    song: { name: 'Head of Water', url: '/music/head-of-water.mp3' },
     pickups: {
       rows: [0.26, 0.475, 0.61, 0.765, 0.9],
       lanes: 3,
@@ -116,6 +129,23 @@ const STYLES: Record<string, CourseStyle> = {
       spacing: 5,
       wideRows: [3, 4],
     },
+    records: 'v1',
+  },
+  estuary: {
+    ...PORT,
+    corona: '#ff7a3d',
+    disc: '#ffe08a',
+    sunlight: '#ffb25e',
+    day: true,
+    keyLight: '#ffb27a',
+    echo: '#ff7a6b',
+    skyline: 15,
+    ridge: 0x2b3a5c,
+    docks: 'marsh',
+    showpieces: ['starlings'],
+    song: { name: 'Daybreak Tide', url: '/music/daybreak-tide.mp3' },
+    laps: 2,
+    pickups: { rows: [0.06, 0.24, 0.45, 0.63, 0.86], lanes: 3, spacing: 5, wideRows: [] },
     records: 'v1',
   },
   school: {

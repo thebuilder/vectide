@@ -16,7 +16,14 @@ test('a cup rides every course in turn and ends on the final standings', async (
   await page.locator('#mode [value="cup"]').click();
   await expect(page.locator('#start')).toHaveAccessibleName('START CUP');
   await page.locator('#start').click();
-  for (const [round, id] of ['palms', 'harbor', 'storm', 'spillway', 'floes'].entries()) {
+  for (const [round, id] of [
+    'palms',
+    'harbor',
+    'storm',
+    'spillway',
+    'floes',
+    'estuary',
+  ].entries()) {
     await page.waitForFunction((id) => {
       const s = (window as any).__vectide;
       return s.track.id === id && s.state === 'racing';
@@ -29,9 +36,9 @@ test('a cup rides every course in turn and ends on the final standings', async (
     });
     await expect(page.locator('#results')).toBeVisible();
     await expect(page.locator('#race-results li').first()).toContainText('10');
-    if (round < 4) await expect(page.locator('#again')).toContainText('NEXT');
+    if (round < 5) await expect(page.locator('#again')).toContainText('NEXT');
     await page.locator('#again').click();
   }
   await expect(page.locator('#race-results li')).toHaveCount(6);
-  await expect(page.locator('#race-results li').first()).toContainText('50');
+  await expect(page.locator('#race-results li').first()).toContainText('60');
 });

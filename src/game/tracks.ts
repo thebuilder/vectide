@@ -7,6 +7,7 @@ import {
   type Sluice,
 } from './course-layout';
 import type { WaveZone } from './water';
+import type { Current } from './current';
 import { courseStyle } from './course-style';
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { createShoreField, type ShoreField } from './shore';
@@ -53,6 +54,8 @@ export interface Track {
   land: Landform[];
   /** Low gates that only a diving craft fits under. */
   sluices?: Sluice[];
+  /** Moving water that carries a craft along. */
+  currents?: Current[];
   length: number;
   turnSigns?: CourseTurnSign[];
 }
@@ -116,6 +119,18 @@ const definitions = [
     horizon: '#12384a',
     water: '#0a3040',
     wave: 1,
+  },
+  {
+    id: 'estuary',
+    name: 'ESTUARY RUN',
+    subtitle: 'First light on the tide',
+    description:
+      'The fastest course. Ride the current out under the bridge and the tide back in, over long low water between salt marshes.',
+    accent: '#ffd98a',
+    sky: '#0b3f63',
+    horizon: '#ff8a3c',
+    water: '#075a72',
+    wave: 0.9,
   },
 ];
 export const TRACKS: Track[] = definitions.map((d) => {
@@ -229,6 +244,7 @@ export const TRACKS: Track[] = definitions.map((d) => {
     land: layout.land,
     turnSigns: layout.turnSigns,
     sluices: 'sluices' in layout ? layout.sluices : undefined,
+    currents: 'currents' in layout ? layout.currents : undefined,
     landmark,
     dolphin: at(wildlife),
     obstacles: landmarkObstacles(d.id, landmark),

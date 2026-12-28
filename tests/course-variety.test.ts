@@ -44,8 +44,9 @@ it.each(TRACKS)('faces checkpoints toward the local riding line on $name', (trac
   for (const gate of track.gates) {
     const approach =
       track.points[(gate.routeIndex! - 18 + track.points.length) % track.points.length];
-    const dx = gate.x - approach.x,
-      dz = gate.z - approach.z;
+    const line = track.points[gate.routeIndex!],
+      dx = line.x - approach.x,
+      dz = line.z - approach.z;
     // The powerhouse gate also covers the sluice, so it faces the way home and not the wider bend.
     expect((dx * gate.tx + dz * gate.tz) / Math.hypot(dx, dz), gate.name).toBeGreaterThan(
       gate.name === 'Powerhouse turn' ? 0.6 : 0.8,

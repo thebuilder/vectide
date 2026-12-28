@@ -8,6 +8,7 @@ import { MusicWater, musicWaterGLSL } from './music-water';
 import { MAX_WATER_PULSES, pulseGLSL, pulseUniformsGLSL } from './water-pulses';
 import { waterGLSL, waterHeight, type WaterProfile } from './water';
 import { sunDirection } from './sky';
+import { currentWater, flowGLSL } from './current-water';
 import { damWater } from './dam';
 import { breakerGLSL, shoreGLSL } from './shore';
 
@@ -21,11 +22,14 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
     dam =
       field && courseStyle(track.id).showpieces.includes('dam')
         ? damWater(track, field)
-        : undefined;
+        : undefined,
+    // Where a current runs, these two numbers are its speed along x and z.
+    flows = field && track.currents ? currentWater(track.currents, field) : undefined,
+    extra = dam ?? flows;
   for (let i = 0; i < cells; i++) {
     grid[i * 4] = field ? field.distance[i] : 32;
     grid[i * 4 + 1] = field ? field.wall[i] : 0;
-    if (dam) grid.set([dam[i * 2], dam[i * 2 + 1]], i * 4 + 2);
+    if (extra) grid.set([extra[i * 2], extra[i * 2 + 1]], i * 4 + 2);
   }
   const shore = new T.DataTexture(
     grid,
@@ -191,7 +195,7 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
         float shoal=(1.-smoothstep(0.,18.,vShore))*(.55+.45*broadNoise);
         vec3 color=mix(deep,vec3(.004,.158,.17),crest*.44+shoal*.48);
         color*=.82+.37*broadNoise+1.25*normal.x;
-        vec3 reflection=mix(horizon*.62,vec3(.018,.056,.117),smoothstep(.015,.38,ray.y));
+        vec3 reflection=mix(horizon*.62,${style.day ? 'vec3(.012,.12,.17)' : 'vec3(.018,.056,.117)'},smoothstep(.015,.38,ray.y));
         ${aurora ? 'reflection+=auroraLight(normalize(vec3(ray.x,abs(ray.y)+.02,ray.z)))*.95;' : ''}
         color=mix(color,reflection,.15+.58*fresnel);
         color+=vec3(.025,.092,.098)*smoothstep(.06,.17,slope.y+.48*slope.x)*(.4+.6*crest);
@@ -263,17 +267,7 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
             color=mix(color,vec3(.21,.43,.44)+sunTint*.05,cover*.56);
           }
         }
-        if(vDam.y>.01) {
-          // Under the falls and over the turbine outlets the water boils white.
-          vec2 churn=vWorld.xz+vec2(noise(vWorld.xz*.35+uTime*.8),noise(vWorld.xz*.35-uTime*.7))*2.6;
-          float boil=noise(churn*.42+vec2(0.,-uTime*.55))*.5+noise(churn*1.3+uTime*.7)*.3+noise(churn*4.1)*.2;
-          float cover=smoothstep(.68-vDam.y*.6,.94-vDam.y*.5,boil+vDam.y*.16)*smoothstep(0.,.25,vDam.y);
-          color=mix(color,vec3(.36,.56,.57),cover*(.45+.4*vDam.y));
-        }
-        if(vDam.x>.01) {
-          float shine=.5+.5*noise(vWorld.xz*vec2(1.1,1.1)+vec2(uTime*.6,-uTime*.45));
-          color+=vec3(1.,.5,.17)*vDam.x*(.1+.42*pow(shine,3.)*(.4+.6*normal.y))*(.7+.6*fresnel);
-        }
+        ${flows ? flowGLSL : churnGLSL}
         color=mix(color,seaHaze(horizon,distanceToCamera),1.-exp(-distanceToCamera*.0008));
         // Music gently catches the existing sun glints and breaking foam, leaving the sea's color steady.
         float nearField=1.-smoothstep(65.,135.,distanceToCamera);
@@ -413,6 +407,20 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
   material.addEventListener('dispose', () => shore.dispose());
   return material;
 }
+
+/** Churned water below the dam, and its lamps on the surface. */
+const churnGLSL = `
+        if(vDam.y>.01) {
+          // Under the falls and over the turbine outlets the water boils white.
+          vec2 churn=vWorld.xz+vec2(noise(vWorld.xz*.35+uTime*.8),noise(vWorld.xz*.35-uTime*.7))*2.6;
+          float boil=noise(churn*.42+vec2(0.,-uTime*.55))*.5+noise(churn*1.3+uTime*.7)*.3+noise(churn*4.1)*.2;
+          float cover=smoothstep(.68-vDam.y*.6,.94-vDam.y*.5,boil+vDam.y*.16)*smoothstep(0.,.25,vDam.y);
+          color=mix(color,vec3(.36,.56,.57),cover*(.45+.4*vDam.y));
+        }
+        if(vDam.x>.01) {
+          float shine=.5+.5*noise(vWorld.xz*vec2(1.1,1.1)+vec2(uTime*.6,-uTime*.45));
+          color+=vec3(1.,.5,.17)*vDam.x*(.1+.42*pow(shine,3.)*(.4+.6*normal.y))*(.7+.6*fresnel);
+        }`;
 
 /** Sea color at the horizon, shared by the detailed patch and the plane beyond it. */
 export const seaHazeGLSL = `
