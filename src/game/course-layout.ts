@@ -514,15 +514,6 @@ export const COURSE_LAYOUTS = {
         direction: 'right',
         back: true,
       },
-      // For riders halfway around, who would otherwise look for the way on straight ahead.
-      {
-        name: 'Ice wall board',
-        at: [80, -140],
-        facing: [-1, 0],
-        direction: 'right',
-        baseHeight: 6,
-        width: 18,
-      },
       {
         name: 'Second hairpin board',
         at: [70, 88],

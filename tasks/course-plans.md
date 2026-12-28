@@ -71,7 +71,7 @@ A glacier lagoon under an aurora. Three hairpins between flat floes, then open s
 **Built.** The map and the numbers show the finished course.
 
 - 1250 m lap, 52 s for a rival riding alone on normal, 57 s on easy. In a race, 49 to 51 s. 77 / 92 / 95 km/h on normal.
-- The first hairpin used to face open water, with the third hairpin's board straight ahead, so it read as a plain right turn. A wall of ice now closes that side, and the boards at the hairpins show a U-turn.
+- The first hairpin used to face open water, with the third hairpin's board straight ahead, so it read as a plain right turn. A wall of ice now closes that side, and the boards at the hairpins show a U-turn. Signs of other legs are in plain view here, so every sign is lit only for riders on the way to its own bend.
 - The floes join at the ends, so no hairpin can be skipped. The Needle gate is 24 m, the narrowest in the game.
 - The swell is 62 m between crests, twice as long as anywhere else. It lifts you slowly and hides the next gate in the trough.
 - One ramp where the course leaves the open water, 1.5 to 1.8 s, for a flip that sets up the return leg.

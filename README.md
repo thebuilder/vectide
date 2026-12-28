@@ -264,7 +264,9 @@ The effects in `public/sounds` were generated with ElevenLabs, then trimmed, lev
 | `landing.mp3` | `POderK7OGvvGKYOm5DBv` |
 | `torpedo.mp3` | `3mychrSEQqc0gZrBlxZn` |
 | `mine.mp3`    | `XhJt6L0Um81vVAsThAzh` |
-| `boost.mp3`   | `Wsmeb6atCTHpSMgf4rGA` |
+| `boost.mp3`   | `I57tYEGJXCN8hCn5wqwN` |
+| `thrust.mp3`  | `n2AKdzTnSxyOVVKInrLS` |
+| `surface.mp3` | `CUIGgrSarISuZ0EreZGF` |
 | `wave.mp3`    | `76xE7Yvk83630IyMmiR8` |
 | `dolphin.mp3` | `kmDwOruDOcjoGWdAdgpy` |
 | `knock.mp3`   | `eBVCNsuJJq8BL9PGxBf7` |

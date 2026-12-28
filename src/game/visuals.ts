@@ -224,7 +224,7 @@ export function* worldSteps(track: Track): Steps<World> {
   };
   turbines.push(...(yield* terrainSteps(group, track)));
   yield;
-  addCourseGuidance(group, track);
+  const guidance = addCourseGuidance(group, track);
   yield;
   // Skyline and angular mountains frame the course, well beyond the racing water.
   const { skyline: skylineCount, ridge: ridgeColor, showpieces, day } = courseStyle(track.id);
@@ -356,7 +356,15 @@ export function* worldSteps(track: Track): Steps<World> {
   const afloat = () => floats.flatMap((gate, i) => (gates[i].visible ? gate.floats : []));
   yield;
   batchStatic(ramps, []);
-  yield* batchSteps(group, [water, ramps, ...gates, ...turbines, ...moving, musicVisuals.group]);
+  yield* batchSteps(group, [
+    water,
+    ramps,
+    ...gates,
+    ...turbines,
+    ...moving,
+    ...guidance.lights,
+    musicVisuals.group,
+  ]);
   if (dolphins) group.add(dolphins.waterEffects);
   const pulseMaterials = new Map<T.MeshStandardMaterial, number>();
   const outlines = new Map<T.LineBasicMaterial, { color: T.Color; opacity: number }>();
@@ -416,6 +424,7 @@ export function* worldSteps(track: Track): Steps<World> {
       waterMaterial.uniforms.uMusic.value.set(bands.low, bands.mid, bands.high);
       dolphins?.update(t, player, racers, surface);
       dragon?.update(t, player, bands, music, reducedMotion);
+      if (player) guidance.update(player);
       boat?.update(t);
       dam?.update(t, reducedMotion);
       glacier?.update(t, player, surface, racers, reducedMotion);

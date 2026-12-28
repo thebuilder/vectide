@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
-import { Group, Mesh, Raycaster, Vector3 } from 'three';
-import { addCourseGuidance } from '../src/game/course-guidance';
+import { Group, Mesh, Object3D, Raycaster, Vector3 } from 'three';
+import { addCourseGuidance, signPoint } from '../src/game/course-guidance';
+import { createRacer } from '../src/game/physics';
 import { addTerrain } from '../src/game/terrain-visuals';
 import { TRACKS } from '../src/game/tracks';
+import { createWorld } from '../src/game/visuals';
 
 it('keeps harbor docks free of offshore wind turbines', () => {
   expect(addTerrain(new Group(), TRACKS[1])).toHaveLength(0);
@@ -72,7 +74,7 @@ for (const [index, gateName, boardName] of [
   });
 }
 
-it('shows only ice and a sign straight ahead after the first hairpin', () => {
+it('shows only ice straight ahead after the first hairpin', () => {
   const track = TRACKS[4],
     world = new Group();
   addTerrain(world, track);
@@ -94,6 +96,55 @@ it('shows only ice and a sign straight ahead after the first hairpin', () => {
     ).not.toEqual([]);
   }
   expect(new Vector3(1, 0, 0).dot(new Vector3(gate.tx, 0, gate.tz))).toBeGreaterThan(0.9);
+});
+
+it.each(TRACKS)('lights only the signs of the bend ahead on $name', (track) => {
+  const world = new Group(),
+    guidance = addCourseGuidance(world, track),
+    lit = (name: string) => world.getObjectByName(name)!.getObjectByName('Arrows')!.visible,
+    n = track.points.length;
+  for (const sign of track.turnSigns ?? []) {
+    const at = signPoint(sign, track);
+    for (const [metres, shown] of [
+      [-250, true],
+      [-60, true],
+      [0, true],
+      [40, false],
+      [track.length / 2, false],
+    ] as const) {
+      const index = (at + Math.round((metres / track.length) * n) + n) % n,
+        next = track.gates.findIndex((gate) => gate.routeIndex! > index);
+      guidance.update({ ...track.points[index], nextGate: Math.max(0, next) });
+      expect(lit(sign.name), `${sign.name} at ${metres} m`).toBe(shown);
+    }
+  }
+});
+
+it('keeps the arrows out of the merged scenery, so they really go dark', () => {
+  const track = TRACKS[4],
+    world = createWorld(track),
+    signs: Object3D[] = [];
+  world.update(0, { ...createRacer(track, 0), x: 0, z: -20, nextGate: 1 });
+  world.group.traverse((object) => void (object.name === 'Arrows' && signs.push(object)));
+  expect(signs).toHaveLength(track.turnSigns!.length);
+  for (const sign of signs) expect(sign.children.length).toBeGreaterThan(0);
+  expect(signs.filter((sign) => sign.visible)).toHaveLength(1);
+  world.dispose();
+});
+
+it('never shows a right turn on the way to the left hairpin on Ice Floes', () => {
+  const track = TRACKS[4],
+    world = new Group(),
+    guidance = addCourseGuidance(world, track);
+  const lit = (x: number, z: number, nextGate: number) => {
+    guidance.update({ x, z, nextGate });
+    return track
+      .turnSigns!.map((sign) => sign.name)
+      .filter((name) => world.getObjectByName(name)!.getObjectByName('Arrows')!.visible);
+  };
+  expect(lit(0, -20, 1)).toEqual(['First hairpin board']);
+  expect(lit(56, -40, 3)).toEqual(['Second hairpin board']);
+  expect(lit(112, -40, 4)).toEqual(['Third hairpin board']);
 });
 
 it('keeps every next Storm checkpoint ahead and unobscured by terrain', () => {

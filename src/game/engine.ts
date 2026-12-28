@@ -21,6 +21,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { missedGate } from './off-course';
 import { checkpointDistance, nearestPoint, TRACKS, type Track } from './tracks';
 import {
   aiInput,
@@ -867,7 +868,7 @@ export class Engine {
         this.track,
       ),
       speed: Math.hypot(p.vx, p.vz) * 3.6,
-      missed: !this.track.practiceRadius && (p.x - g.x) * g.tx + (p.z - g.z) * g.tz > 12,
+      missed: missedGate(this.track, p),
       fps: this.fps,
       gap: this.time < this.gap.until ? this.gap.seconds : undefined,
       ghost: this.ghostCraft?.object.visible ? this.ghostCraft.racer : undefined,
@@ -1041,7 +1042,7 @@ export class Engine {
     const lifted =
       this.state === 'paused' ? this.lifted : live && this.spout.holds(p, this.visualTime);
     if (lifted && !this.lifted) {
-      this.audio.dolphin('breach', 0);
+      this.audio.leap(1);
       this.shake.hit(0.6);
     }
     this.lifted = lifted;
@@ -1293,6 +1294,7 @@ export class Engine {
       ['racing', 'finished', 'freeride'].includes(this.state) && p.recovery.phase === 'riding',
       p.onRamp ? 0 : p.wet,
       p.boost > 0 ? p.boostPower - 1 : p.tow * 0.4,
+      p.boost > 0 ? p.boostPower - 1 : 0,
     );
     this.intro?.update(dt);
     this.scan?.update(dt);

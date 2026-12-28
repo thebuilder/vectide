@@ -216,6 +216,7 @@ export class RaceAudio {
         const buffer = this.samples.get(name)!;
         if (name === 'engine') engine.useMotor(buffer);
         if (name === 'wash') engine.useWash(buffer);
+        if (name === 'thrust') engine.useThrust(buffer);
         if (name === 'storm') this.weather = new SampleLoop(context, soundsGain, buffer);
       });
     }
@@ -224,8 +225,9 @@ export class RaceAudio {
     this.syncVolumes();
     await this.play();
   }
-  update(speed: number, throttle: number, active: boolean, contact = 1, boost = 0) {
-    this.engine?.update(speed, throttle, this.enabled && !this.suspended && active, contact, boost);
+  update(speed: number, throttle: number, active: boolean, contact = 1, boost = 0, thrust = 0) {
+    const on = this.enabled && !this.suspended && active;
+    this.engine?.update(speed, throttle, on, contact, boost, thrust);
   }
   /** Muffles the mix while the rider's head is under water. */
   submerge(under: boolean) {

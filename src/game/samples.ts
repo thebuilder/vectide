@@ -12,6 +12,8 @@ export const SAMPLES = [
   'knock',
   'dolphin',
   'breach',
+  'surface',
+  'thrust',
   'thunder',
   'calving',
 ] as const;
