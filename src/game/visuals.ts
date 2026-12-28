@@ -23,7 +23,7 @@ import { createCargoBoat } from './cargo-boat';
 import { createLightDragon } from './light-dragon';
 import { createLightning } from './lightning';
 import { SPOUT_START } from './spout';
-import { createWaterspout } from './waterspout';
+import { createWaterspout, SpoutTrail } from './waterspout';
 import { bareRamp } from './bare-ramp';
 import { createRampDeck } from './ramp-deck';
 import { createSky } from './sky';
@@ -352,7 +352,9 @@ export function* worldSteps(track: Track): Steps<World> {
   const dolphins = showpieces.includes('dolphins') ? createDolphins(track) : undefined;
   const dragon = showpieces.includes('dragon') ? createLightDragon(track) : undefined;
   const boat = showpieces.includes('boat') ? createCargoBoat(track) : undefined;
-  const spout = showpieces.includes('waterspout') ? createWaterspout(track) : undefined;
+  const spout = showpieces.includes('waterspout') ? createWaterspout(track) : undefined,
+    trail = new SpoutTrail();
+  if (spout) waterMaterial.uniforms.uSpout.value = trail.points;
   const lightning = showpieces.includes('lightning') ? createLightning() : undefined;
   const dam = showpieces.includes('dam') ? createDam(track) : undefined;
   const glacier = showpieces.includes('glacier') ? createGlacier(track, waterMaterial) : undefined;
@@ -449,6 +451,7 @@ export function* worldSteps(track: Track): Steps<World> {
         sky.material.uniforms.flash.value.set(x - player.x, y + 110, z - player.z, flash);
       }
       spout?.update(t, spoutAt, flash, reducedMotion);
+      if (spout) trail.update(t, spoutAt);
       waterMaterial.uniforms.uTime.value = t;
       water.position.x = Math.floor(eye.x / CELL) * CELL;
       water.position.z = Math.floor(eye.z / CELL) * CELL;

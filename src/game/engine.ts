@@ -48,6 +48,7 @@ import { VoxelSpray } from './spray';
 import { rivalDrive, rivalEffort } from './rival-pace';
 import { launch, LaunchTimer, rivalLaunch } from './launch';
 import { stepTows } from './slipstream';
+import { overSluice } from './sluice';
 import { Spout } from './spout';
 import { AirStream } from './air-stream';
 import { Shields } from './shields';
@@ -1077,7 +1078,14 @@ export class Engine {
             ? this.school.coachInput(r, this.player)
             : this.localSpout.dodge(
                 r,
-                aiInput(r, this.track, this.racers, this.difficulty, effort),
+                aiInput(
+                  r,
+                  this.track,
+                  this.racers,
+                  this.difficulty,
+                  effort,
+                  this.items.aim(r, this.racers),
+                ),
                 this.difficulty,
               );
       const held = r.item;
@@ -1471,6 +1479,10 @@ export class Engine {
       this.camera.updateProjectionMatrix();
     }
     this.cameraAnchor.set(p.x, p.y, p.z);
+    // For this frame only, like the kick below, so the chase does not add it up.
+    const lift =
+      this.state === 'flyover' ? 0 : overSluice(this.camera.position, this.track.sluices);
+    this.camera.position.y += lift;
     this.camera.lookAt(this.camTarget);
     this.feedback(p, dt);
     this.audio.submerge(
@@ -1509,7 +1521,7 @@ export class Engine {
     this.composer.render();
     // The kick is for this frame only. Leaving it in place would feed it back into the chase view.
     this.camera.position.x -= this.kick.x;
-    this.camera.position.y -= this.kick.y;
+    this.camera.position.y -= this.kick.y + lift;
     this.camera.position.z -= this.kick.z;
     this.onRender();
     this.hudElapsed += real;

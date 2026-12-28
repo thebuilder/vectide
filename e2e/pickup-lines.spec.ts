@@ -49,7 +49,7 @@ test('collects all Storm rows on a rendered checkpoint-to-checkpoint lap', async
   });
   await page.waitForFunction(() => {
     const e = (window as any).__testEngine;
-    const row = e.items.boxes[1];
+    const row = e.items.boxes[4];
     return e.player.nextGate === 2 && Math.hypot(e.player.x - row.x, e.player.z - row.z) < 35;
   });
   await page.screenshot({ path: 'artifacts/storm-pickups-direct-line.png' });

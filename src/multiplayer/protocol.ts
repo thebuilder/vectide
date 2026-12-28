@@ -4,6 +4,7 @@ import {
   ITEM_REVEAL_SECONDS,
   SHIELD_SECONDS,
   MAX_EFFECTS,
+  RESPAWN,
   type PickupState,
 } from '../game/pickups';
 import { FLYOVER } from '../game/flyover';
@@ -13,7 +14,7 @@ import { TRACKS } from '../game/tracks';
 
 export const MAX_RACERS = 12;
 // Course geometry and handling must match on host and predicting clients.
-export const VERSION = 40;
+export const VERSION = 41;
 // Discovery must survive protocol updates so the join handshake can explain mismatches.
 // Keep the deployed v13 address for compatibility; do not bump this with VERSION.
 export const ROOM_PREFIX = 'vectide-v13-';
@@ -172,7 +173,7 @@ export function validItems(value: unknown): value is PickupState {
     record(value) &&
     Array.isArray(value.cooldowns) &&
     PICKUP_COUNTS.includes(value.cooldowns.length) &&
-    value.cooldowns.every((t) => finite(t, 0, 7)) &&
+    value.cooldowns.every((t) => finite(t, 0, RESPAWN)) &&
     Array.isArray(value.effects) &&
     value.effects.length <= MAX_EFFECTS &&
     value.effects.every(
@@ -228,6 +229,7 @@ export function validSnapshot(value: unknown): value is RaceSnapshot {
         finite(r.boost, 0, 4) &&
         finite(r.boostPower, 1, 2.8) &&
         finite(r.tow, 0, 1) &&
+        finite(r.glide, 0, 1) &&
         finite(r.shield, 0, SHIELD_SECONDS) &&
         integer(r.nextGate, 0, maxGateIndex) &&
         integer(r.lap, 0, 4) &&

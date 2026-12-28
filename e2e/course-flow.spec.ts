@@ -48,7 +48,7 @@ for (const course of [
       requestAnimationFrame(inspect);
       return { gates: e.track.gates.length, pickups: e.items.boxes.length };
     });
-    expect(setup).toEqual({ gates: course.gates, pickups: course.id === 'palms' ? 25 : 15 });
+    expect(setup).toEqual({ gates: course.gates, pickups: course.id === 'palms' ? 24 : 15 });
     for (const [index, name] of course.views.entries()) {
       await page.waitForFunction(
         (name) => {

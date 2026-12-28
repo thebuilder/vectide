@@ -199,8 +199,8 @@ test('the main menu keeps its sound switch with the other buttons', async ({ pag
 test('course cards show the best lap for the chosen mode and pickups', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => {
-    localStorage.setItem('vectide:best:v17:harbor:race-v2:pickups', '39.583');
-    localStorage.setItem('vectide:best:v17:harbor:trial', '41.2');
+    localStorage.setItem('vectide:best:v18:harbor:race-v2:pickups', '39.583');
+    localStorage.setItem('vectide:best:v18:harbor:trial', '41.2');
   });
   await openGame(page);
   await page.locator('#open-setup').click();

@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest';
 import { nearestPoint, TRACKS } from '../src/game/tracks';
+import { calvingWave } from '../src/game/calving';
 import { createRacer, stepRacer, updateProgress } from '../src/game/physics';
 import { waterHeight } from '../src/game/water';
 it.each(TRACKS)('ramps lead naturally toward a later route checkpoint on $name', (track) => {
@@ -90,5 +91,20 @@ it('leaves each straight ramp quickly and settles before reaching the next one',
     expect(deckTime).toBeLessThan(0.7);
     expect(landed).toBe(true);
     expect(Math.hypot(r.x - ramp.x, r.z - ramp.z)).toBeLessThan(80);
+  }
+});
+
+it.each(TRACKS)('keeps every jump on $name above the waves', (track) => {
+  for (const ramp of track.ramps) {
+    const lip = {
+      x: ramp.x + (ramp.tx * ramp.length) / 2,
+      z: ramp.z + (ramp.tz * ramp.length) / 2,
+    };
+    let highest = -Infinity;
+    for (let t = 0; t < 120; t += 0.25) {
+      const pulses = track.id === 'floes' ? [calvingWave(t)] : [];
+      highest = Math.max(highest, waterHeight(lip.x, lip.z, t, { ...track, pulses, pulseTime: t }));
+    }
+    expect(ramp.baseHeight + ramp.height - highest).toBeGreaterThan(0.6);
   }
 });

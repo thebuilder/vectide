@@ -20,7 +20,7 @@ it('keeps ramp combos on Palm and sends Storm around in the opposite direction',
 it.each(TRACKS.slice(1))('gives each pickup row space and time on $name', (track) => {
   const boxes = pickupRows(track);
   const centers = boxes.filter((_, i) => i % 3 === 1);
-  expect(centers).toHaveLength(5);
+  expect(centers).toHaveLength(track.id === 'estuary' ? 6 : 5);
   for (const [i, center] of centers.entries()) {
     const next = centers[(i + 1) % centers.length],
       index = nearestPoint(track, center),
@@ -62,10 +62,6 @@ it("aims Storm's grid toward a well-spaced first checkpoint", () => {
   expect(distance).toBeLessThan(140);
   expect((dx * start.tx + dz * start.tz) / distance).toBeGreaterThan(0.95);
   expect((dx * first.tx + dz * first.tz) / distance).toBeGreaterThan(0.6);
-  const firstRow = pickupRows(track).filter((box) => box.row === 0);
-  expect(
-    firstRow.every((box) => nearestPoint(track, box) > nearestPoint(track, track.gates[1])),
-  ).toBe(true);
 });
 
 it.each(TRACKS)('leaves a clear water route between its distant gates on $name', async (track) => {

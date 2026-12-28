@@ -7,6 +7,8 @@ import { createRecoveryState, stepRecovery, type RecoveryState } from './recover
 import { hullPoints, polygonContact } from './hull-contact';
 import { deflect, spin } from './deflection';
 import { TOW_RELIEF, towFrom } from './slipstream';
+import { GLIDE_RELIEF, stepGlide } from './glide';
+import { laneFor, lanePoint } from './rival-lanes';
 import { aiStunt } from './ai-stunts';
 import { rivalDrive } from './rival-pace';
 import { collideTerrain } from './terrain-collision';
@@ -21,6 +23,7 @@ import {
   routePoint,
   type Track,
   type Gate,
+  type Point,
 } from './tracks';
 export interface Input {
   throttle: number;
@@ -41,6 +44,8 @@ export interface Racer {
   boostPower: number;
   /** How far this craft is into a rival's slipstream, from 0 to 1. */
   tow: number;
+  /** Speed gained by riding clean and straight at full throttle, from 0 to 1. */
+  glide: number;
   launched: boolean;
   /** Seconds left of a shield that takes the next hit. */
   shield: number;
@@ -97,6 +102,7 @@ export function createRacer(track: Track, id: number, gridSlot = id): Racer {
     boost: 0,
     boostPower: 1,
     tow: 0,
+    glide: 0,
     launched: false,
     shield: 0,
     name: ['YOU', 'NOVA', 'ECHO', 'FLUX', 'ONYX', 'SOL'][id],
@@ -269,13 +275,14 @@ export function stepRacer(
   r.pitch = clamp(r.pitch + r.pitchVelocity * dt, -1.15, 1.15);
   r.roll = clamp(r.roll + r.rollVelocity * dt, -0.9, 0.9);
   const grip = r.onRamp ? 0.55 : r.wet;
-  r.yaw +=
+  const turnRate =
     r.steer *
     (1.13 + Math.abs(r.body.side) * 0.1) *
     clamp(speed / 7, 0, 1) *
     handling.steering *
-    grip *
-    dt;
+    grip;
+  r.yaw += turnRate * dt;
+  stepGlide(r, input, speed, turnRate, dt);
   // Knocks from walls, rivals and explosions. Water stops the spin; air barely slows it.
   r.yaw += r.yawVelocity * dt;
   r.yawVelocity *= Math.exp(-dt * (r.wet > 0 || r.onRamp ? 5 : 1.2));
@@ -287,8 +294,9 @@ export function stepRacer(
   // full-throttle equilibrium stays at 26.5 m/s, independent of contact.
   const response = 1 - 0.42 * clamp((Math.abs(forward) - 10) / 14, 0, 1);
   const thrust = input.throttle * 21 * power * response * grip;
-  // A boost already runs faster than any wake, so the two do not add up.
-  const relief = r.boost > 0 ? 1 : 1 - TOW_RELIEF * r.tow;
+  // A boost already runs faster than any wake, so the two do not add up. A wake still pulls a
+  // gliding craft past the one ahead, or straights would have no passing.
+  const relief = r.boost > 0 ? 1 : 1 - TOW_RELIEF * r.tow - GLIDE_RELIEF * r.glide;
   const drag =
     (0.03 * forward * Math.abs(forward) * relief * (0.15 + (response - 0.15) * input.throttle) +
       input.brake * forward * handling.braking +
@@ -518,7 +526,7 @@ export function raceProgress(r: Racer, track: Track): number {
 }
 
 /** Ties share a position, matching the number shown in the race HUD. */
-export function racePosition(player: Racer, racers: Racer[], track: Track): number {
+export function racePosition(player: Racer, racers: readonly Racer[], track: Track): number {
   return (
     1 +
     racers.filter(
@@ -541,6 +549,7 @@ export function aiInput(
   racers: Racer[],
   difficulty: Difficulty = 'normal',
   effort = 0,
+  crate?: Point,
 ): Input {
   const nearest = nearestOnLeg(track, r, r.nextGate),
     deck = rampSurface(r.x, r.z, track)?.ramp,
@@ -563,7 +572,11 @@ export function aiInput(
       along = ((track.points.length - beyondGate) * track.length) / track.points.length;
     // With a straight run ahead, aim at the gate itself. A big swell can carry a craft most of the
     // way there, and nothing steers in the air.
-    if (direct < 40 || (direct < 140 && along < direct * 1.002)) target = gate;
+    const lane = laneFor(r, track.lanes, difficulty),
+      ahead = lane && lanePoint(lane, r, Math.max(8, speed * 1.1));
+    if (ahead) target = ahead;
+    else if (direct < 40 || (direct < 140 && along < direct * 1.002)) target = gate;
+    if (crate && difficulty !== 'easy') target = crate;
   }
   let desired = Math.atan2(target.x - r.x, target.z - r.z),
     avoidance = 0;
@@ -593,7 +606,7 @@ export function aiInput(
   const pace = rivalDrive(difficulty, effort);
   let targetSpeed =
     pace.cruise +
-    r.tow * (difficulty === 'easy' ? 0 : 3.5) -
+    (difficulty === 'easy' ? 0 : r.tow * 3.5 + r.glide * 2) -
     Math.min(Math.abs(turn) * pace.corner, 18);
   const toGate = Math.hypot(gate.x - r.x, gate.z - r.z),
     offGate = Math.abs(angle(Math.atan2(gate.x - r.x, gate.z - r.z) - r.yaw)),
@@ -633,6 +646,7 @@ export function recoverRacer(r: Racer, track: Track, time: number, gridSlot = r.
   r.vz = 0;
   r.vy = 0;
   r.tow = 0;
+  r.glide = 0;
   r.pitch = 0;
   r.roll = 0;
   r.pitchVelocity = 0;

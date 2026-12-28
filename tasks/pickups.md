@@ -1,7 +1,7 @@
 # Race pickups
 
 Add five rows of five floating pickup crates to each course. One held item per racer;
-each collected crate respawns after seven seconds. Keep every row clear of ramp
+each collected crate respawns after four seconds. Keep every row clear of ramp
 approaches, decks and landings. Rank at collection determines
 weighted random rewards. First place receives mostly wake emitters and some mines,
 never boosts or torpedoes. The trailing third receives boosts and torpedoes only.

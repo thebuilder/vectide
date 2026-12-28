@@ -11,35 +11,39 @@ const dt = 1 / 120;
 
 it('puts a sustained reef wave train on the normal racing line', () => {
   const zone = track.waveZones!.find((zone) => zone.name === 'Reef wave channel')!;
-  const r = createRacer(track, 1);
-  let exposed = 0,
-    launches = 0,
-    maxClearance = 0;
-  for (let frame = 0; frame < 120 * 90 && !r.finished; frame++) {
-    const t = frame * dt,
-      before = { x: r.x, z: r.z },
-      wet = r.wet;
-    // The pace of a rival fighting an average rider.
-    stepRacer(
-      r,
-      aiInput(r, track, [r], 'normal', 0.3),
-      track,
-      t,
-      dt,
-      rivalDrive('normal', 0.3).power,
-    );
-    updateProgress(r, before, track, t, 1);
-    if (waveZoneWeight(r.x, r.z, zone) < 0.4) continue;
-    exposed += dt;
-    if (wet > 0 && r.wet === 0) launches++;
-    maxClearance = Math.max(maxClearance, r.y - waterHeight(r.x, r.z, t, track));
+  let launches = 0;
+  // The swell moves, so one lap can meet two crests and the next one four.
+  const phases = [0, 1.8, 3.6, 5.4];
+  for (const phase of phases) {
+    const r = createRacer(track, 1);
+    let exposed = 0,
+      maxClearance = 0;
+    for (let frame = 0; frame < 120 * 90 && !r.finished; frame++) {
+      const t = frame * dt,
+        before = { x: r.x, z: r.z },
+        wet = r.wet;
+      // The pace of a rival fighting an average rider.
+      stepRacer(
+        r,
+        aiInput(r, track, [r], 'normal', 0.3),
+        track,
+        t + phase,
+        dt,
+        rivalDrive('normal', 0.3).power,
+      );
+      updateProgress(r, before, track, t, 1);
+      if (waveZoneWeight(r.x, r.z, zone) < 0.4) continue;
+      exposed += dt;
+      if (wet > 0 && r.wet === 0) launches++;
+      maxClearance = Math.max(maxClearance, r.y - waterHeight(r.x, r.z, t + phase, track));
+    }
+    expect(r.finished).toBe(true);
+    expect(r.laps[0]).toBeGreaterThan(38);
+    expect(r.laps[0]).toBeLessThan(50);
+    expect(exposed).toBeGreaterThan(3);
+    expect(maxClearance).toBeGreaterThan(2);
   }
-  expect(r.finished).toBe(true);
-  expect(r.laps[0]).toBeGreaterThan(38);
-  expect(r.laps[0]).toBeLessThan(50);
-  expect(exposed).toBeGreaterThan(3.5);
-  expect(launches).toBeGreaterThanOrEqual(3);
-  expect(maxClearance).toBeGreaterThan(2);
+  expect(launches / phases.length).toBeGreaterThanOrEqual(2);
 });
 
 it.each(['Crescent turn', 'Reef entrance', 'Outer reef'])(

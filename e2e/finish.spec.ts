@@ -10,7 +10,7 @@ test('final split leads into animated results while autopilot keeps riding', asy
       body: (await response.text()) + '\nwindow.__testEngine = engine;',
     });
   });
-  await page.addInitScript(() => localStorage.setItem('vectide:best:v13:palms:trial', '65'));
+  await page.addInitScript(() => localStorage.setItem('vectide:best:v14:palms:trial', '65'));
   await openGame(page);
   await page.locator('#open-setup').click();
   await page.getByRole('radio', { name: /TIME TRIAL/ }).click();
@@ -39,7 +39,7 @@ test('final split leads into animated results while autopilot keeps riding', asy
   await expect(page.locator('#results')).toBeVisible({ timeout: 5000 });
   await expect(page.locator('#best-result')).toContainText('faster');
   expect(
-    await page.evaluate(() => Number(localStorage.getItem('vectide:best:v13:palms:trial'))),
+    await page.evaluate(() => Number(localStorage.getItem('vectide:best:v14:palms:trial'))),
   ).toBeLessThan(61);
   const before = await page.evaluate(() => (window as any).__vectide);
   await page.waitForTimeout(1000);

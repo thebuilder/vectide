@@ -5,7 +5,7 @@ import { iceBlocks } from '../src/game/ice-blocks';
 import { aiInput, createRacer, stepRacer, updateProgress } from '../src/game/physics';
 import { Pickups, type ItemEffect } from '../src/game/pickups';
 import { polygonContact } from '../src/game/hull-contact';
-import { sluiceOutline } from '../src/game/sluice';
+import { overSluice, sluiceOutline } from '../src/game/sluice';
 import { nearestOnLeg, nearestPoint, TRACKS } from '../src/game/tracks';
 import { waterHeight } from '../src/game/water';
 import { pulseHeight } from '../src/game/water-pulses';
@@ -14,20 +14,21 @@ const track = TRACKS.find((t) => t.id === 'floes')!,
   tunnel = track.sluices![0];
 
 /** Straight at the ice bridge and the low jump before it, 80 m out, at racing speed. */
-function approach(lean: number, start: number, side = 0) {
+function approach(lean: number, start: number, side = 0, speed = 26) {
   const r = createRacer(track, 0);
   Object.assign(r, {
     x: tunnel.x - tunnel.tx * 80 - tunnel.tz * side,
     z: tunnel.z - tunnel.tz * 80 + tunnel.tx * side,
     yaw: Math.atan2(tunnel.tx, tunnel.tz),
-    vx: tunnel.tx * 26,
-    vz: tunnel.tz * 26,
+    vx: tunnel.tx * speed,
+    vz: tunnel.tz * speed,
+    glide: speed > 26 ? 1 : 0,
   });
   r.y = waterHeight(r.x, r.z, start, track);
   const past = () => (r.x - tunnel.x) * tunnel.tx + (r.z - tunnel.z) * tunnel.tz;
   let furthest = -Infinity;
   for (let f = 0; f < 120 * 5; f++) {
-    const under = past() > -44 && past() < 8;
+    const under = past() > -47 && past() < 8;
     const input = { throttle: 1, brake: 0, steer: 0, lean: under ? lean : 0 };
     stepRacer(r, input, track, start + f / 120, 1 / 120);
     furthest = Math.max(furthest, past());
@@ -45,6 +46,37 @@ describe('Ice Floes', () => {
         expect(r.recovery.crashes).toBe(0);
       }
     }
+  });
+
+  it('gives a fast rider room to come down before the opening', () => {
+    for (const start of [0, 3, 11]) {
+      const { furthest } = approach(-1, start, 0, 28.5);
+      expect(furthest, `from ${start} s`).toBeGreaterThan(15);
+    }
+  });
+
+  it('takes the camera over the ice bridge instead of through it', () => {
+    const across = (along: number, y: number, side = 0) => ({
+      x: tunnel.x + tunnel.tx * along - tunnel.tz * side,
+      y,
+      z: tunnel.z + tunnel.tz * along + tunnel.tx * side,
+    });
+    let last = 0;
+    for (let along = -30; along <= 30; along += 0.25)
+      for (const side of [0, 6]) {
+        const camera = across(along, 2.6, side),
+          lift = overSluice(camera, track.sluices);
+        if (Math.abs(along) <= tunnel.thickness / 2 + 0.6)
+          expect(camera.y + lift).toBeGreaterThan(tunnel.height + 1.5);
+        if (Math.abs(along) > 22) expect(lift).toBe(0);
+        // It climbs smoothly, with no step from one quarter of a meter to the next.
+        if (side === 0) {
+          expect(Math.abs(lift - last)).toBeLessThan(0.15);
+          last = lift;
+        }
+      }
+    expect(overSluice(across(0, 20), track.sluices)).toBe(0);
+    expect(overSluice(across(0, 2.6))).toBe(0);
   });
 
   it('leaves no gap between the ice bridge and the floes it rests on', () => {

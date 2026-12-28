@@ -49,6 +49,7 @@ test('pickup grows, spins out after collection, and grows again on respawn', asy
       shrinking,
       gone,
       cooldown,
+      full: RESPAWN as number,
       stillGone,
       respawn,
       regrowing,
@@ -60,7 +61,7 @@ test('pickup grows, spins out after collection, and grows again on respawn', asy
   expect(result.growing.scale).toBeLessThan(0.9);
   expect(result.ready).toEqual({ visible: true, scale: 1, spin: 0 });
   expect(result.awarded).toBeGreaterThan(0);
-  expect(result.cooldown).toBeGreaterThan(6);
+  expect(result.cooldown).toBe(result.full);
   expect(result.collected.visible).toBe(true);
   expect(result.shrinking.scale).toBeGreaterThan(0);
   expect(result.shrinking.scale).toBeLessThan(0.8);

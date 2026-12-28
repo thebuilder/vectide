@@ -74,7 +74,7 @@ test('riding through a crate awards an item, Q uses it, and restart clears items
   await page.locator('#open-setup').click();
   await page.locator('#start').click();
   await expect(page.locator('#menu')).toBeHidden();
-  expect((await state(page)).pickups.boxes).toHaveLength(25);
+  expect((await state(page)).pickups.boxes).toHaveLength(24);
   await expect(page.locator('#item-hud')).toBeHidden();
   await autopilot(page);
   await expect

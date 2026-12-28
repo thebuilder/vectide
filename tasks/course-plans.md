@@ -74,7 +74,7 @@ A glacier lagoon under an aurora. Three hairpins between flat floes, then open s
 - The first hairpin used to face open water, with the third hairpin's board straight ahead, so it read as a plain right turn. A wall of ice now closes that side, and the boards at the hairpins show a U-turn. Signs of other legs are in plain view here, so a sign rises out of the water only for riders on the way to it, and sinks again behind them.
 - The floes join at the ends, so no hairpin can be skipped. The Needle gate is 24 m, the narrowest in the game.
 - The swell is 62 m between crests, twice as long as anywhere else. It lifts you slowly and hides the next gate in the trough.
-- One ramp where the course leaves the open water, 1.5 to 1.8 s, for a flip that sets up the return leg.
+- There used to be a ramp where the course leaves the open water. Its lip stood 1.8 m above the sea and the swell there reaches 3.9 m, so it was under water at times. It is gone. The swell itself gives a hop of up to a second there now and then.
 - The last bend goes around the home floe, or under a bridge of ice in it. A low jump gives the height for the dive. It saves about 1.5 s and skips a pickup row.
 - Every 26 seconds or so a piece of the glacier breaks off. The crack comes 2.5 s before the ice hits the water, then one wave rolls across the hairpins at 15 m/s, up to 2 m high and lower the further it gets.
 - No sun or moon. The aurora is the light, and it shows in the water and on the ice.
@@ -91,3 +91,16 @@ Done:
 5. Each course sets its own number of laps in `course-style.ts`. Estuary Run has two, the others three.
 
 Each course is done when: six rivals finish a race on every difficulty with no more than one fall between them, a race on it renders in budget on a real phone, and someone who has not seen the map finds every gate on their first lap.
+
+## Track review, December 2026
+
+All six courses were ridden in simulation, six riders at a time. These changes came out of it.
+
+- **Palm:** the outer bend is wider and its checkpoint stands earlier, so the first of the two linked jumps comes after a straight. The row on the long diagonal is split to both sides.
+- **Port:** the ramp moved from the west basin to the straight in the south basin. The old spot cost 1.6 s. The new one costs about 0.1 s without a trick. The next gate is 8 m wider.
+- **Storm:** the ramp moved from just behind the big waves to the outside of the home sweep. Riding it is about 0.3 s faster than riding past. The Cross-swell reef gate is 56 m wide, the kink before the finish is gone, and the row there moved to the start straight. The waterspout churns a turning ring of foam under it and leaves a trail that fades in 9 s.
+- **Ice Floes:** the ramp in the big swell is gone. The tipped floe before the tunnel stands 3 m further back, because riders now arrive faster. The camera rises over the ice bridge during the dive instead of flying through it.
+- **Estuary Run:** some rivals ride the ebb, and a sixth row closes the gap at the creek mouth.
+- **Everywhere:** crates return after 4 s, rivals at the back steer for them, and a clean straight adds up to 8 km/h.
+
+Two things that did not work: crates back after 2.5 s with every rival steering for one spread the field out and cost up to half of the passes, and a build-up that replaced the slipstream instead of adding to it cut passing on Estuary Run by almost half.

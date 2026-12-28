@@ -8,6 +8,7 @@ import {
 } from './course-layout';
 import type { WaveZone } from './water';
 import type { Current } from './current';
+import type { RivalLane } from './rival-lanes';
 import { courseStyle } from './course-style';
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { createShoreField, type ShoreField } from './shore';
@@ -55,6 +56,8 @@ export interface Track {
   sluices?: Sluice[];
   /** Moving water that carries a craft along. */
   currents?: Current[];
+  /** Other ways that some rivals take. */
+  lanes?: RivalLane[];
   length: number;
   turnSigns?: CourseTurnSign[];
 }
@@ -244,6 +247,7 @@ export const TRACKS: Track[] = definitions.map((d) => {
     turnSigns: layout.turnSigns,
     sluices: 'sluices' in layout ? layout.sluices : undefined,
     currents: 'currents' in layout ? layout.currents : undefined,
+    lanes: 'lanes' in layout ? layout.lanes : undefined,
     landmark,
     obstacles: landmarkObstacles(d.id, landmark),
     length: curve.getLength(),

@@ -5,6 +5,7 @@ import { auroraGLSL, auroraUniforms } from './aurora';
 import type { Racer } from './physics';
 import type { Track } from './tracks';
 import { MusicWater, musicWaterGLSL } from './music-water';
+import { FOAM_LIFE, SPOUT_TRAIL } from './waterspout';
 import { MAX_WATER_PULSES, pulseGLSL, pulseUniformsGLSL } from './water-pulses';
 import { waterGLSL, waterHeight, type WaterProfile } from './water';
 import { sunDirection } from './sky';
@@ -42,6 +43,7 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
   const style = courseStyle(track.id),
     aurora = style.showpieces.includes('aurora'),
     ice = style.docks === 'ice',
+    spout = style.showpieces.includes('waterspout'),
     lit = !style.dark;
   const material = new T.ShaderMaterial({
     transparent: true,
@@ -60,6 +62,9 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
       uShadowCount: { value: 0 },
       uShadow: { value: Array.from({ length: MAX_HULLS }, () => new T.Vector4()) },
       uLanding: { value: new T.Vector4() },
+      ...(spout
+        ? { uSpout: { value: Array.from({ length: SPOUT_TRAIL }, () => new T.Vector3()) } }
+        : {}),
       uPulseCount: { value: 0 },
       uPulses: { value: Array.from({ length: MAX_WATER_PULSES }, () => new T.Vector4()) },
       uPulseKinds: { value: new Float32Array(MAX_WATER_PULSES) },
@@ -111,6 +116,7 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
       ${musicWaterGLSL}
       uniform float uIntro;
       uniform vec3 uMusic;
+      ${spout ? `uniform vec3 uSpout[${SPOUT_TRAIL}];` : ''}
       uniform vec3 sunDir, sunTint;
       uniform int uHullCount, uFloatCount;
       uniform vec4 uFloats[${MAX_FLOATS}];
@@ -268,6 +274,7 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
           }
         }
         ${flows ? flowGLSL : churnGLSL}
+        ${spout ? spoutGLSL : ''}
         color=mix(color,seaHaze(horizon,distanceToCamera),1.-exp(-distanceToCamera*.0008));
         // Music gently catches the existing sun glints and breaking foam, leaving the sea's color steady.
         float nearField=1.-smoothstep(65.,135.,distanceToCamera);
@@ -407,6 +414,38 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
   material.addEventListener('dispose', () => shore.dispose());
   return material;
 }
+
+/** The sea boils in a turning ring at the foot of the waterspout, and foam marks where it went. */
+const spoutGLSL = `
+        {
+          vec2 offset=vWorld.xz-uSpout[0].xy;
+          float away=length(offset), foot=1.-smoothstep(8.,38.+7.*(noise(offset*.09+uTime*.25)-.5)*2.,away), wake=0.;
+          for(int i=0;i<${SPOUT_TRAIL - 1};i++){
+            vec2 leg=uSpout[i+1].xy-uSpout[i].xy, reach=vWorld.xz-uSpout[i].xy;
+            float t=clamp(dot(reach,leg)/max(.01,dot(leg,leg)),0.,1.);
+            float age=mix(uSpout[i].z,uSpout[i+1].z,t);
+            float side=length(reach-leg*t);
+            wake=max(wake,(1.-smoothstep(5.+age*.7,15.+age*1.2,side))*(1.-smoothstep(1.,${FOAM_LIFE.toFixed(1)},age)));
+          }
+          float churned=max(foot,wake*.85);
+          if(churned>.01){
+            // The ring turns with the spray above it, in arms that trail outward.
+            float turn=1.7*log(away+4.)-uTime*.95;
+            vec2 spun=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*offset;
+            float ring=smoothstep(.1,.6,foot);
+            vec2 q=mix(vWorld.xz+vec2(uTime*.5,-uTime*.3),spun,ring);
+            q+=vec2(noise(q*.35+uTime*.5),noise(q*.35-uTime*.45))*2.4;
+            float grain=noise(q*1.2+uTime*.4)*.55+noise(q*3.7)*.45;
+            float raft=noise(q*.15+3.)*.6+noise(q*.4)*.4;
+            float arms=.5+.5*sin(3.*atan(spun.y,spun.x)+raft*3.);
+            float thick=churned*mix(1.1,.72,ring)+(raft-.5)*1.5+(arms-.5)*.95*ring+(crest-.5)*.4-.16;
+            float lace=1.-smoothstep(.04+.5*thick,.12+.62*thick,cellWall(q*1.05+grain*1.5));
+            float cover=smoothstep(0.,.3,thick)*max(lace,smoothstep(.5,.95,thick+grain*.35));
+            cover*=smoothstep(.02,.25,churned);
+            color=mix(color,vec3(.03,.17,.22),smoothstep(.1,.8,churned)*.5);
+            color=mix(color,mix(vec3(.19,.36,.41),vec3(.45,.6,.64),grain*.7+.3*crest),cover*(.5+.4*churned));
+          }
+        }`;
 
 /** Churned water below the dam, and its lamps on the surface. */
 const churnGLSL = `
