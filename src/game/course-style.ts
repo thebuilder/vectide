@@ -106,7 +106,7 @@ const STYLES: Record<string, CourseStyle> = {
     showpieces: ['boat', 'waterspout', 'lightning'],
     song: { name: 'Chrome Horizon', url: '/music/chrome-horizon.mp3' },
     pickups: {
-      rows: [0.045, 0.235, 0.405, 0.565, 0.725],
+      rows: [0.066, 0.235, 0.405, 0.565, 0.735],
       lanes: 3,
       spacing: 5,
       wideRows: [0, 1, 2, 3, 4],

@@ -98,7 +98,7 @@ All six courses were ridden in simulation, six riders at a time. These changes c
 
 - **Palm:** the outer bend is wider and its checkpoint stands earlier, so the first of the two linked jumps comes after a straight. The row on the long diagonal is split to both sides.
 - **Port:** the ramp moved from the west basin to the straight in the south basin. The old spot cost 1.6 s. The new one costs about 0.1 s without a trick. The next gate is 8 m wider.
-- **Storm:** the ramp moved from just behind the big waves to the outside of the home sweep. Riding it is about 0.3 s faster than riding past. The Cross-swell reef gate is 56 m wide, the kink before the finish is gone, and the row there moved to the start straight. The waterspout churns a turning ring of foam under it and leaves a trail that fades in 9 s.
+- **Storm:** the ramp moved from just behind the big waves to the outside of the home sweep. Riding it is about 0.3 s faster than riding past. The Cross-swell reef gate is 56 m wide, the kink before the finish is gone, and the row there moved to the start straight, too far from the grid to stand in front of the first gate. The waterspout churns a turning ring of foam under it and leaves a trail that fades in 9 s.
 - **Ice Floes:** the ramp in the big swell is gone. The tipped floe before the tunnel stands 3 m further back, because riders now arrive faster. The camera rises over the ice bridge during the dive instead of flying through it.
 - **Estuary Run:** some rivals ride the ebb, and a sixth row closes the gap at the creek mouth.
 - **Everywhere:** crates return after 4 s, rivals at the back steer for them, and a clean straight adds up to 8 km/h.

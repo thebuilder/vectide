@@ -45,7 +45,7 @@ it('spaces Storm pickups around the direct riding lap, including the finish', ()
     const gap = (distances[(row + 1) % distances.length] - distance + lap) % lap;
     // Leave at least five seconds between rows at a 24 m/s riding speed.
     expect(gap).toBeGreaterThan(120);
-    expect(gap).toBeLessThan(280);
+    expect(gap).toBeLessThan(290);
   });
 });
 

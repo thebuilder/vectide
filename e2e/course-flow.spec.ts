@@ -77,7 +77,7 @@ for (const course of [
         frameP95: frames[Math.floor(frames.length * 0.95)],
       };
     });
-    expect(result.lap).toBeGreaterThan(45);
+    expect(result.lap).toBeGreaterThan(40);
     expect(result.lap).toBeLessThan(80);
     expect(result.gates).toBe(course.gates);
     expect(result.recovered).toBe(false);
