@@ -14,6 +14,7 @@ import './pickups.css';
 import { courseCards } from './course-cards';
 import { setupMultiplayer } from './multiplayer/ui';
 import { inject } from '@vercel/analytics';
+import { startPageflock } from './analytics';
 import { BRAKE_ICON, RESET_ICON, STUNT_ICON } from './touch-icons';
 import { TouchControls } from './touch';
 import '@fontsource/roboto/latin-900-italic.css';
@@ -45,6 +46,7 @@ import { TRACKS } from './game/tracks';
 import { parseGhost } from './game/ghost';
 
 inject();
+startPageflock();
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `

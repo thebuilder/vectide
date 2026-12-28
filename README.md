@@ -253,6 +253,8 @@ The approved promotional artwork is served at `public/og.png`. Its dark teal wat
 
 Vercel Web Analytics initializes once from the app entry point. Enable Web Analytics for the Vercel project, then deploy this change to collect page views. Local Vite development uses the SDK's development mode.
 
+[Pageflock](https://github.com/thebuilder/pageflock) counts visits as well, for the site `vectide-thebuilder-dk`. `src/analytics.ts` starts it and removes the room code from invitation links before anything is sent. It sends nothing on localhost or in automated browsers. The game is a single page without a 404 page of its own, so missing pages are not reported.
+
 ## Sounds
 
 The effects in `public/sounds` were generated with ElevenLabs, then trimmed, leveled and made to loop. They load after the first press. Until one has loaded, or if it fails, its synthesized version plays. The pickup chime is always synthesized. `e2e/recorded-audio.spec.ts` keeps the recordings within the levels the synthesized mix had.
