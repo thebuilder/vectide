@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Room } from '../src/multiplayer/room';
+import { FLYOVER } from '../src/game/flyover';
 import { NEUTRAL, ROOM_PREFIX, VERSION } from '../src/multiplayer/protocol';
 
 const mock = vi.hoisted(() => {
@@ -170,7 +171,7 @@ describe('room ownership and lifecycle', () => {
     expect(host.race).not.toBe(first);
     expect(host.phase).toBe('racing');
     expect(guest.race!.track.id).toBe('storm');
-    expect(guest.race!.countdown).toBe(3);
+    expect(guest.race!.countdown).toBe(FLYOVER + 3);
     expect(guest.race!.player.laps).toEqual([]);
     expect(guest.race!.player.finished).toBe(false);
     expect(mock.peers.size).toBe(2);
@@ -229,11 +230,43 @@ describe('room ownership and lifecycle', () => {
     expect(host.practice).toBeUndefined();
     expect(guest.practice).toBeUndefined();
     expect(guest.race!.track.id).toBe('storm');
-    expect(guest.race!.countdown).toBe(3);
+    expect(guest.race!.countdown).toBe(FLYOVER + 3);
     expect(guest.race!.player.passed).toBe(0);
     guest.setRiding(false);
     await settle();
     expect(guest.phase).toBe('racing');
+  });
+  it('waits for a busy host to read a join message, but not forever', async () => {
+    const host = room(),
+      guest = room();
+    await host.open(true, 'HOST');
+    await settle();
+    await guest.open(false, 'GUEST', host.code);
+    const channel = [...mock.peers.values()].find((p) => p.id.includes('guest'))!;
+    // The message has been sent, but the host has its hands full.
+    const held: unknown[] = [];
+    for (let i = 0; i < 20 && !channel.channels.length; i++) await Promise.resolve();
+    const local = channel.channels[0],
+      send = local.send.bind(local);
+    local.send = (value) => {
+      if ((value as { type: string }).type === 'join') held.push(value);
+      else send(value);
+    };
+    await settle();
+    expect(held).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(host.members).toHaveLength(1);
+    held.forEach(send);
+    await settle();
+    expect(host.members).toHaveLength(2);
+    expect(guest.phase).toBe('lobby');
+    // Someone who connects and never says anything still loses the seat.
+    const silent = new mock.FakePeer('silent');
+    const line = silent.connect(`${ROOM_PREFIX}${host.code}`);
+    await settle();
+    await vi.advanceTimersByTimeAsync(14000);
+    expect(line.open).toBe(false);
+    expect(host.members).toHaveLength(2);
   });
   it('ends free ride if the host simulation stalls while signaling stays alive', async () => {
     const { host, guest } = await pair();
@@ -343,7 +376,7 @@ describe('room ownership and lifecycle', () => {
     expect(host.phase).toBe('loading');
     expect(host.race!.running).toBe(false);
     host.race!.step(NEUTRAL);
-    expect(host.race!.tick).toBe(0);
+    expect(host.race!.tick).toBe(-FLYOVER * 120);
     await vi.advanceTimersByTimeAsync(16000);
     expect(host.phase).toBe('idle');
     expect(ended).toHaveBeenCalledWith('A racer did not finish loading. Create a new room.');

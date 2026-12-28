@@ -1,5 +1,6 @@
 import { courseStyle } from '../game/course-style';
 import { COLORS } from '../game/colors';
+import { FLYOVER } from '../game/flyover';
 import { launch, LaunchTimer } from '../game/launch';
 import { Pickups } from '../game/pickups';
 import { stepTows } from '../game/slipstream';
@@ -49,7 +50,7 @@ export class NetworkRace {
   private outgoing: Command[] = [];
   private sequence = 0;
   private resetRequested = false;
-  private latestTick = -1;
+  private latestTick = -Infinity;
   private remoteTick = 0;
   private snapshots: RaceSnapshot[] = [];
   private start = new LaunchTimer();
@@ -65,6 +66,8 @@ export class NetworkRace {
     pickups = false,
   ) {
     this.items = new Pickups(track, pickups && !track.practiceRadius);
+    // Everyone sees the course first. The countdown starts at tick zero, and the race at 360.
+    if (!track.practiceRadius) this.tick = this.remoteTick = -FLYOVER * 120;
     this.members = members;
     this.spout = new Spout(track);
     this.racers = members.map((m) =>
@@ -187,11 +190,12 @@ export class NetworkRace {
       const strength = this.start.step(input, (this.tick - 360) * STEP);
       if (strength) input = { ...input, launch: strength };
     }
-    // Clients carry it on between snapshots.
-    this.spout.drift(
-      this.racers.filter((r) => !this.disconnected.has(r.id)),
-      STEP,
-    );
+    // It sets off with the riders. Clients carry it on between snapshots.
+    if (this.tick > 360)
+      this.spout.drift(
+        this.racers.filter((r) => !this.disconnected.has(r.id)),
+        STEP,
+      );
     if (this.host) {
       stepTows(
         this.racers.filter((r) => !this.disconnected.has(r.id)),

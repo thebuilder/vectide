@@ -4,6 +4,8 @@ export interface CourseShot {
   at: [x: number, z: number, heading: number];
   /** How long to ride before the shutter opens. */
   seconds: number;
+  /** The gate this rider is on the way to. It decides which turn sign is up. */
+  gate?: number;
   /** Camera position and target, from the rider: ahead, above the sea, and to the side. */
   camera: [ahead: number, up: number, side: number];
   look: [ahead: number, up: number, side: number];
@@ -43,6 +45,7 @@ export const COURSE_SHOTS: Record<string, CourseShot> = {
   // In the air off the third ramp, facing the falls.
   spillway: {
     at: [0, -225, 180],
+    gate: 1,
     seconds: 2.1,
     camera: [-14, 4, -3],
     look: [60, 15, -7],

@@ -1,5 +1,6 @@
 import { cancelTrickSetup } from './game/aerial';
 import type { Engine, Snapshot } from './game/engine';
+import { offCourse } from './game/off-course';
 /** Pointer capture keeps the stick and action buttons independent during a drag. */
 export class TouchControls {
   private stuck = false;
@@ -82,22 +83,20 @@ export class TouchControls {
       !this.engine.touchInput.brake &&
       speed < 3;
     this.stuckSince = stalled ? (this.stuckSince ?? time) : null;
-    const offCourse =
-      state === 'racing' &&
-      Math.min(...track.points.map((p) => Math.hypot(p.x - player.x, p.z - player.z))) > 45;
+    const astray = state === 'racing' && offCourse(track, player);
     if (!riding || !mounted || this.engine.onlineMenuOpen || speed > 6) this.stuck = false;
     if (this.stuckSince !== null && time - this.stuckSince >= 2) this.stuck = true;
     const needsReset =
       mounted &&
       !this.engine.onlineMenuOpen &&
       riding &&
-      (this.stuck || (state === 'racing' && (missed || offCourse)));
+      (this.stuck || (state === 'racing' && (missed || astray)));
     const reset = this.root.querySelector<HTMLElement>('[data-touch-key="reset"]')!;
     reset.hidden = !needsReset;
     // Keep the last reason while the button is away, so it never changes as it leaves.
     const why = reset.querySelector('small');
     if (needsReset && why)
-      why.textContent = missed ? 'Missed gate' : offCourse ? 'Off course' : 'Stuck';
+      why.textContent = missed ? 'Missed gate' : astray ? 'Off course' : 'Stuck';
     this.root.style.setProperty('--charge', player.air.charge.toFixed(2));
     const driving =
       document.body.dataset.input === 'touch' &&

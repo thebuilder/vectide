@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
 import { Group, Mesh, Raycaster, Vector3 } from 'three';
-import { addCourseGuidance } from '../src/game/course-guidance';
+import { addCourseGuidance, signPoint } from '../src/game/course-guidance';
+import { createRacer } from '../src/game/physics';
 import { addTerrain } from '../src/game/terrain-visuals';
 import { TRACKS } from '../src/game/tracks';
+import { createWorld } from '../src/game/visuals';
 
 it('keeps harbor docks free of offshore wind turbines', () => {
   expect(addTerrain(new Group(), TRACKS[1])).toHaveLength(0);
@@ -55,7 +57,7 @@ for (const [index, gateName, boardName] of [
         : [gate.tx, gate.tz];
       for (const side of [-1, 0, 1]) {
         const target = board.localToWorld(
-          new Vector3(side * (definition.width ?? 24) * 0.29, definition.height ?? 5, 0.46),
+          new Vector3(side * (definition.width ?? 24) * 0.21, definition.height ?? 5, 0.36),
         );
         const toward = target.clone().sub(eye);
         const horizontal = Math.hypot(toward.x, toward.z);
@@ -72,7 +74,7 @@ for (const [index, gateName, boardName] of [
   });
 }
 
-it('shows only ice and a sign straight ahead after the first hairpin', () => {
+it('shows only ice straight ahead after the first hairpin', () => {
   const track = TRACKS[4],
     world = new Group();
   addTerrain(world, track);
@@ -94,6 +96,63 @@ it('shows only ice and a sign straight ahead after the first hairpin', () => {
     ).not.toEqual([]);
   }
   expect(new Vector3(1, 0, 0).dot(new Vector3(gate.tx, 0, gate.tz))).toBeGreaterThan(0.9);
+});
+
+it.each(TRACKS)('raises only the signs of the bend ahead on $name', (track) => {
+  const world = new Group(),
+    guidance = addCourseGuidance(world, track),
+    up = (name: string) => world.getObjectByName(name)!.visible,
+    n = track.points.length;
+  for (const sign of track.turnSigns ?? []) {
+    const at = signPoint(sign, track);
+    for (const [metres, shown] of [
+      [-250, true],
+      [-60, true],
+      [0, true],
+      [40, false],
+      [track.length / 2, false],
+    ] as const) {
+      const index = (at + Math.round((metres / track.length) * n) + n) % n,
+        next = track.gates.findIndex((gate) => gate.routeIndex! > index);
+      guidance.update(0, { ...track.points[index], nextGate: Math.max(0, next) }, true);
+      expect(up(sign.name), `${sign.name} at ${metres} m`).toBe(shown);
+    }
+  }
+});
+
+it('really hides the other signs in the finished world, and raises them in time', () => {
+  const track = TRACKS[4],
+    world = createWorld(track),
+    rider = { ...createRacer(track, 0), x: 0, z: -20, nextGate: 1 },
+    shown = () => track.turnSigns!.map((s) => world.group.getObjectByName(s.name)!.visible);
+  for (const sign of track.turnSigns!)
+    expect(world.group.getObjectByName(sign.name)!.children.length).toBeGreaterThan(1);
+  world.update(0, rider);
+  expect(shown()).toEqual([true, false, false, false]);
+  Object.assign(rider, { x: 56, z: -60, nextGate: 2 });
+  world.update(0.1, rider);
+  const next = world.group.getObjectByName('Second hairpin board')!;
+  expect(next.visible).toBe(true);
+  expect(next.position.y).toBeLessThan(-5);
+  for (let t = 0.1; t < 1.5; t += 0.1) world.update(t, rider);
+  expect(next.position.y).toBeGreaterThan(2);
+  expect(shown()).toEqual([false, true, false, false]);
+  world.dispose();
+});
+
+it('never shows a right turn on the way to the left hairpin on Ice Floes', () => {
+  const track = TRACKS[4],
+    world = new Group(),
+    guidance = addCourseGuidance(world, track);
+  const up = (x: number, z: number, nextGate: number) => {
+    guidance.update(0, { x, z, nextGate }, true);
+    return track
+      .turnSigns!.map((sign) => sign.name)
+      .filter((name) => world.getObjectByName(name)!.visible);
+  };
+  expect(up(0, -20, 1)).toEqual(['First hairpin board']);
+  expect(up(56, -40, 3)).toEqual(['Second hairpin board']);
+  expect(up(112, -40, 4)).toEqual(['Third hairpin board']);
 });
 
 it('keeps every next Storm checkpoint ahead and unobscured by terrain', () => {

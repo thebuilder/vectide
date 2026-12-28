@@ -21,6 +21,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { missedGate } from './off-course';
 import { checkpointDistance, nearestPoint, TRACKS, type Track } from './tracks';
 import {
   aiInput,
@@ -50,6 +51,7 @@ import { AirStream } from './air-stream';
 import { Shields } from './shields';
 import { guardBloom } from './finite';
 import { School, SCHOOL } from './school';
+import { FLYOVER, STILL, flyoverPose } from './flyover';
 import { GhostCraft, GhostRecorder, type Ghost } from './ghost';
 import { createJet, animateJet, inspectJet } from './jets';
 import { dark } from './geometry';
@@ -63,7 +65,8 @@ const SWITCH_SECONDS = 2;
 export type Mode = 'race' | 'trial' | 'school';
 /** Low sun from the side of the course. */
 const KEY_LIGHT = '#ffad86';
-export type State = 'menu' | 'lobby' | 'freeride' | 'countdown' | 'racing' | 'paused' | 'finished';
+export type State =
+  'menu' | 'lobby' | 'freeride' | 'flyover' | 'countdown' | 'racing' | 'paused' | 'finished';
 export interface Snapshot {
   state: State;
   track: Track;
@@ -404,7 +407,21 @@ export class Engine {
     this.crash = 0;
     this.struck = 0;
     this.presentation.clear();
+    // Building a craft takes a while, so nobody in the lobby is rebuilt when someone else joins.
+    const kept = new Map(this.lobby ? this.jets.map((j) => [j.userData.look as string, j]) : []),
+      look = (r: Racer) => `${r.id} ${r.color}`;
+    this.racers =
+      this.network?.racers ??
+      (this.lobby
+        ? createLobbyRacers(this.track, this.lobby.members)
+        : Array.from({ length: { race: 6, trial: 1, school: 2 }[this.mode] }, (_, i) =>
+            Object.assign(createRacer(this.track, i, this.gridSlot(i)), {
+              color: fieldColor(i, this.riderColor),
+            }),
+          ));
+    const looks = new Set(this.racers.map(look));
     this.jets.forEach((j) => {
+      if (kept.has(j.userData.look) && looks.has(j.userData.look)) return;
       this.scene.remove(j);
       const materials = new Set<T.Material>();
       j.traverse((o) => {
@@ -418,17 +435,11 @@ export class Engine {
       });
       materials.forEach((m) => m.dispose());
     });
-    this.racers =
-      this.network?.racers ??
-      (this.lobby
-        ? createLobbyRacers(this.track, this.lobby.members)
-        : Array.from({ length: { race: 6, trial: 1, school: 2 }[this.mode] }, (_, i) =>
-            Object.assign(createRacer(this.track, i, this.gridSlot(i)), {
-              color: fieldColor(i, this.riderColor),
-            }),
-          ));
     this.jets = this.racers.map((r) => {
+      const same = kept.get(look(r));
+      if (same) return same;
       const jet = createJet(r.color, r.id + 1);
+      jet.userData.look = look(r);
       this.scene.add(jet);
       return jet;
     });
@@ -677,7 +688,8 @@ export class Engine {
     if (school.lesson === 'item') this.items = new Pickups(this.track, true);
   }
   private schoolLesson = '';
-  start(mode: Mode) {
+  /** Online races show the course before the countdown too. Everyone sees it at the same time. */
+  start(mode: Mode, flyover = !!this.network) {
     if (this.wanted) this.loadTrack(this.wanted);
     this.camera.clearViewOffset();
     this.stopScan();
@@ -686,7 +698,10 @@ export class Engine {
     this.audio.setScene('race');
     this.mode = mode;
     this.time = 0;
-    this.visualTime = 0;
+    // The sea is already moving during the flyover, and reads zero when the countdown starts.
+    this.visualTime = flyover ? -FLYOVER : 0;
+    this.toured = false;
+    this.touring = flyover;
     this.accumulator = 0;
     this.countdown = 3;
     this.startTimer.reset();
@@ -711,8 +726,30 @@ export class Engine {
       trick: 0,
       use: false,
     });
+    if (flyover) this.state = 'flyover';
+    else this.countIn();
+    this.onUpdate(this.snapshot());
+  }
+  private countIn() {
     this.state = 'countdown';
     this.audio.countdownCue();
+  }
+  /** The rider has seen enough of the course. Online they wait on the grid for the others. */
+  skipFlyover() {
+    if (this.state !== 'flyover') return;
+    this.toured = true;
+    if (!this.network) this.visualTime = 0;
+    this.endFlyover();
+  }
+  private toured = false;
+  private endFlyover() {
+    this.camera.clearViewOffset();
+    if (this.network) this.state = 'countdown';
+    else {
+      this.countIn();
+      // Whoever switched to another window comes back to a race that has not left without them.
+      if (!document.hasFocus()) this.pause();
+    }
     this.onUpdate(this.snapshot());
   }
   pause() {
@@ -867,7 +904,7 @@ export class Engine {
         this.track,
       ),
       speed: Math.hypot(p.vx, p.vz) * 3.6,
-      missed: !this.track.practiceRadius && (p.x - g.x) * g.tx + (p.z - g.z) * g.tz > 12,
+      missed: missedGate(this.track, p),
       fps: this.fps,
       gap: this.time < this.gap.until ? this.gap.seconds : undefined,
       ghost: this.ghostCraft?.object.visible ? this.ghostCraft.racer : undefined,
@@ -882,7 +919,7 @@ export class Engine {
       this.visualTime = this.network.tick / 120;
       this.countdown = this.network.countdown;
       if (this.track.practiceRadius) return;
-      if (this.network.running && Math.ceil(this.countdown) !== before) {
+      if (this.network.running && this.countdown <= 3 && Math.ceil(this.countdown) !== before) {
         this.audio.countdownCue(this.countdown <= 0);
         this.hudElapsed = 1;
       }
@@ -890,7 +927,12 @@ export class Engine {
         this.state = 'finished';
         this.onFinish(this.snapshot());
       } else if (!this.player.finished)
-        this.state = this.countdown > 0 || !this.network.running ? 'countdown' : 'racing';
+        this.state =
+          this.countdown > 3 && !this.toured
+            ? 'flyover'
+            : this.countdown > 0 || !this.network.running
+              ? 'countdown'
+              : 'racing';
       return;
     }
     if (this.state === 'countdown') {
@@ -1001,6 +1043,16 @@ export class Engine {
       this.onFinish(this.snapshot());
     }
   }
+  /** The camera is somewhere along the course, away from the grid. */
+  touring = false;
+  /** The last frame belonged to the flyover. */
+  private flown = false;
+  /** The detailed sea is laid out in front of the camera while it is away from the rider. */
+  private lookout() {
+    const { x, z } = this.camera.getWorldDirection(this.kick),
+      { position } = this.camera;
+    return { x: position.x + x * 25, z: position.z + z * 25 };
+  }
   /** Inside the waterspout the craft turns in front of a steady camera, which then swings behind it. */
   private followYaw(p: Racer, dt: number) {
     const behind = angle(p.yaw - this.viewYaw);
@@ -1041,7 +1093,7 @@ export class Engine {
     const lifted =
       this.state === 'paused' ? this.lifted : live && this.spout.holds(p, this.visualTime);
     if (lifted && !this.lifted) {
-      this.audio.dolphin('breach', 0);
+      this.audio.leap(1);
       this.shake.hit(0.6);
     }
     this.lifted = lifted;
@@ -1089,10 +1141,7 @@ export class Engine {
         this.composer.setPixelRatio(this.resolution.value);
       }
     }
-    if (
-      !this.network &&
-      (this.state === 'menu' || this.state === 'lobby' || this.state === 'countdown')
-    ) {
+    if (!this.network && ['menu', 'lobby', 'flyover', 'countdown'].includes(this.state)) {
       const steps = Math.max(1, Math.ceil(dt * 120));
       for (let i = 0; i < steps; i++) {
         this.visualTime += dt / steps;
@@ -1111,6 +1160,7 @@ export class Engine {
     }
     if (
       (this.network && this.lobby) ||
+      (this.network && this.state === 'flyover') ||
       this.state === 'racing' ||
       this.state === 'countdown' ||
       this.state === 'finished'
@@ -1121,6 +1171,13 @@ export class Engine {
           this.presentation.capture(this.racers);
         this.tick(PHYSICS_STEP);
         this.accumulator -= PHYSICS_STEP;
+      }
+    }
+    if (this.state === 'flyover' && !this.network) {
+      const seconds = this.reducedMotion.matches ? STILL : FLYOVER;
+      if (this.visualTime >= seconds - FLYOVER) {
+        this.visualTime = 0;
+        this.endFlyover();
       }
     }
     const interpolate =
@@ -1154,6 +1211,7 @@ export class Engine {
       music,
       rendered,
       this.spout.position,
+      this.state === 'flyover' ? this.lookout() : p,
     );
     // A strike lights everything for a moment, not only the sky behind it.
     this.renderer.toneMappingExposure = EXPOSURE * (1 + 0.3 * this.world.flash());
@@ -1162,7 +1220,7 @@ export class Engine {
       this.network?.items ?? this.items,
       renderTime,
       !this.track.practiceRadius &&
-        ['countdown', 'racing', 'paused', 'finished'].includes(this.state),
+        ['flyover', 'countdown', 'racing', 'paused', 'finished'].includes(this.state),
       bands.low,
       this.reducedMotion.matches,
       p,
@@ -1176,7 +1234,7 @@ export class Engine {
         !this.track.practiceRadius &&
         this.state !== 'menu' &&
         this.state !== 'lobby' &&
-        (i === next || i === (next + 1) % count || (i === 0 && next >= count - 2));
+        (this.touring || i === next || i === (next + 1) % count || (i === 0 && next >= count - 2));
     });
     rendered.forEach((r, i) => {
       const jet = this.jets[i];
@@ -1185,7 +1243,7 @@ export class Engine {
       jet.rotation.set(0, r.yaw + r.air.yaw, 0);
       jet.rotateX(-r.pitch - r.air.pitch);
       jet.rotateZ(r.roll);
-      const throttle = ['menu', 'countdown'].includes(this.state)
+      const throttle = ['menu', 'flyover', 'countdown'].includes(this.state)
         ? 0
         : r.finished
           ? 0.65
@@ -1247,20 +1305,45 @@ export class Engine {
           p.y + sunk * 0.85 + framing.height,
           p.z - Math.cos(view + framing.yawOffset) * framing.distance,
         );
-      this.camera.position.x += p.x - this.cameraAnchor.x;
-      this.camera.position.z += p.z - this.cameraAnchor.z;
-      this.camTarget.x += p.x - this.cameraAnchor.x;
-      this.camTarget.z += p.z - this.cameraAnchor.z;
-      this.camera.position.lerp(desired, 1 - Math.exp(-dt * 8));
+      const aim = new T.Vector3(
+        p.x + Math.sin(view) * 4,
+        p.y + sunk * 0.55 + 0.6,
+        p.z + Math.cos(view) * 4,
+      );
+      const flying = this.state === 'flyover';
+      this.touring = false;
+      if (flying) {
+        const pose = flyoverPose(
+          this.track.id,
+          FLYOVER + this.visualTime,
+          p,
+          { position: desired, target: aim, fov: framing.fov },
+          this.camera.aspect,
+          this.reducedMotion.matches,
+        );
+        this.touring = pose.shot < 2;
+        this.camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+        this.camTarget.set(pose.target.x, pose.target.y, pose.target.z);
+        this.camera.fov = pose.fov;
+      } else if (this.flown) {
+        // Already there after the last shot, and a cut for whoever skipped it.
+        this.camera.position.copy(desired);
+        this.camTarget.copy(aim);
+        this.camera.fov = framing.fov;
+      } else {
+        this.camera.position.x += p.x - this.cameraAnchor.x;
+        this.camera.position.z += p.z - this.cameraAnchor.z;
+        this.camTarget.x += p.x - this.cameraAnchor.x;
+        this.camTarget.z += p.z - this.cameraAnchor.z;
+        this.camera.position.lerp(desired, 1 - Math.exp(-dt * 8));
+        this.camTarget.lerp(aim, 1 - Math.exp(-dt * 9));
+        this.camera.fov += (framing.fov - this.camera.fov) * (1 - Math.exp(-dt * 8));
+      }
+      this.flown = flying;
       this.camera.position.y = Math.max(
         this.camera.position.y,
         waterHeight(this.camera.position.x, this.camera.position.z, renderTime, itemSurface) + 0.8,
       );
-      this.camTarget.lerp(
-        new T.Vector3(p.x + Math.sin(view) * 4, p.y + sunk * 0.55 + 0.6, p.z + Math.cos(view) * 4),
-        1 - Math.exp(-dt * 9),
-      );
-      this.camera.fov += (framing.fov - this.camera.fov) * (1 - Math.exp(-dt * 8));
       this.camera.updateProjectionMatrix();
     }
     this.cameraAnchor.set(p.x, p.y, p.z);
@@ -1293,6 +1376,7 @@ export class Engine {
       ['racing', 'finished', 'freeride'].includes(this.state) && p.recovery.phase === 'riding',
       p.onRamp ? 0 : p.wet,
       p.boost > 0 ? p.boostPower - 1 : p.tow * 0.4,
+      p.boost > 0 ? p.boostPower - 1 : 0,
     );
     this.intro?.update(dt);
     this.scan?.update(dt);

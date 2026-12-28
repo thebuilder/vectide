@@ -175,6 +175,14 @@ export class Controls {
       event.stopImmediatePropagation();
       return;
     }
+    if (this.engine.state === 'flyover') {
+      if (event.repeat || /^(Alt|Control|Meta|OS|Tab)/.test(event.code)) return;
+      this.engine.skipFlyover();
+      event.preventDefault();
+      // Escape would open the pause menu next. Other keys go on, so throttle can already be held.
+      if (event.code === 'Escape') event.stopImmediatePropagation();
+      return;
+    }
     if (event.code === 'Escape' && this.dialog?.id === 'help-dialog') {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -237,7 +245,9 @@ export class Controls {
       this.buttons = pressed;
       return;
     }
-    if (edge(9) && this.dialog?.id === 'help-dialog') this.back();
+    if (this.engine.state === 'flyover') {
+      if (pressed.some((_, i) => edge(i))) this.engine.skipFlyover();
+    } else if (edge(9) && this.dialog?.id === 'help-dialog') this.back();
     else if (edge(9) && ['racing', 'freeride', 'countdown', 'paused'].includes(this.engine.state))
       this.engine.pause();
     else if (edge(1) && this.engine.state === 'freeride') this.engine.pause();

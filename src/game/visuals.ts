@@ -12,7 +12,7 @@ import {
   updateHullContacts,
   updateWaterPulses,
 } from './water-material';
-import type { Point, Track } from './tracks';
+import type { Point, Ramp, Track } from './tracks';
 import { type Racer } from './physics';
 
 import { box, dark, glowing, outlined } from './geometry';
@@ -24,6 +24,7 @@ import { createLightDragon } from './light-dragon';
 import { createLightning } from './lightning';
 import { SPOUT_START } from './spout';
 import { createWaterspout } from './waterspout';
+import { bareRamp } from './bare-ramp';
 import { createRampDeck } from './ramp-deck';
 import { createSky } from './sky';
 import { createMusicVisuals } from './music-visuals';
@@ -59,6 +60,8 @@ export interface World {
     music?: MusicSpectrum,
     racers?: readonly Racer[],
     spoutAt?: Point,
+    /** Where the detailed sea is needed, when the camera is away from the player. */
+    eye?: Point,
   ) => void;
   dispose: () => void;
 }
@@ -188,7 +191,15 @@ export function* worldSteps(track: Track): Steps<World> {
     group.add(gate);
     yield;
   }
-  const decks = track.ramps.map((r) => {
+  const leadsUnder = (r: Ramp) =>
+    track.sluices?.some(
+      (s) => Math.hypot(r.x - s.x, r.z - s.z) < 70 && r.tx * s.tx + r.tz * s.tz > 0.9,
+    );
+  const decks = track.ramps.flatMap((r) => {
+    if (leadsUnder(r)) {
+      ramps.add(bareRamp(r, courseStyle(track.id).docks === 'ice'));
+      return [];
+    }
     const geo = new T.BufferGeometry();
     const w = r.width / 2,
       l = r.length / 2,
@@ -224,7 +235,7 @@ export function* worldSteps(track: Track): Steps<World> {
   };
   turbines.push(...(yield* terrainSteps(group, track)));
   yield;
-  addCourseGuidance(group, track);
+  const guidance = addCourseGuidance(group, track);
   yield;
   // Skyline and angular mountains frame the course, well beyond the racing water.
   const { skyline: skylineCount, ridge: ridgeColor, showpieces, day } = courseStyle(track.id);
@@ -356,7 +367,15 @@ export function* worldSteps(track: Track): Steps<World> {
   const afloat = () => floats.flatMap((gate, i) => (gates[i].visible ? gate.floats : []));
   yield;
   batchStatic(ramps, []);
-  yield* batchSteps(group, [water, ramps, ...gates, ...turbines, ...moving, musicVisuals.group]);
+  yield* batchSteps(group, [
+    water,
+    ramps,
+    ...gates,
+    ...turbines,
+    ...moving,
+    ...guidance.boards,
+    musicVisuals.group,
+  ]);
   if (dolphins) group.add(dolphins.waterEffects);
   const pulseMaterials = new Map<T.MeshStandardMaterial, number>();
   const outlines = new Map<T.LineBasicMaterial, { color: T.Color; opacity: number }>();
@@ -395,6 +414,7 @@ export function* worldSteps(track: Track): Steps<World> {
       music,
       racers = [player],
       spoutAt = SPOUT_START,
+      eye = player,
     ) {
       musicWater.update(t, music, !reducedMotion);
       updateWaterPulses(waterMaterial, surface, t);
@@ -416,6 +436,7 @@ export function* worldSteps(track: Track): Steps<World> {
       waterMaterial.uniforms.uMusic.value.set(bands.low, bands.mid, bands.high);
       dolphins?.update(t, player, racers, surface);
       dragon?.update(t, player, bands, music, reducedMotion);
+      if (player) guidance.update(t, player, reducedMotion);
       boat?.update(t);
       dam?.update(t, reducedMotion);
       glacier?.update(t, player, surface, racers, reducedMotion);
@@ -429,8 +450,8 @@ export function* worldSteps(track: Track): Steps<World> {
       }
       spout?.update(t, spoutAt, flash, reducedMotion);
       waterMaterial.uniforms.uTime.value = t;
-      water.position.x = Math.floor(player.x / CELL) * CELL;
-      water.position.z = Math.floor(player.z / CELL) * CELL;
+      water.position.x = Math.floor(eye.x / CELL) * CELL;
+      water.position.z = Math.floor(eye.z / CELL) * CELL;
       gates.forEach((g, i) => {
         if (g.visible) floats[i].update(t, surface, racers, reducedMotion);
         const active = g.visible && i === player.nextGate;

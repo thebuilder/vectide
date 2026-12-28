@@ -373,31 +373,6 @@
     padding: 4px;
   }
 }
-@media (max-height: 500px) and (orientation: landscape) {
-  #online-lobby {
-    inset: 60px 0 0;
-    padding: 8px 20px;
-  }
-  .lobby-bottom {
-    margin: 70px auto 0;
-  }
-  .lobby-panel {
-    padding: 8px 12px;
-  }
-  .lobby-crew {
-    margin-bottom: 6px;
-  }
-  .lobby-settings {
-    gap: 10px;
-  }
-  .lobby-launch {
-    margin-top: 6px;
-  }
-  #room-code {
-    font-size: 24px;
-  }
-}
-
 .lobby-actions {
   display: flex;
   gap: 12px;
@@ -513,4 +488,72 @@
 }
 .lobby-color > span {
   display: block;
+}
+
+/* A phone on its side has no height to stack in, so the race panel stands beside the courses. */
+@media (max-height: 500px) and (orientation: landscape) {
+  #online-lobby {
+    inset: 60px 0 0;
+    padding: 8px max(20px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+      max(20px, env(safe-area-inset-left));
+  }
+  .lobby-bottom {
+    position: absolute;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 16px;
+    align-items: end;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: inherit;
+    pointer-events: none;
+  }
+  .lobby-bottom > * {
+    pointer-events: auto;
+  }
+  #room-courses {
+    margin-bottom: 0;
+  }
+  .lobby-panel {
+    padding: 8px 12px;
+  }
+  .lobby-crew {
+    margin-bottom: 6px;
+  }
+  #room-racers {
+    font-size: 11px;
+    gap: 2px 8px;
+    max-height: 36px;
+    overflow-y: auto;
+  }
+  .lobby-settings {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .lobby-launch {
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  #lobby-status {
+    width: 100%;
+    font-size: 12px;
+  }
+  .lobby-actions {
+    width: 100%;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  #enter-practice,
+  #start-room {
+    padding: 8px 12px;
+  }
+  .room-code-panel {
+    padding: 8px 12px;
+  }
+  #room-code {
+    font-size: 24px;
+  }
 }

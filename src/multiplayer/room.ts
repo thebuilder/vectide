@@ -528,10 +528,9 @@ export class Room {
     // Retry at the heartbeat cadence, preserving data channels during signaling outages.
     if (this.peer?.disconnected && !this.peer.destroyed) this.peer.reconnect();
     for (const connection of this.connections.values()) {
-      if (
-        now - connection.seen > 6000 ||
-        (this.host && connection.slot === undefined && now - connection.opened > 5000)
-      )
+      // Whoever is still joining may only be waiting for a busy host to read their message.
+      const joining = this.host ? connection.slot === undefined : this.phase === 'connecting';
+      if (joining ? now - connection.opened > 12000 : now - connection.seen > 6000)
         this.drop(connection);
       else this.send(connection, { type: 'ping', at: now }, true);
     }

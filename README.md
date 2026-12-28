@@ -179,7 +179,9 @@ Your fastest clean lap on each course is stored in the browser, ten poses a seco
 - **Ice Floes**: a glacier lagoon under an aurora, with no sun or moon. Three hairpins between low floes, each with a U-turn board, then open sea with a slow swell, 62 m between crests. About every 26 seconds a piece of the glacier cracks, falls and sends a wave of up to 2 m across the hairpins. The small loose pieces of ice drift aside when you hit them and rock in your wake, and they never slow you down (`src/game/drift-ice.ts`).
 - **Estuary Run**: a river mouth at first light, the only course by day. A long run down the river, under a road bridge whose cables glow with the music, then into a winding creek between salt marshes and an S through the marina. Two currents carry you: the ebb out past the bridge and the flood back in past the reed island. A flock of starlings turns over the water and a lighthouse stands at the mouth. The longest and fastest lap, 1824 m, so a race here is two laps.
 
-Two courses have a way under in the last bend: a sluice gate in Spillway's wall, and a bridge of ice between two floes. Both reach 0.6 m into the water and carry arrows that point down. A low jump stands in front, because a dive needs the height. Take it, land leaning forward, and you save about a second and a half. On the surface they are solid, and torpedoes explode against them. The way through skips a pickup row, and rivals always go around. The rules are in `src/game/sluice.ts`, the scenery in `src/game/dam.ts` and `src/game/ice.ts`.
+A race opens with a seven second flyover: two views of the course with its name and route, then a move along the grid that ends exactly on the riding camera. Any key, button or tap skips it, and so does a restart. Online everyone sees it on the same clock, so a rider who skips waits on the grid. With reduced motion it is one still picture. The camera moves are in `src/game/flyover.ts`, the name and map in `src/course-intro.ts`. The race clock runs up to zero during the flyover, so nothing in a race happens earlier or later because of it.
+
+Two courses have a way under in the last bend: a sluice gate in Spillway's wall, and a bridge of ice between two floes. Both reach 0.6 m into the water. They are for riders to find, so there are no signs, only a faint glow at the waterline. In front stands a jump that looks like a tipped floe or a worn slab of concrete (`src/game/bare-ramp.ts`), because a dive needs the height. Take it, land leaning forward, and you save about a second and a half. On the surface they are solid, and torpedoes explode against them. The way through skips a pickup row, and rivals always go around. The rules are in `src/game/sluice.ts`, the scenery in `src/game/dam.ts` and `src/game/ice.ts`.
 
 The glacier runs on the race clock alone (`src/game/calving.ts`), so the crack, the fall and the wave are the same for everyone online. The wave is one more pulse on the shared water, which is why it moves craft, buoys and ice the same way. `src/game/aurora.ts` paints the whole sky as a round map, one strip per frame. The sky, the sea and the ice all look their light up in it. The ice is one material in `src/game/ice.ts` that adds melt channels, yearly layers, fractures and snow drifts to a mesh with a broken edge and humps. The waterline of that mesh stays exactly on the collision outline. The clear plates that stand up along the floes come from `src/game/ice-blocks.ts`: the shader follows a ray through each plate from face to face, and the ice takes more red out of it the longer the way is. That idea comes from the ice in [afterimage](https://github.com/thebuilder/afterimage). The plates stay inside the outlines and away from the dive tunnel, so nothing you see is out of step with what you can hit.
 
@@ -251,6 +253,8 @@ The approved promotional artwork is served at `public/og.png`. Its dark teal wat
 
 Vercel Web Analytics initializes once from the app entry point. Enable Web Analytics for the Vercel project, then deploy this change to collect page views. Local Vite development uses the SDK's development mode.
 
+[Pageflock](https://github.com/thebuilder/pageflock) counts visits as well, for the site `vectide-thebuilder-dk`. `src/analytics.ts` starts it and removes the room code from invitation links before anything is sent. It sends nothing on localhost or in automated browsers. The game is a single page without a 404 page of its own, so missing pages are not reported.
+
 ## Sounds
 
 The effects in `public/sounds` were generated with ElevenLabs, then trimmed, leveled and made to loop. They load after the first press. Until one has loaded, or if it fails, its synthesized version plays. The pickup chime is always synthesized. `e2e/recorded-audio.spec.ts` keeps the recordings within the levels the synthesized mix had.
@@ -264,7 +268,9 @@ The effects in `public/sounds` were generated with ElevenLabs, then trimmed, lev
 | `landing.mp3` | `POderK7OGvvGKYOm5DBv` |
 | `torpedo.mp3` | `3mychrSEQqc0gZrBlxZn` |
 | `mine.mp3`    | `XhJt6L0Um81vVAsThAzh` |
-| `boost.mp3`   | `Wsmeb6atCTHpSMgf4rGA` |
+| `boost.mp3`   | `I57tYEGJXCN8hCn5wqwN` |
+| `thrust.mp3`  | `n2AKdzTnSxyOVVKInrLS` |
+| `surface.mp3` | `CUIGgrSarISuZ0EreZGF` |
 | `wave.mp3`    | `76xE7Yvk83630IyMmiR8` |
 | `dolphin.mp3` | `kmDwOruDOcjoGWdAdgpy` |
 | `knock.mp3`   | `eBVCNsuJJq8BL9PGxBf7` |
