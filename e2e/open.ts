@@ -12,8 +12,9 @@ export async function openGame(page: Page, { flyover = false } = {}) {
 
 /** Presses through the view of the course before each race, like a player in a hurry. */
 function skipFlyovers() {
+  const pointerType = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
   setInterval(() => {
     if (document.body?.classList.contains('flying'))
-      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType }));
   }, 50);
 }
