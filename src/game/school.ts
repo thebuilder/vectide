@@ -55,7 +55,6 @@ export const SCHOOL: Track = {
     gate('Home turn', RADIUS, STRAIGHT + RADIUS, -1, 0, 40),
   ],
   landmark: { x: 300, z: -80, tx: 0, tz: 1, width: 56 },
-  dolphin: { x: -60, z: 0, tx: 0, tz: 1, width: 20 },
   ramps: [
     {
       x: 2 * RADIUS,

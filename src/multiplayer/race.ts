@@ -259,7 +259,7 @@ export class NetworkRace {
       ack: this.ack,
       disconnected: [...this.disconnected],
       items: this.items.state,
-      spout: this.spout.bearing,
+      spout: this.spout.state,
     });
   }
   receiveSnapshot(state: RaceSnapshot) {
@@ -278,7 +278,7 @@ export class NetworkRace {
       return;
     this.items.state = structuredClone(state.items);
     this.items.waterTime = state.tick * STEP;
-    this.spout.bearing = state.spout;
+    this.spout.state = state.spout;
     this.latestTick = state.tick;
     this.remoteTick = state.tick;
     this.running = true;

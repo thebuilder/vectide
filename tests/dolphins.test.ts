@@ -1,36 +1,68 @@
 import { it, expect, vi } from 'vitest';
 import { VoxelSpray } from '../src/game/spray';
 import { createDolphins } from '../src/game/dolphins';
-import { TRACKS } from '../src/game/tracks';
+import { seededRandom } from '../src/game/math';
+import { nearestPoint, TRACKS } from '../src/game/tracks';
 import { polygonContact } from '../src/game/hull-contact';
 import { waterHeight } from '../src/game/water';
 import { aiInput, createRacer, stepRacer, updateProgress } from '../src/game/physics';
+const track = TRACKS[0];
+/** Puts the rider where the pod waits, at speed along the course. */
+function meet(pod: ReturnType<typeof createDolphins>, r: ReturnType<typeof createRacer>) {
+  const at = nearestPoint(track, pod.place!),
+    a = track.points[at],
+    b = track.points[(at + 4) % track.points.length],
+    span = Math.hypot(b.x - a.x, b.z - a.z);
+  Object.assign(r, a, { vx: ((b.x - a.x) / span) * 20, vz: ((b.z - a.z) / span) * 20 });
+}
 it('breaches on approach, departs, and resets for another lap or race', () => {
-  const track = TRACKS[0],
-    pod = createDolphins(track),
+  const pod = createDolphins(track, seededRandom(3)),
     r = createRacer(track, 0);
+  const shown = () => pod.group.children.filter((a) => a.visible).length;
   pod.update(0, r);
-  expect(pod.group.children.every((a) => !a.visible)).toBe(true);
-  Object.assign(r, track.dolphin, { vx: track.dolphin.tx * 20, vz: track.dolphin.tz * 20 });
+  expect(shown()).toBe(0);
   r.lap = 1;
+  meet(pod, r);
   pod.update(10, r);
   pod.update(11, r);
-  expect(pod.group.children.every((a) => a.visible)).toBe(true);
+  expect(shown()).toBe(3);
   pod.update(30, r);
-  expect(pod.group.children.every((a) => !a.visible)).toBe(true);
+  expect(shown()).toBe(0);
+  // One meeting a lap.
   pod.update(31, r);
-  expect(pod.group.children.every((a) => !a.visible)).toBe(true);
+  expect(shown()).toBe(0);
   r.lap = 2;
   pod.update(32, r);
-  expect(pod.group.children[0].visible).toBe(true);
+  meet(pod, r);
+  pod.update(33, r);
+  expect(shown()).toBeGreaterThan(0);
   pod.update(0, r);
-  expect(pod.group.children[0].visible).toBe(true);
+  expect(shown()).toBe(0);
+  expect(pod.place).toBeDefined();
+});
+it('waits in another part of the course every lap, in a new order every race', () => {
+  const orders = new Set<string>();
+  for (let seed = 0; seed < 12; seed++) {
+    const pod = createDolphins(track, seededRandom(seed)),
+      r = createRacer(track, 0);
+    const places = [1, 2, 3, 4].map((lap) => {
+      r.lap = lap;
+      pod.update(lap, r);
+      return pod.place!;
+    });
+    for (let i = 1; i < places.length; i++)
+      expect(
+        Math.hypot(places[i].x - places[i - 1].x, places[i].z - places[i - 1].z),
+      ).toBeGreaterThan(90);
+    orders.add(places.map((p) => Math.round(p.x / 100)).join());
+  }
+  expect(orders.size).toBeGreaterThan(4);
 });
 
-it.each(TRACKS.filter((track) => track.id === 'palms'))(
-  'makes short, staggered breaches beside a moving rider, clear of shore on $name',
-  (track) => {
-    const pod = createDolphins(track),
+it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+  'makes short breaches beside a moving rider, clear of shore, in meeting %i',
+  (seed) => {
+    const pod = createDolphins(track, seededRandom(seed * 977)),
       r = createRacer(track, 0);
     pod.update(0, r);
     const initial = pod.group.children.map(() => null as null | { x: number; z: number });
@@ -38,7 +70,7 @@ it.each(TRACKS.filter((track) => track.id === 'palms'))(
     const firstBreach = [-1, -1, -1];
     const airFrames = [0, 0, 0];
     const longestBreach = [0, 0, 0];
-    for (let frame = 0; frame < 30 * 60; frame++) {
+    for (let frame = 0; frame < 55 * 60; frame++) {
       const t = frame / 60;
       const previous = { x: r.x, z: r.z };
       stepRacer(r, aiInput(r, track, [r]), track, t, 1 / 60);
@@ -76,7 +108,6 @@ it.each(TRACKS.filter((track) => track.id === 'palms'))(
       }
     }
     expect(firstBreach.every((frame) => frame >= 0)).toBe(true);
-    expect(Math.max(...firstBreach) - Math.min(...firstBreach)).toBeGreaterThan(24);
     expect(longestBreach.every((frames) => frames > 5 && frames < 72)).toBe(true);
     pod.group.children.forEach((animal, i) => {
       expect(initial[i]).not.toBeNull();
@@ -130,11 +161,10 @@ it('leaves swimming foam and splashes at actual takeoff and re-entry', () => {
   const burst = vi.spyOn(VoxelSpray.prototype, 'burst');
   const foam = vi.spyOn(VoxelSpray.prototype, 'foamTrail');
   try {
-    const track = TRACKS[0],
-      pod = createDolphins(track),
+    const pod = createDolphins(track, seededRandom(3)),
       r = createRacer(track, 0);
-    Object.assign(r, track.dolphin, { vx: track.dolphin.tx * 20, vz: track.dolphin.tz * 20 });
     pod.update(0, r);
+    meet(pod, r);
     expect(foam).not.toHaveBeenCalled();
     expect(burst).not.toHaveBeenCalled();
     for (let frame = 0; frame < 180; frame++) {

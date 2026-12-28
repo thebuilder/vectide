@@ -35,8 +35,9 @@ export interface CourseStyle {
   laps: number;
   /** Pickup rows as fractions of the lap, how many lanes each has, and the meters between them. */
   pickups: { rows: number[]; lanes: number; spacing: number; wideRows: number[] };
-  /** Share of the lap where the wildlife waits and where the landmark stands. */
-  wildlife: number;
+  /** Stretches of the lap with room for dolphins beside a rider. They meet you in one of them. */
+  wildlife: [from: number, to: number][];
+  /** Share of the lap where the landmark stands. */
   landmark: number;
   /** A change that makes laps faster or slower starts new records for that course. */
   records: string;
@@ -54,7 +55,7 @@ const PORT: CourseStyle = {
   song: { name: 'Neon Slipway', url: '/music/apex-runner.mp3' },
   laps: 3,
   pickups: { rows: [0.13, 0.3, 0.5, 0.71, 0.96], lanes: 3, spacing: 5, wideRows: [2] },
-  wildlife: 0.22,
+  wildlife: [],
   landmark: 0.46,
   records: 'v17',
 };
@@ -70,6 +71,11 @@ const STYLES: Record<string, CourseStyle> = {
     showpieces: ['dolphins'],
     song: { name: 'Sapphire Wake', url: '/music/sapphire-wake.mp3' },
     pickups: { rows: [0.125, 0.25, 0.4, 0.595, 0.92], lanes: 5, spacing: 5, wideRows: [] },
+    wildlife: [
+      [0.18, 0.31],
+      [0.5, 0.58],
+      [0.82, 0.95],
+    ],
     landmark: 0.4,
     records: 'v13',
   },

@@ -1,17 +1,13 @@
 import { courseStyle } from './course-style';
 import { clamp } from './math';
-import { angle, raceProgress, type Racer } from './physics';
+import { angle, raceProgress, type Difficulty, type Input, type Racer } from './physics';
 import { nearestPoint, type Point, type Track } from './tracks';
 import { waterHeight, type WaterProfile } from './water';
 
-export const SOUTH = 1.95;
-const CENTER = { x: 60, z: 24 },
-  /** The open sea runs from the east channel round to the south. */
-  EAST = -0.5,
-  /** Where the column stands, by its bearing from the middle of the course. */
-  RADIUS = { x: 272, z: 262 },
-  /** It travels no faster than this, in m/s. */
-  DRIFT = 32,
+/** It travels no faster than this, in m/s. */
+const TOP_SPEED = 16,
+  /** It never stands still on the racing line, whatever the rider does. */
+  CROSSING = 8,
   /** Riders this close to the middle go up. The densest spray ends here. */
   REACH = 16,
   /** Height of the throw above the sea, and how fast the column carries a craft up to it. */
@@ -23,49 +19,193 @@ const CENTER = { x: 60, z: 24 },
   SPIRAL = 7,
   TURNS = 1.75;
 
-export const spoutPosition = (bearing: number) => ({
-  x: CENTER.x + Math.cos(bearing) * RADIUS.x,
-  z: CENTER.z + Math.sin(bearing) * RADIUS.z,
-});
+/** One wide turn over the open sea, always forward, that takes two laps. */
+const AT_SEA: Point[] = [
+  { x: -41, z: 267 },
+  { x: 60, z: 280 },
+  { x: 165, z: 286 },
+  { x: 214, z: 330 },
+  { x: 160, z: 384 },
+  { x: 40, z: 372 },
+  { x: -46, z: 306 },
+];
+/** The part of the last lap, in laps, in which it reaches the course, crosses it and leaves. */
+const LAST_LAP = 2;
+/** It aims to be there this much earlier, because it needs a moment to follow. */
+const EARLY = 0.03;
+/** Where it starts, and where the opening view of the course expects it. */
+export const SPOUT_START = AT_SEA[0];
 
-/** The bearing that puts the column ahead of a rider, on the seaward side of the course. */
-export function spoutBearing(rider: Point) {
-  const at = Math.atan2(rider.z - CENTER.z, rider.x - CENTER.x);
-  // Riders go counterclockwise, so the sea ahead of them is about a quarter turn back.
-  const ahead = Math.atan2(Math.sin(at - 1.7), Math.cos(at - 1.7));
-  // On the way home, opposite the open sea, it returns south to meet the next lap.
-  return ahead < -1.6 ? SOUTH : clamp(ahead, EAST, SOUTH);
+interface Leg extends Point {
+  /** Meters traveled, and the race progress in laps at which it should be here. */
+  along: number;
+  lap: number;
 }
-
-/** A waterspout that travels ahead of the leader and throws anyone who rides into it. */
-export class Spout {
-  bearing = SOUTH;
-  readonly active: boolean;
-  constructor(private track: Track) {
-    this.active = courseStyle(track.id).showpieces.includes('waterspout');
+/** A place on its way. Some have a time, in laps. */
+type Stop = Point & { lap?: number };
+/** A smooth line through the given points, one every few meters. */
+function curve(points: Point[]) {
+  const line: Point[] = [];
+  points.slice(1).forEach((c, i) => {
+    const b = points[i],
+      a = points[i - 1] ?? b,
+      d = points[i + 2] ?? c;
+    for (let t = 0; t < 1; t += 1 / 16) {
+      const at = (key: 'x' | 'z') =>
+        b[key] +
+        0.5 *
+          t *
+          (c[key] -
+            a[key] +
+            t *
+              (2 * a[key] -
+                5 * b[key] +
+                4 * c[key] -
+                d[key] +
+                t * (3 * (b[key] - c[key]) + d[key] - a[key])));
+      line.push({ x: at('x'), z: at('z') });
+    }
+  });
+  return [...line, points.at(-1)!];
+}
+/** A point on the route between two gates, and the race progress there in the last lap. */
+function between(track: Track, gate: number, share: number) {
+  const { gates, points } = track,
+    from = gates[gate].routeIndex!,
+    to = gates[(gate + 1) % gates.length].routeIndex! || points.length;
+  return {
+    ...points[Math.round(from + (to - from) * share)],
+    lap: LAST_LAP + (gate + share) / gates.length - EARLY,
+  };
+}
+/**
+ * Its way through a race. In the last lap it cuts across the course twice: after the west approach
+ * and on the way home. `swerve`, from 0 to 1, moves both places, so two races are never the same.
+ */
+function plan(track: Track, swerve: number) {
+  const first = between(track, 1, 0.15 + 0.3 * swerve),
+    second = between(track, track.gates.length - 1, 0.48 + 0.24 * ((swerve * 7.3) % 1)),
+    stops: Stop[] = [
+      ...AT_SEA,
+      { x: first.x - 6, z: first.z + 84, lap: LAST_LAP - EARLY },
+      first,
+      // Open water in the middle of the course.
+      { x: -58, z: 4, lap: (first.lap + second.lap) / 2 },
+      second,
+      { x: second.x - 66, z: second.z - 112, lap: LAST_LAP + 1.2 },
+    ],
+    line = curve(stops),
+    legs: Leg[] = [];
+  let along = 0;
+  line.forEach((p, i) => {
+    if (i) along += Math.hypot(p.x - line[i - 1].x, p.z - line[i - 1].z);
+    legs.push({ ...p, along, lap: 0 });
+  });
+  // An even pace at sea, then from one meeting to the next.
+  const marks = [
+    { index: 0, lap: 0 },
+    ...stops.flatMap((stop, i) => (stop.lap ? [{ index: i * 16, lap: stop.lap }] : [])),
+  ];
+  for (let i = 1; i < marks.length; i++) {
+    const a = marks[i - 1],
+      b = marks[i],
+      start = legs[a.index].along,
+      span = legs[b.index].along - start;
+    for (let j = a.index; j <= b.index; j++)
+      legs[j].lap = a.lap + ((legs[j].along - start) / span) * (b.lap - a.lap);
   }
-  get position() {
-    return spoutPosition(this.bearing);
+  const crossings = [first, second].map((stop) => legs[stops.indexOf(stop) * 16].along);
+  return { legs, crossings, inland: legs[AT_SEA.length * 16].along };
+}
+/** Two numbers put the column in the same place for everyone. */
+export type SpoutState = [along: number, swerve: number];
+
+/**
+ * A waterspout that throws anyone who rides into it. It waits out at sea for two laps, then crosses
+ * the course just as the leader gets there.
+ */
+export class Spout {
+  readonly active: boolean;
+  private way?: ReturnType<typeof plan>;
+  private along = 0;
+  private swerve: number;
+  constructor(
+    private track: Track,
+    swerve = Math.random(),
+  ) {
+    this.active = courseStyle(track.id).showpieces.includes('waterspout');
+    // Rounded, so the number survives the trip to the other riders.
+    this.swerve = Math.round(swerve * 1000) / 1000;
+    if (this.active) this.way = plan(track, this.swerve);
+  }
+  get state(): SpoutState {
+    return [this.along, this.swerve];
+  }
+  set state([along, swerve]: SpoutState) {
+    this.along = along;
+    if (!this.active || swerve === this.swerve) return;
+    this.swerve = swerve;
+    this.way = plan(this.track, swerve);
+  }
+  get position(): Point {
+    return this.ahead(0);
+  }
+  /** Where it will be this many meters on. */
+  private ahead(meters: number): Point {
+    if (!this.way) return SPOUT_START;
+    const { legs } = this.way,
+      along = clamp(this.along + meters, 0, legs.at(-1)!.along),
+      i = Math.max(
+        1,
+        legs.findIndex((leg) => leg.along >= along),
+      ),
+      a = legs[i - 1],
+      b = legs[i],
+      t = (along - a.along) / (b.along - a.along);
+    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+  }
+  /** Whether it has left the open sea and is among the riders. */
+  get inland() {
+    return !!this.way && this.along > this.way.inland;
   }
   /** Distance from a rider to the middle of the column. */
   distance(r: Point) {
     const { x, z } = this.position;
     return this.active ? Math.hypot(r.x - x, r.z - z) : Infinity;
   }
-  place(rider: Point) {
-    this.bearing = spoutBearing(rider);
-  }
   drift(racers: Racer[], dt: number) {
-    if (!this.active || !racers.length) return;
-    const leader = racers.reduce((a, b) =>
-      raceProgress(b, this.track) > raceProgress(a, this.track) ? b : a,
-    );
-    // It waits for a rider who leaves the course to reach it.
-    const near = Math.min(...racers.map((r) => this.distance(r)));
-    const speed = DRIFT * clamp((near - 35) / 50, 0, 1);
-    const step = (speed / RADIUS.x) * dt;
-    // Eases in and out, so the column never starts or stops with a jerk.
-    this.bearing += clamp((spoutBearing(leader) - this.bearing) * 0.5 * dt, -step, step);
+    if (!this.way || !racers.length) return;
+    const progress = Math.max(...racers.map((r) => raceProgress(r, this.track))),
+      // One lap is 16 in race progress.
+      lap = progress / 16,
+      { legs, crossings } = this.way,
+      goal = (legs.find((leg) => leg.lap >= lap) ?? legs.at(-1)!).along;
+    let speed = clamp((goal - this.along) * 1.2, 0, TOP_SPEED);
+    if (crossings.some((at) => Math.abs(this.along - at) < 34)) speed = Math.max(speed, CROSSING);
+    else if (!this.inland) {
+      // Out at sea it waits for a rider who leaves the course to reach it.
+      const near = Math.min(...racers.map((r) => this.distance(r)));
+      speed *= clamp((near - 35) / 50, 0, 1);
+    }
+    this.pace += (speed - this.pace) * (1 - Math.exp(-dt * 1.5));
+    this.along = Math.min(this.along + this.pace * dt, legs.at(-1)!.along);
+  }
+  /** Its speed now. It gathers way and slows down gently. */
+  private pace = 0;
+  /** Steer a rival past the column, behind its back. Better rivals see it coming from further. */
+  dodge(r: Racer, input: Input, difficulty: Difficulty): Input {
+    const { x, z } = this.position,
+      distance = Math.hypot(x - r.x, z - r.z);
+    if (!this.inland || distance > { easy: 34, normal: 44, expert: 80 }[difficulty]) return input;
+    const bearing = angle(Math.atan2(x - r.x, z - r.z) - r.yaw);
+    if (Math.abs(bearing) > 1.7) return input;
+    const next = this.ahead(6),
+      // Which way it crosses the rider's bow. The water behind it is free.
+      moves = (next.x - x) * Math.cos(r.yaw) - (next.z - z) * Math.sin(r.yaw),
+      side = Math.sign(Math.abs(bearing) > 0.25 ? bearing : moves || bearing || 1),
+      // The angle that leaves room for the widest part of the column.
+      spare = side * bearing - Math.asin(Math.min(1, 32 / distance));
+    return { ...input, steer: clamp(side * Math.min(side * input.steer, spare * 3), -1, 1) };
   }
   holds(r: Racer, time: number, surface: WaterProfile = this.track) {
     const distance = this.distance(r);
@@ -119,7 +259,7 @@ export class Spout {
       nearest = nearestPoint(this.track, this.position),
       gateAt = gate.routeIndex ?? nearestPoint(this.track, gate),
       ahead = (gateAt - nearest + count) % count,
-      along = ahead > count / 2 ? ahead - count - 25 : Math.min(60, ahead - 25);
+      along = ahead > count / 2 ? ahead - count - 25 : Math.min(110, ahead - 12);
     return points[(nearest + along + count) % count];
   }
 }

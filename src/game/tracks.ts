@@ -48,7 +48,6 @@ export interface Track {
   points: Point[];
   gates: Gate[];
   landmark: Gate;
-  dolphin: Gate;
   ramps: Ramp[];
   obstacles: Obstacle[];
   land: Landform[];
@@ -141,7 +140,7 @@ export const TRACKS: Track[] = definitions.map((d) => {
     'catmullrom',
     0.3,
   );
-  const { wildlife, landmark: landmarkAt } = courseStyle(d.id);
+  const { landmark: landmarkAt } = courseStyle(d.id);
   // Rivals look a number of points ahead, so a long course needs more of them.
   const points = curve
     .getSpacedPoints(Math.max(960, Math.round(curve.getLength() / 1.11)))
@@ -246,7 +245,6 @@ export const TRACKS: Track[] = definitions.map((d) => {
     sluices: 'sluices' in layout ? layout.sluices : undefined,
     currents: 'currents' in layout ? layout.currents : undefined,
     landmark,
-    dolphin: at(wildlife),
     obstacles: landmarkObstacles(d.id, landmark),
     length: curve.getLength(),
   };

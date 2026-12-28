@@ -1,6 +1,5 @@
 import * as T from 'three';
-import { spoutPosition } from './spout';
-import type { Track } from './tracks';
+import type { Point, Track } from './tracks';
 import { waterHeight } from './water';
 
 const HEIGHT = 190,
@@ -16,7 +15,7 @@ const axisGLSL = `
          + vec2(26., 14.)*h*h;
   }`;
 
-/** A column of spray and cloud between the storm and the sea. It never crosses the racing line. */
+/** A column of spray and cloud between the storm and the sea. `spout.ts` moves it. */
 export function createWaterspout(track: Track) {
   const group = new T.Group();
   group.name = 'waterspout';
@@ -48,6 +47,7 @@ export function createWaterspout(track: Track) {
           varying float vH;
           varying vec2 vAround;
           varying vec3 vNormal, vView;
+          varying float vNear;
           ${axisGLSL}
           void main() {
             float h = position.y;
@@ -62,6 +62,7 @@ export function createWaterspout(track: Track) {
             vAround = out2;
             vNormal = normalize(vec3(out2.x, -.25*smoothstep(.4,1.,h), out2.y));
             vView = normalize(cameraPosition - world.xyz);
+            vNear = distance(cameraPosition, world.xyz);
             gl_Position = projectionMatrix * viewMatrix * world;
           }`,
         fragmentShader: `
@@ -70,6 +71,7 @@ export function createWaterspout(track: Track) {
           varying float vH;
           varying vec2 vAround;
           varying vec3 vNormal, vView;
+          varying float vNear;
           float hash(vec2 p) {
             vec3 q = fract(p.xyx*vec3(.1031,.1030,.0973));
             q += dot(q,q.yzx+33.33);
@@ -95,7 +97,10 @@ export function createWaterspout(track: Track) {
             // Thin at the silhouette, so the edge dissolves instead of ending in a line.
             float body = smoothstep(.02,.62,facing);
             float top = 1.-smoothstep(.74,1.,vH);
-            float alpha = uDensity*body*smoothstep(.2,.72,mist+.22)*top;
+            // It opens around the camera and thins into the spray at sea level, so a wall never cuts
+            // across the picture or draws a line on the water.
+            float open = smoothstep(7.,26.,vNear)*smoothstep(.006,.04,vH);
+            float alpha = uDensity*body*smoothstep(.2,.72,mist+.22)*top*open;
             float moon = pow(max(0.,dot(normalize(vNormal),normalize(vec3(.98,.14,.17)))),1.5);
             vec3 deep = mix(vec3(.05,.10,.14), uCloud*.52, smoothstep(.05,.8,vH));
             vec3 color = deep + vec3(.22,.33,.38)*mist*mist*(1.-.55*vH);
@@ -165,9 +170,8 @@ export function createWaterspout(track: Track) {
   group.add(spray);
   return {
     group,
-    update(time: number, bearing: number, flash = 0, reducedMotion = false) {
+    update(time: number, { x, z }: Point, flash = 0, reducedMotion = false) {
       const t = reducedMotion ? 0 : time;
-      const { x, z } = spoutPosition(bearing);
       group.position.set(x, waterHeight(x, z, time, track) * 0.5 - 1, z);
       uniforms.uTime.value = t;
       uniforms.uFlash.value = flash;

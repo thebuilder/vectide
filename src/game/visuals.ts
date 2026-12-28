@@ -12,7 +12,7 @@ import {
   updateHullContacts,
   updateWaterPulses,
 } from './water-material';
-import { type Track } from './tracks';
+import type { Point, Track } from './tracks';
 import { type Racer } from './physics';
 
 import { box, dark, glowing, outlined } from './geometry';
@@ -22,7 +22,7 @@ import { createDolphins } from './dolphins';
 import { createCargoBoat } from './cargo-boat';
 import { createLightDragon } from './light-dragon';
 import { createLightning } from './lightning';
-import { SOUTH } from './spout';
+import { SPOUT_START } from './spout';
 import { createWaterspout } from './waterspout';
 import { createRampDeck } from './ramp-deck';
 import { createSky } from './sky';
@@ -58,7 +58,7 @@ export interface World {
     reducedMotion?: boolean,
     music?: MusicSpectrum,
     racers?: readonly Racer[],
-    spoutBearing?: number,
+    spoutAt?: Point,
   ) => void;
   dispose: () => void;
 }
@@ -394,7 +394,7 @@ export function* worldSteps(track: Track): Steps<World> {
       reducedMotion = false,
       music,
       racers = [player],
-      spoutBearing = SOUTH,
+      spoutAt = SPOUT_START,
     ) {
       musicWater.update(t, music, !reducedMotion);
       updateWaterPulses(waterMaterial, surface, t);
@@ -427,7 +427,7 @@ export function* worldSteps(track: Track): Steps<World> {
         const { x, y, z } = lightning.foot;
         sky.material.uniforms.flash.value.set(x - player.x, y + 110, z - player.z, flash);
       }
-      spout?.update(t, spoutBearing, flash, reducedMotion);
+      spout?.update(t, spoutAt, flash, reducedMotion);
       waterMaterial.uniforms.uTime.value = t;
       water.position.x = Math.floor(player.x / CELL) * CELL;
       water.position.z = Math.floor(player.z / CELL) * CELL;

@@ -414,6 +414,15 @@ function drawMap(s: Snapshot) {
     map.arc(x(s.ghost.x), z(s.ghost.z), 4, 0, Math.PI * 2);
     map.stroke();
   }
+  // Only in the last lap, when it is on its way across.
+  if (engine.spout.inland) {
+    const { x: sx, z: sz } = engine.spout.position;
+    map.strokeStyle = '#ff5b7f';
+    map.beginPath();
+    for (let a = 0; a < 15; a += 0.25)
+      map.lineTo(x(sx) + Math.cos(a) * (1 + a * 0.55), z(sz) + Math.sin(a) * (1 + a * 0.55));
+    map.stroke();
+  }
   const gate = s.track.gates[s.player.nextGate];
   map.strokeStyle = '#ffbc57';
   map.lineWidth = 2;
