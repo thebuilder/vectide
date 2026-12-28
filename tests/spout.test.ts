@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest';
 import { NetworkRace } from '../src/multiplayer/race';
-import { createRacer, stepRacer, type Racer } from '../src/game/physics';
+import {
+  aiInput,
+  collideRacers,
+  createRacer,
+  stepRacer,
+  updateProgress,
+  type Racer,
+} from '../src/game/physics';
 import { Spout } from '../src/game/spout';
 import { TRACKS } from '../src/game/tracks';
 
@@ -23,15 +30,21 @@ function approach(spout: Spout, heading: number, speed: number): Racer {
 const fromCourse = (r: Racer) =>
   Math.min(...storm.points.map((p) => Math.hypot(p.x - r.x, p.z - r.z)));
 
+/** Somewhere on its way through a race, from 0 at the start to 1 at the end. */
+function along(share: number, swerve = 0.5) {
+  const spout = new Spout(storm, swerve);
+  spout.state = [share * 1700, swerve];
+  return spout;
+}
+
 it('lifts a rider, throws them back towards the course and lets them land', () => {
-  for (const bearing of [-0.5, 0, 0.5, 1, 1.5, 1.95])
+  for (const share of [0, 0.15, 0.3, 0.5, 0.62])
     for (const [heading, speed] of [
       [0, 28],
       [2, 20],
       [4, 33],
     ]) {
-      const spout = new Spout(storm);
-      spout.bearing = bearing;
+      const spout = along(share);
       const r = approach(spout, heading, speed),
         before = fromCourse(Object.assign({ ...r }, spout.position));
       let top = 0,
@@ -47,30 +60,70 @@ it('lifts a rider, throws them back towards the course and lets them land', () =
         top = Math.max(top, r.y);
         if (lifts && !held && r.wet && !landed) landed = fromCourse(r);
       }
-      const label = `bearing ${bearing}, heading ${heading}`;
+      const label = `${share} of the way, heading ${heading}`;
       expect(lifts, label).toBe(1);
       expect(top, label).toBeGreaterThan(25);
       expect(top, label).toBeLessThan(36);
       expect(landed, label).toBeGreaterThan(0);
-      expect(landed, label).toBeLessThan(before - 15);
+      expect(landed, label).toBeLessThan(spout.inland ? 45 : before - 15);
       expect(r.recovery.crashes, label).toBe(0);
     }
 });
 
-it('waits for a rider who comes close, and leaves everyone on the course alone', () => {
-  const spout = new Spout(storm),
-    r = createRacer(storm, 0);
-  spout.bearing = 1;
-  Object.assign(r, spout.position, { x: spout.position.x - 25 });
+it('waits at sea for a rider who comes close', () => {
+  const spout = along(0.2),
+    r = createRacer(storm, 0),
+    { x, z } = spout.position;
+  Object.assign(r, { x: x - 25, z, passed: 8, nextGate: 2, lap: 2 });
   for (let i = 0; i < 600; i++) spout.drift([r], STEP);
-  expect(spout.bearing).toBe(1);
-  for (const p of storm.points) {
-    Object.assign(r, { x: p.x, z: p.z });
-    spout.place(r);
-    expect(spout.distance(r)).toBeGreaterThan(80);
-  }
+  expect(spout.position).toEqual({ x, z });
   expect(new Spout(palm).holds(r, 0)).toBe(false);
 });
+
+/** A last lap for six on Normal. The player rides at a steady pace and does not look up. */
+function lastLap(swerve: number, dodging: boolean) {
+  const spout = new Spout(storm, swerve),
+    racers = Array.from({ length: 6 }, (_, i) => createRacer(storm, i)),
+    hits = racers.map(() => 0),
+    held = racers.map(() => false);
+  for (let t = 0; t < 200 && racers.some((r) => !r.finished); t += STEP) {
+    spout.drift([racers[0]], STEP);
+    for (const r of racers) {
+      const before = { x: r.x, z: r.z };
+      let input = aiInput(r, storm, racers, 'normal', r.id ? 0.4 : 0.5);
+      if (r.id && dodging) input = spout.dodge(r, input, 'normal');
+      stepRacer(r, input, storm, t, STEP);
+      const now = spout.holds(r, t);
+      if (now && !held[r.id]) hits[r.id]++;
+      held[r.id] = now;
+      spout.lift(r, t, STEP);
+      updateProgress(r, before, storm, t, 3);
+    }
+    for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) collideRacers(racers[a], racers[b]);
+  }
+  expect(racers.every((r) => r.finished)).toBe(true);
+  expect(racers.every((r) => r.recovery.crashes === 0)).toBe(true);
+  return {
+    player: hits[0],
+    rivals: hits.slice(1).reduce((a, b) => a + b),
+    lost: racers[0].laps[2] - racers[0].laps[1],
+  };
+}
+it('crosses in front of the player in the last lap, and rivals mostly find a way around', () => {
+  let player = 0,
+    rivals = 0,
+    blind = 0;
+  for (const swerve of [0.1, 0.7]) {
+    const run = lastLap(swerve, true);
+    player += run.player;
+    rivals += run.rivals;
+    blind += lastLap(swerve, false).rivals;
+    // A hit hurts, but the race is not over.
+    if (run.player) expect(run.lost / run.player).toBeLessThan(8);
+  }
+  expect(player).toBeGreaterThanOrEqual(2);
+  expect(rivals).toBeLessThan(blind);
+}, 60000);
 
 it('puts the column in the same place for the host and its riders', () => {
   const members = [0, 1].map((slot) => ({
@@ -95,6 +148,8 @@ it('puts the column in the same place for the host and its riders', () => {
     client.step({ ...neutral, throttle: 1 });
     top = Math.max(top, client.player.y);
   }
-  expect(client.spout.bearing).toBeCloseTo(host.spout.bearing, 2);
+  expect(client.spout.position.x).toBeCloseTo(host.spout.position.x, 0);
+  expect(client.spout.position.z).toBeCloseTo(host.spout.position.z, 0);
+  expect(client.spout.state[1]).toBe(host.spout.state[1]);
   expect(top).toBeGreaterThan(20);
 });

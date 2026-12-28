@@ -1,3 +1,4 @@
+import { courseStyle } from '../game/course-style';
 import { COLORS } from '../game/colors';
 import { launch, LaunchTimer } from '../game/launch';
 import { Pickups } from '../game/pickups';
@@ -174,7 +175,7 @@ export class NetworkRace {
     if (docked || (!this.track.practiceRadius && tick <= 360))
       Object.assign(r, before, { vx: 0, vz: 0 });
     else if (!this.track.practiceRadius && progress && !this.disconnected.has(r.id))
-      updateProgress(r, before, this.track, time, 3);
+      updateProgress(r, before, this.track, time, courseStyle(this.track.id).laps);
     if (this.track.practiceRadius) containPractice(r, this.track.practiceRadius);
   }
   step(input: Input) {
@@ -258,7 +259,7 @@ export class NetworkRace {
       ack: this.ack,
       disconnected: [...this.disconnected],
       items: this.items.state,
-      spout: this.spout.bearing,
+      spout: this.spout.state,
     });
   }
   receiveSnapshot(state: RaceSnapshot) {
@@ -277,7 +278,7 @@ export class NetworkRace {
       return;
     this.items.state = structuredClone(state.items);
     this.items.waterTime = state.tick * STEP;
-    this.spout.bearing = state.spout;
+    this.spout.state = state.spout;
     this.latestTick = state.tick;
     this.remoteTick = state.tick;
     this.running = true;

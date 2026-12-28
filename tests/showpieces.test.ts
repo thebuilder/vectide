@@ -3,8 +3,8 @@ import { Mesh, Points } from 'three';
 import { createCargoBoat } from '../src/game/cargo-boat';
 import { CIRCUIT, dragonPoint, meetingPoint } from '../src/game/light-dragon';
 import { createLightning, flashLevel, STRIKE_GAP, strikeAt } from '../src/game/lightning';
-import { createRacer } from '../src/game/physics';
-import { TRACKS } from '../src/game/tracks';
+import { createRacer, updateProgress } from '../src/game/physics';
+import { TRACKS, type Point } from '../src/game/tracks';
 import { createWorld } from '../src/game/visuals';
 import { Spout } from '../src/game/spout';
 import { createWaterspout } from '../src/game/waterspout';
@@ -55,32 +55,52 @@ it('meets the rider at the same places every lap', () => {
   expect(near(0)).toBeGreaterThan(40);
 });
 
-it('keeps the waterspout at sea, clear of the course, the rocks and the ship', () => {
-  const boat = createCargoBoat(storm),
-    spout = createWaterspout(storm),
-    path = new Spout(storm),
-    rider = createRacer(storm, 0);
-  path.place(rider);
-  expect(path.position.z).toBeGreaterThan(200);
-  spout.update(0, path.bearing);
-  let previous = spout.group.position.clone();
-  for (let t = 0; t < 240; t += 1 / 30) {
-    const at = storm.points[Math.floor((t / 46) * 960) % 960];
-    Object.assign(rider, { x: at.x, z: at.z });
-    path.drift([rider], 1 / 30);
-    spout.update(t, path.bearing);
-    boat.update(t);
-    const { x, z } = spout.group.position;
-    expect(Math.min(...storm.points.map((p) => Math.hypot(p.x - x, p.z - z)))).toBeGreaterThan(90);
-    for (const land of storm.land)
-      expect(Math.min(...land.outline.map((p) => Math.hypot(p.x - x, p.z - z)))).toBeGreaterThan(
-        18,
-      );
-    expect(boat.group.position.distanceTo(spout.group.position)).toBeGreaterThan(40);
-    if (t > 0) expect(Math.hypot(x - previous.x, z - previous.z) * 30).toBeLessThan(34);
-    previous = spout.group.position.clone();
+it('keeps the waterspout at sea for two laps, then takes it across the course', () => {
+  for (const swerve of [0, 0.45, 1]) {
+    const boat = createCargoBoat(storm),
+      spout = createWaterspout(storm),
+      path = new Spout(storm, swerve),
+      rider = createRacer(storm, 0),
+      dt = 1 / 30;
+    const offCourse = ({ x, z }: Point) =>
+      Math.min(...storm.points.map((p) => Math.hypot(p.x - x, p.z - z)));
+    let previous = path.position,
+      heading: number | undefined,
+      wasOn = false,
+      crossings = 0;
+    for (let t = 0; t < 150; t += dt) {
+      const before = { x: rider.x, z: rider.z },
+        at = storm.points[Math.floor((t / 42) * storm.points.length) % storm.points.length];
+      Object.assign(rider, { x: at.x, z: at.z });
+      updateProgress(rider, before, storm, t, 4);
+      path.drift([rider], dt);
+      spout.update(t, path.position);
+      boat.update(t);
+      const { x, z } = spout.group.position,
+        moved = Math.hypot(x - previous.x, z - previous.z);
+      expect(moved / dt).toBeLessThan(17);
+      // It never turns back on itself.
+      if (moved > 0.02) {
+        const now = Math.atan2(x - previous.x, z - previous.z);
+        if (heading !== undefined)
+          expect(
+            Math.abs(Math.atan2(Math.sin(now - heading), Math.cos(now - heading))),
+          ).toBeLessThan(0.35);
+        heading = now;
+      }
+      if (rider.lap < 3 && !path.inland) expect(offCourse({ x, z })).toBeGreaterThan(70);
+      expect(boat.group.position.distanceTo(spout.group.position)).toBeGreaterThan(40);
+      const on = offCourse({ x, z }) < 5;
+      if (on && !wasOn) {
+        crossings++;
+        expect(rider.lap, `swerve ${swerve}`).toBe(3);
+      }
+      wasOn = on;
+      previous = { x, z };
+    }
+    expect(crossings, `swerve ${swerve}`).toBe(2);
   }
-});
+}, 20000);
 
 it('spaces lightning safely, with two soft pulses at most', () => {
   let last = -Infinity;

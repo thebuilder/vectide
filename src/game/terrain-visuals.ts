@@ -8,6 +8,7 @@ import { finish, type Steps } from './steps';
 import { courseStyle } from './course-style';
 import { wallGeometry } from './dam';
 import { iceGeometry, iceMaterial } from './ice';
+import { marshEdge, marshGeometry } from './marsh';
 import { islandGeometry } from './island-geometry';
 
 function quayGeometry(land: Landform) {
@@ -32,7 +33,8 @@ export function* terrainSteps(parent: T.Group, track: Track): Steps<T.Group[]> {
   const turbines: T.Group[] = [];
   const { docks } = courseStyle(track.id),
     concrete = docks === 'concrete',
-    ice = docks === 'ice';
+    ice = docks === 'ice',
+    marsh = docks === 'marsh';
   for (const [index, land] of track.land.entries()) {
     yield;
     const radius = Math.min(
@@ -50,7 +52,9 @@ export function* terrainSteps(parent: T.Group, track: Track): Steps<T.Group[]> {
         ? wallGeometry(land)
         : land.kind === 'dock'
           ? quayGeometry(land)
-          : islandGeometry(land, index);
+          : land.kind === 'marsh'
+            ? marshGeometry(land, index)
+            : islandGeometry(land, index);
     const shore = new T.Mesh(
       geo,
       ice
@@ -67,7 +71,20 @@ export function* terrainSteps(parent: T.Group, track: Track): Steps<T.Group[]> {
     );
     shore.name = `Terrain: ${land.name}`;
     parent.add(shore);
-    if (land.kind !== 'island' && !ice) {
+    if (land.kind === 'marsh')
+      parent.add(
+        new T.LineSegments(
+          marshEdge(land, index, track),
+          new T.LineBasicMaterial({
+            name: 'terrain-wire',
+            color: track.accent,
+            transparent: true,
+            opacity: 0.5,
+            toneMapped: false,
+          }),
+        ),
+      );
+    if (land.kind !== 'island' && !ice && !marsh) {
       const wire = new T.LineSegments(
         new T.EdgesGeometry(geo, land.kind === 'rock' ? 54 : 1),
         new T.LineBasicMaterial({
@@ -105,7 +122,7 @@ export function* terrainSteps(parent: T.Group, track: Track): Steps<T.Group[]> {
       }
       parent.add(resort);
     }
-    if (land.kind !== 'dock') {
+    if (land.kind !== 'dock' && !marsh) {
       const tropical = land.kind === 'island';
       const lookout = land.name === 'Lookout point';
       const ground = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0));
@@ -166,7 +183,7 @@ export function* terrainSteps(parent: T.Group, track: Track): Steps<T.Group[]> {
         }
       }
     }
-    if (concrete || ice) continue;
+    if (concrete || ice || marsh) continue;
     if (land.kind === 'dock' && land.name !== 'Inner basin cross-quay') {
       const long =
         land.outline.length === 4

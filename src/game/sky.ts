@@ -57,8 +57,17 @@ export function createSky(track: Track) {
           vec2 p = ray.xz/(h+.09) * 1.8 + vec2(time*.013,0.);
           float cloud = noise(p)*.65 + noise(p*2.7)*.25 + noise(p*7.5)*.1;
           float veil = smoothstep(.02,.13,h)*(1.-smoothstep(.26,.65,h));
-          color *= 1.-.44*smoothstep(.50,.68,cloud)*veil;
-          ${lit ? 'color += corona*veil*.065*(.2+.8*exp(-d*1.5))*(1.-smoothstep(.0,.055,abs(cloud-.54)));' : ''}
+          ${
+            style.day
+              ? `// Flat banks of cloud with a bright lower edge, cut from the same few colors as the coast.
+          float soft = fwidth(cloud)+.006;
+          float bank = smoothstep(.555-soft,.555+soft,cloud), heart = smoothstep(.62-soft,.62+soft,cloud);
+          float toSun = pow(.5+.5*dot(ray,sunDir),1.5);
+          vec3 lit = mix(vec3(.78,.2,.24),disc,toSun*.55);
+          color = mix(color,mix(lit,top*.75+vec3(.07,.02,.07),heart),veil*bank*.8);`
+              : `color *= 1.-.44*smoothstep(.50,.68,cloud)*veil;`
+          }
+          ${lit && !style.day ? 'color += corona*veil*.065*(.2+.8*exp(-d*1.5))*(1.-smoothstep(.0,.055,abs(cloud-.54)));' : ''}
           ${aurora ? 'color += auroraLight(ray)*(1.-.6*smoothstep(.45,.7,cloud)*veil);' : ''}
           // Lightning lights the cloud from inside, brightest around the strike.
           float bolt = max(0.,dot(ray,normalize(flash.xyz+vec3(0.,.001,0.))));

@@ -13,6 +13,7 @@ import { collideTerrain } from './terrain-collision';
 import { createRiderLoad, stepRiderLoad, type RiderLoad } from './rider-load';
 import { collideRampWalls } from './ramp-collision';
 import { waterHeight, type WaterProfile } from './water';
+import { currentAt } from './current';
 import {
   checkpointDistance,
   nearestOnLeg,
@@ -278,8 +279,10 @@ export function stepRacer(
   // Knocks from walls, rivals and explosions. Water stops the spin; air barely slows it.
   r.yaw += r.yawVelocity * dt;
   r.yawVelocity *= Math.exp(-dt * (r.wet > 0 || r.onRamp ? 5 : 1.2));
-  const forward = r.vx * fx + r.vz * fz,
-    lateral = r.vx * rx + r.vz * rz;
+  // Drag works against the water, so a current carries the craft along with it.
+  const flow = currentAt(r.x, r.z, track.currents),
+    forward = (r.vx - flow.x) * fx + (r.vz - flow.z) * fz,
+    lateral = (r.vx - flow.x) * rx + (r.vz - flow.z) * rz;
   // Keep the jet pulling through the midrange. Taper both forces so the
   // full-throttle equilibrium stays at 26.5 m/s, independent of contact.
   const response = 1 - 0.42 * clamp((Math.abs(forward) - 10) / 14, 0, 1);
@@ -315,9 +318,14 @@ export function stepRacer(
     r.vz += fz * surf * dt;
     r.yaw -= (slopeX * rx + slopeZ * rz) * 0.18 * clamp(speed / 12, 0, 1) * r.wet * dt;
   }
-  if (input.throttle === 0 && r.wet > 0 && !r.onRamp && Math.hypot(r.vx, r.vz) < 0.12) {
-    r.vx = 0;
-    r.vz = 0;
+  if (
+    input.throttle === 0 &&
+    r.wet > 0 &&
+    !r.onRamp &&
+    Math.hypot(r.vx - flow.x, r.vz - flow.z) < 0.12
+  ) {
+    r.vx = flow.x;
+    r.vz = flow.z;
   }
   r.x += r.vx * dt;
   r.z += r.vz * dt;

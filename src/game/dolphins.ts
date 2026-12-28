@@ -5,26 +5,46 @@ import { waterHeight, type WaterProfile } from './water';
 import { VoxelSpray } from './spray';
 import { steerDolphin } from './dolphin-ai';
 import { shoreDistance } from './shore';
-import type { Track } from './tracks';
+import { courseStyle } from './course-style';
+import type { Point, Track } from './tracks';
 import type { Racer } from './physics';
 
-const swimmers = [
-  { side: 8, lead: 16, delay: 0.15, interval: 2.3, lift: 5.1 },
-  { side: -8, lead: 21, delay: 0.8, interval: 2.7, lift: 4.7 },
-  { side: 9, lead: 26, delay: 1.4, interval: 2.5, lift: 5.4 },
-];
-
-export function createDolphins(track: Track) {
+/** How the pod swims along this time: places beside the rider, and when and how high each one jumps. */
+function rehearse(random: () => number) {
+  const both = random() < 0.5,
+    first = random() < 0.5 ? 1 : -1,
+    // Sometimes all three go up together, otherwise one after another.
+    together = random() < 0.3,
+    interval = 1.7 + 0.7 * random(),
+    leads = [16, 21, 26].sort(() => random() - 0.5);
+  return leads.map((lead, i) => ({
+    lead,
+    side: (8 + random() * 1.5 + (both ? 0 : i * 1.6)) * (both && i % 2 ? -first : first),
+    delay: together ? 0.3 + i * 0.12 : 0.15 + i * 0.6 + 0.35 * random(),
+    interval: together ? interval : interval + 0.5 * random(),
+    lift: 4.6 + 1.3 * random(),
+    spins: random() < 0.45,
+    // Some dive under your bow and come up on the other side.
+    crosses: random() < 0.4,
+    stay: 8 + 3 * random(),
+  }));
+}
+/**
+ * A pod that meets the rider once a lap. The meeting place moves: each lap uses another stretch
+ * with room for them, in a new order every race.
+ */
+export function createDolphins(track: Track, random: () => number = Math.random) {
   const group = new T.Group();
   group.name = 'dolphin-pod';
   const spray = new VoxelSpray(384, 'swimmer');
   spray.object.name = 'dolphin-water';
   const model = createDolphinModel();
-  const animals = swimmers.map((swimmer, i) => {
+  const animals = rehearse(random).map((swimmer, i) => {
     const mesh = model.clone();
     mesh.scale.setScalar(1.3 + i * 0.07);
     // Heading first, then pitch along the body, then roll about the spine.
     mesh.rotation.order = 'YXZ';
+    mesh.visible = false;
     group.add(mesh);
     return {
       ...swimmer,
@@ -56,7 +76,19 @@ export function createDolphins(track: Track) {
   let started = -Infinity,
     lastLap = -1,
     previousTime = 0;
-  const location = track.dolphin;
+  const { wildlife } = courseStyle(track.id);
+  let stretches: number[] = [],
+    stretch = -1,
+    location: Point | undefined;
+  const choosePlace = () => {
+    if (!stretches.length) {
+      stretches = wildlife.map((_, i) => i).sort(() => random() - 0.5);
+      if (stretches.length > 1 && stretches[0] === stretch) stretches.reverse();
+    }
+    stretch = stretches.shift()!;
+    const [from, to] = wildlife[stretch];
+    location = track.points[Math.floor((from + (to - from) * random()) * track.points.length)];
+  };
   const clear = (x: number, z: number) =>
     shoreDistance(x, z, track.shore) > 5 &&
     track.obstacles.every((o) => Math.hypot(x - o.x, z - o.z) > o.radius + 3) &&
@@ -68,6 +100,10 @@ export function createDolphins(track: Track) {
   return {
     group,
     waterEffects: spray.object,
+    /** Where they wait for the rider in this lap. Empty once they have met. */
+    get place() {
+      return location;
+    },
     onSound: undefined as ((sound: 'dolphin' | 'breach', x: number, z: number) => void) | undefined,
     update(
       t: number,
@@ -77,6 +113,7 @@ export function createDolphins(track: Track) {
     ) {
       if (t < previousTime) {
         lastLap = -1;
+        location = undefined;
         started = -Infinity;
         spray.clear();
       }
@@ -85,15 +122,22 @@ export function createDolphins(track: Track) {
       const speed = Math.hypot(player.vx, player.vz);
       const fx = speed > 1 ? player.vx / speed : Math.sin(player.yaw);
       const fz = speed > 1 ? player.vz / speed : Math.cos(player.yaw);
+      const lap = Math.max(1, player.lap);
+      if (lap !== lastLap) {
+        lastLap = lap;
+        choosePlace();
+      }
       if (
-        player.lap !== lastLap &&
+        location &&
         speed > 6 &&
-        Math.hypot(player.x - location.x, player.z - location.z) < 85
+        animals.every((a) => !a.mesh.visible) &&
+        Math.hypot(player.x - location.x, player.z - location.z) < 60
       ) {
         started = t;
-        lastLap = player.lap;
+        location = undefined;
+        const act = rehearse(random);
         animals.forEach((a, i) => {
-          a.side = swimmers[i].side;
+          Object.assign(a, act[i]);
           // Begin underwater in open ocean; the visible encounter starts only after the approach.
           const offshore = 32 + i * 7;
           const ahead = a.lead + 8;
@@ -156,8 +200,8 @@ export function createDolphins(track: Track) {
             a.depth < 0.55 &&
             Math.hypot(a.vx, a.vz) > 7 &&
             // Wait through tight turns; a breach holds its takeoff heading.
-            (a.vx * tx + a.vz * tz) / Math.hypot(a.vx, a.vz) > 0.98 &&
-            Math.abs((a.x - target.x) * tz - (a.z - target.z) * tx - a.side) < 4 &&
+            (a.vx * tx + a.vz * tz) / Math.hypot(a.vx, a.vz) > 0.94 &&
+            Math.abs((a.x - target.x) * tz - (a.z - target.z) * tx - a.side) < 7 &&
             [0, 0.25, 0.5, 0.75, 1].every(
               (fraction) =>
                 clear(a.x + a.vx * duration * fraction, a.z + a.vz * duration * fraction) &&
@@ -174,9 +218,11 @@ export function createDolphins(track: Track) {
             a.jumpY = waterHeight(a.x, a.z, t, water) - a.depth;
             a.nextJump = t + a.interval + Math.sin(t * 1.7 + a.lead) * 0.35;
             flight = 0;
-            // The highest jumper adds a full twist every other time, turning away from the rider.
-            a.twist = a.lift > 5.3 && a.jumps % 2 === 1 ? Math.sign(a.side) : 0;
+            // A full twist every other time, turning away from the rider.
+            a.twist = a.spins && a.jumps % 2 === 1 ? Math.sign(a.side) : 0;
             a.jumps++;
+            // Only one that swims well ahead has the room for it.
+            if (a.crosses && a.lead > 18 && a.jumps === 1) a.side = -a.side;
           }
         }
         const nextX = a.x + a.vx * dt,

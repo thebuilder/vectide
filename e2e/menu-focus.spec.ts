@@ -161,9 +161,9 @@ for (const viewport of [
     const press = async (...keys: string[]) => {
       for (const key of keys) await page.keyboard.press(`Arrow${key}`);
     };
-    // One strip of five, below an open view of the course.
-    await press('Right', 'Right', 'Right', 'Right');
-    await expect(page.locator('#course [value="4"]')).toBeFocused();
+    // One strip of six, below an open view of the course.
+    await press('Right', 'Right', 'Right', 'Right', 'Right');
+    await expect(page.locator('#course [value="5"]')).toBeFocused();
     await press('Right');
     const difficulty = page.locator('#difficulty [value="normal"]'),
       pickups = page.locator('#pickups-toggle'),

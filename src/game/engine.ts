@@ -434,7 +434,6 @@ export class Engine {
     });
     const p = this.player;
     this.localSpout = new Spout(this.track);
-    this.localSpout.place(p);
     this.lifted = this.turning = false;
     if (menu) {
       this.camera.fov = 62;
@@ -938,7 +937,11 @@ export class Engine {
           ? input
           : this.school
             ? this.school.coachInput(r, this.player)
-            : aiInput(r, this.track, this.racers, this.difficulty, effort);
+            : this.localSpout.dodge(
+                r,
+                aiInput(r, this.track, this.racers, this.difficulty, effort),
+                this.difficulty,
+              );
       const held = r.item;
       this.items.use(
         r,
@@ -962,7 +965,7 @@ export class Engine {
           before,
           this.track,
           this.time,
-          { race: 3, trial: 1, school: Infinity }[this.mode],
+          { race: courseStyle(this.track.id).laps, trial: 1, school: Infinity }[this.mode],
         ) &&
         r.id === 0
       ) {
@@ -1150,7 +1153,7 @@ export class Engine {
       this.reducedMotion.matches,
       music,
       rendered,
-      this.spout.bearing,
+      this.spout.position,
     );
     // A strike lights everything for a moment, not only the sky behind it.
     this.renderer.toneMappingExposure = EXPOSURE * (1 + 0.3 * this.world.flash());

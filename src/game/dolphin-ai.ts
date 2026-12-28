@@ -12,6 +12,8 @@ export interface DolphinAgent {
   lead: number;
   targetId: number | null;
   interestUntil: number;
+  /** Seconds it swims along with a rider. */
+  stay?: number;
   departAt: number;
 }
 
@@ -51,7 +53,7 @@ export function steerDolphin(
     Math.hypot(target.x - animal.x, target.z - animal.z) < 32
   ) {
     animal.mode = 'escort';
-    animal.interestUntil = t + 5.8 + Math.abs(animal.side) * 0.1;
+    animal.interestUntil = t + (animal.stay ?? 5.8) + Math.abs(animal.side) * 0.1;
   }
   animal.targetId = target?.id ?? null;
   if (!target && animal.departAt === Infinity) animal.departAt = t;

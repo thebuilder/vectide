@@ -1,4 +1,5 @@
 import { it, expect } from 'vitest';
+import { courseStyle } from '../src/game/course-style';
 import { TRACKS } from '../src/game/tracks';
 import {
   aiInput,
@@ -11,7 +12,7 @@ import {
 import { createWorld } from '../src/game/visuals';
 
 it.each(TRACKS)(
-  'six riders finish three laps on $name with scenery collisions',
+  'six riders finish a race on $name with scenery collisions',
   (track) => {
     const world = createWorld(track);
     expect(track.obstacles.length + track.land.length).toBeGreaterThan(5);
@@ -23,7 +24,7 @@ it.each(TRACKS)(
         if (r.finished) continue;
         const previous = { x: r.x, z: r.z };
         stepRacer(r, aiInput(r, track, racers), track, time, 1 / 120);
-        updateProgress(r, previous, track, time, 3);
+        updateProgress(r, previous, track, time, courseStyle(track.id).laps);
       }
       for (let a = 0; a < 6; a++)
         for (let b = a + 1; b < 6; b++) if (collideRacers(racers[a], racers[b])) hits++;
@@ -46,7 +47,7 @@ it.each(TRACKS)(
       }),
     );
     expect(racers.every((r) => r.finished)).toBe(true);
-    expect(racers.every((r) => r.laps.length === 3)).toBe(true);
+    expect(racers.every((r) => r.laps.length === courseStyle(track.id).laps)).toBe(true);
     world.dispose();
   },
   15000,

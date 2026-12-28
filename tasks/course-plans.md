@@ -1,6 +1,6 @@
 # Course review and three new courses
 
-Status: Spillway and Ice Floes are in the game. Estuary Run is a plan. Its layout exists as data in `course-maps/courses.json` and was raced in the real physics, with six rivals over three laps, so the numbers below are measured and not guessed. No person has ridden it.
+Status: all three are in the game. The numbers below are measured in the real physics, with six rivals. No person has raced Estuary Run yet.
 
 ## The first three courses
 
@@ -31,14 +31,19 @@ Status: Spillway and Ice Floes are in the game. Estuary Run is a plan. Its layou
 
 ![Estuary Run](course-maps/estuary.svg)
 
-A river mouth at first light, with a road bridge over the main channel. Wide water, long sight lines, turns you hold flat out if your line is right.
+A river mouth at first light, with a road bridge over the main channel. Long low water, wide bends you can hold flat out, and two currents.
 
-- 1629 m lap, 68 s on normal, 65 to 67 s on expert. Two laps by default, or a race passes three minutes.
-- 82 / 89 / 91 km/h. Longest straight 374 m. Every gate is 52 m or wider.
-- Waves are long and low (44 m between crests) in the channel, so the craft skims. The river mouth is the one rough place and the one place to lose the line. About three small hops a lap.
-- The ramp sits 14 m left of the racing line, before the bridge. Rivals ignored it in every run, so it is purely the player's risk. Landing a flip there is worth the detour, missing it is not.
-- **Slipstream is now in the game,** and it raises top speed from 95 to 111 km/h behind a rival. The numbers above predate it, so measure this course again before building. A lone rider still gets nothing from the long legs. Proposal: an ebb current along the outer third of both long legs, +3 m/s, drawn by the direction and speed of the foam.
-- Sky: pale gold horizon, cool blue overhead. The first bright course.
+**Built.** The map and the numbers show the finished course.
+
+- 1605 m lap, 63 s for a rival riding alone on normal, 72 s on easy. 85 / 95 / 111 km/h on normal. A race is two laps and takes just over two minutes.
+- The plan said straights do not make a course fast, and that held. The top speed comes from the currents and from slipstream.
+- The ebb runs at 4.5 m/s along the outside of the first leg, under the far opening of the bridge. Riding both currents well beats the straight line by up to a second a lap.
+- The ramp stands in the ebb, off the line rivals ride. It is the player's risk and costs the current if the landing is poor.
+- One bridge pier stands in the water and splits the channel in two. Both openings count for the gate behind them.
+- Every gate reaches from bank to bank, so nobody misses one by riding close to the shore. The shortest way around over open water is 90% of the drawn route, the highest share of the six courses.
+- Turn boards stand at the two bends where the next gate is out of sight.
+- 22 simulated races on all three difficulties ended without a fall. On normal the quickest rival finishes less than three seconds from the rider, at a steady pace and at a fast one.
+- The first version of the marsh and sky was too realistic next to the other courses. It now has flat colors and lit edges, and the bridge cables glow with the music.
 
 ## 2. Spillway: tricks
 
@@ -74,22 +79,14 @@ A glacier lagoon under an aurora. Three hairpins between flat floes, then open s
 - No sun or moon. The aurora is the light, and it shows in the water and on the ice.
 - 11 simulated races on all three difficulties, with the wave, ended without a single fall.
 
-## Before any of them
+## What they needed first
 
-Done with Spillway:
+Done:
 
 1. Light, scenery, music, pickup rows and the record version of each course sit in one record in `src/game/course-style.ts`. Its map is in `course-layout.ts`.
 2. Courses over 1066 m get a route point every 1.11 m, so rivals look the same distance ahead on all of them.
 3. The multiplayer packet accepts the pickup counts of the courses that exist.
-4. The course picker shows five cards in a row. Phones show them as a strip of small pictures below an open view of the course.
+4. The course picker shows six cards in a row, or two rows of three on a tablet. Phones show them as a strip of small pictures below an open view of the course.
+5. Each course sets its own number of laps in `course-style.ts`. Estuary Run has two, the others three.
 
-Still to do:
-
-1. Laps per race are fixed at three. Estuary Run needs two.
-2. Six cards need two rows on desktop. The strip on phones still has room.
-
-## Order
-
-Next is Ice Floes, which needs only art and the swell. A dive under a floe would fit it. Estuary last, once it has been measured again with slipstream.
-
-Each course is done when: six rivals finish three laps on every difficulty with no more than one fall between them, a race on it renders in budget on a real phone, and someone who has not seen the map finds every gate on their first lap.
+Each course is done when: six rivals finish a race on every difficulty with no more than one fall between them, a race on it renders in budget on a real phone, and someone who has not seen the map finds every gate on their first lap.

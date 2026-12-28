@@ -7,6 +7,7 @@ import {
   type Sluice,
 } from './course-layout';
 import type { WaveZone } from './water';
+import type { Current } from './current';
 import { courseStyle } from './course-style';
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { createShoreField, type ShoreField } from './shore';
@@ -47,12 +48,13 @@ export interface Track {
   points: Point[];
   gates: Gate[];
   landmark: Gate;
-  dolphin: Gate;
   ramps: Ramp[];
   obstacles: Obstacle[];
   land: Landform[];
   /** Low gates that only a diving craft fits under. */
   sluices?: Sluice[];
+  /** Moving water that carries a craft along. */
+  currents?: Current[];
   length: number;
   turnSigns?: CourseTurnSign[];
 }
@@ -117,6 +119,18 @@ const definitions = [
     water: '#0a3040',
     wave: 1,
   },
+  {
+    id: 'estuary',
+    name: 'ESTUARY RUN',
+    subtitle: 'First light on the tide',
+    description:
+      'The fastest course. Ride the current out under the bridge and the tide back in, over long low water between salt marshes.',
+    accent: '#ffd98a',
+    sky: '#0b3f63',
+    horizon: '#ff8a3c',
+    water: '#075a72',
+    wave: 0.9,
+  },
 ];
 export const TRACKS: Track[] = definitions.map((d) => {
   const layout = COURSE_LAYOUTS[d.id as keyof typeof COURSE_LAYOUTS];
@@ -126,7 +140,7 @@ export const TRACKS: Track[] = definitions.map((d) => {
     'catmullrom',
     0.3,
   );
-  const { wildlife, landmark: landmarkAt } = courseStyle(d.id);
+  const { landmark: landmarkAt } = courseStyle(d.id);
   // Rivals look a number of points ahead, so a long course needs more of them.
   const points = curve
     .getSpacedPoints(Math.max(960, Math.round(curve.getLength() / 1.11)))
@@ -229,8 +243,8 @@ export const TRACKS: Track[] = definitions.map((d) => {
     land: layout.land,
     turnSigns: layout.turnSigns,
     sluices: 'sluices' in layout ? layout.sluices : undefined,
+    currents: 'currents' in layout ? layout.currents : undefined,
     landmark,
-    dolphin: at(wildlife),
     obstacles: landmarkObstacles(d.id, landmark),
     length: curve.getLength(),
   };

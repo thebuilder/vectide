@@ -29,8 +29,9 @@ test('plays each fixed course soundtrack, analyses their spectrum, and mutes cle
     'Sapphire Wake',
     'Neon Slipway',
     'Chrome Horizon',
-    'Crimson Slipstream',
+    'Head of Water',
     'Blue Lead',
+    'Daybreak Tide',
   ];
   for (const [i, song] of songs.entries()) {
     await page.locator(`#course [value="${i}"]`).click();

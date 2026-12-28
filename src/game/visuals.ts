@@ -12,7 +12,7 @@ import {
   updateHullContacts,
   updateWaterPulses,
 } from './water-material';
-import { type Track } from './tracks';
+import type { Point, Track } from './tracks';
 import { type Racer } from './physics';
 
 import { box, dark, glowing, outlined } from './geometry';
@@ -22,7 +22,7 @@ import { createDolphins } from './dolphins';
 import { createCargoBoat } from './cargo-boat';
 import { createLightDragon } from './light-dragon';
 import { createLightning } from './lightning';
-import { SOUTH } from './spout';
+import { SPOUT_START } from './spout';
 import { createWaterspout } from './waterspout';
 import { createRampDeck } from './ramp-deck';
 import { createSky } from './sky';
@@ -31,6 +31,7 @@ import { addLandmarks } from './landmarks';
 import { createCheckpointPost } from './checkpoint-model';
 import { addCourseGuidance } from './course-guidance';
 import { createDam } from './dam';
+import { createEstuary } from './estuary';
 import { createGlacier } from './ice';
 import { iceBlockSteps } from './ice-blocks';
 import { updateAurora } from './aurora';
@@ -57,7 +58,7 @@ export interface World {
     reducedMotion?: boolean,
     music?: MusicSpectrum,
     racers?: readonly Racer[],
-    spoutBearing?: number,
+    spoutAt?: Point,
   ) => void;
   dispose: () => void;
 }
@@ -226,7 +227,7 @@ export function* worldSteps(track: Track): Steps<World> {
   addCourseGuidance(group, track);
   yield;
   // Skyline and angular mountains frame the course, well beyond the racing water.
-  const { skyline: skylineCount, ridge: ridgeColor, showpieces } = courseStyle(track.id);
+  const { skyline: skylineCount, ridge: ridgeColor, showpieces, day } = courseStyle(track.id);
   for (let i = 0; i < skylineCount; i++) {
     const a = (i / skylineCount) * Math.PI * 2,
       radius = 650 + random() * 350,
@@ -249,12 +250,14 @@ export function* worldSteps(track: Track): Steps<World> {
         new T.MeshStandardMaterial({
           color: ridgeColor,
           emissive: track.horizon,
-          emissiveIntensity: 0.055,
+          emissiveIntensity: day ? 0.1 : 0.055,
           flatShading: true,
         }),
       );
       mountain.position.set(x, -8, z);
-      mountain.scale.set(120 + random() * 130, 48 + random() * 65, 95);
+      // Low, distant hills where the horizon itself is bright.
+      mountain.scale.set(120 + random() * 130, (48 + random() * 65) * (day ? 0.62 : 1), 95);
+      if (day) mountain.position.multiplyScalar(1.6);
       mountain.rotation.y = random() * Math.PI;
       group.add(mountain);
     } else {
@@ -280,7 +283,7 @@ export function* worldSteps(track: Track): Steps<World> {
         box(group, w + 0.2, 0.2, w + 0.2, x, y, z, track.accent, glowing(track.accent, 0.6));
     }
   }
-  // Sparse stars, seeded so course switching is stable.
+  // Sparse stars, seeded so course switching is stable. The sun has put them out by day.
   const stars = new Float32Array(450 * 3);
   for (let i = 0; i < 450; i++) {
     const a = random() * Math.PI * 2,
@@ -292,12 +295,13 @@ export function* worldSteps(track: Track): Steps<World> {
   }
   const starGeo = new T.BufferGeometry();
   starGeo.setAttribute('position', new T.BufferAttribute(stars, 3));
-  group.add(
-    new T.Points(
-      starGeo,
-      new T.PointsMaterial({ color: 0xaab9d4, size: 2.1, sizeAttenuation: true }),
-    ),
-  );
+  if (!day)
+    group.add(
+      new T.Points(
+        starGeo,
+        new T.PointsMaterial({ color: 0xaab9d4, size: 2.1, sizeAttenuation: true }),
+      ),
+    );
   if (track.practiceRadius) {
     const radius = track.practiceRadius;
     for (let i = 0; i < 96; i++) {
@@ -342,7 +346,8 @@ export function* worldSteps(track: Track): Steps<World> {
   const dam = showpieces.includes('dam') ? createDam(track) : undefined;
   const glacier = showpieces.includes('glacier') ? createGlacier(track, waterMaterial) : undefined;
   if (glacier) glacier.group.add(yield* iceBlockSteps(track));
-  const moving: T.Object3D[] = [dolphins, dragon, boat, spout, dam, glacier].flatMap(
+  const estuary = showpieces.includes('starlings') ? createEstuary(track) : undefined;
+  const moving: T.Object3D[] = [dolphins, dragon, boat, spout, dam, glacier, estuary].flatMap(
     (piece) => piece?.group ?? [],
   );
   if (lightning) moving.push(lightning.object);
@@ -389,7 +394,7 @@ export function* worldSteps(track: Track): Steps<World> {
       reducedMotion = false,
       music,
       racers = [player],
-      spoutBearing = SOUTH,
+      spoutAt = SPOUT_START,
     ) {
       musicWater.update(t, music, !reducedMotion);
       updateWaterPulses(waterMaterial, surface, t);
@@ -414,6 +419,7 @@ export function* worldSteps(track: Track): Steps<World> {
       boat?.update(t);
       dam?.update(t, reducedMotion);
       glacier?.update(t, player);
+      estuary?.update(t, surface, reducedMotion);
       // The curtains brighten with the bass.
       if (glacier) updateAurora(t, bands.low, reducedMotion);
       if (lightning) {
@@ -421,7 +427,7 @@ export function* worldSteps(track: Track): Steps<World> {
         const { x, y, z } = lightning.foot;
         sky.material.uniforms.flash.value.set(x - player.x, y + 110, z - player.z, flash);
       }
-      spout?.update(t, spoutBearing, flash, reducedMotion);
+      spout?.update(t, spoutAt, flash, reducedMotion);
       waterMaterial.uniforms.uTime.value = t;
       water.position.x = Math.floor(player.x / CELL) * CELL;
       water.position.z = Math.floor(player.z / CELL) * CELL;

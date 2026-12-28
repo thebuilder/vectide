@@ -124,12 +124,12 @@ for (const size of [
     await page.locator('#open-setup').click();
     const name = page.locator('#chosen-course');
     await expect(name).toContainText('PALM CIRCUIT');
-    await page.locator('#course [value="4"]').click();
-    await expect(name).toContainText('ICE FLOES');
+    await page.locator('#course [value="5"]').click();
+    await expect(name).toContainText('ESTUARY RUN');
     const top = (await name.boundingBox())!.y;
     expect(top / size.height).toBeGreaterThan(0.3);
     // Nothing is cut off and nothing scrolls.
-    for (const id of ['#course [value="4"]', '#rider-color button', '#mode', '#start']) {
+    for (const id of ['#course [value="5"]', '#rider-color button', '#mode', '#start']) {
       const box = (await page.locator(id).boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(size.width);

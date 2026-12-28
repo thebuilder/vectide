@@ -1,9 +1,10 @@
 import { polygonContact } from './hull-contact';
 import type { Point, Obstacle, Gate } from './tracks';
 import type { WaveZone } from './water';
+import type { Current } from './current';
 export interface Landform {
   name: string;
-  kind: 'island' | 'dock' | 'rock';
+  kind: 'island' | 'dock' | 'rock' | 'marsh';
   x: number;
   z: number;
   height: number;
@@ -142,6 +143,40 @@ const zone = (
   const n = Math.hypot(tx, tz);
   return { name, x, z, tx: tx / n, tz: tz / n, length, width, shelter, swell, wavelength, speed };
 };
+/** Low ground between channels. Points run clockwise on the map and have to be convex. */
+const marsh = (name: string, height: number, points: number[][]): Landform => {
+  const outline = points.map(([x, z]) => ({ x, z })),
+    middle = (axis: 'x' | 'z') => outline.reduce((sum, p) => sum + p[axis], 0) / outline.length;
+  return { name, kind: 'marsh', x: middle('x'), z: middle('z'), height, outline };
+};
+/** A shore along one side of the water, seen on the right when going from the first end to the last. */
+const bank = (
+  name: string,
+  [ax, az]: number[],
+  [bx, bz]: number[],
+  depth: number,
+  bulge = 7,
+  height = 3,
+): Landform => {
+  const span = Math.hypot(bx - ax, bz - az),
+    [tx, tz] = [(bx - ax) / span, (bz - az) / span],
+    // Out from the water edge is negative, inland is positive.
+    at = (along: number, inland: number) => [
+      ax + tx * along * span + tz * inland,
+      az + tz * along * span - tx * inland,
+    ],
+    edge = [0, 0.09, 0.24, 0.42, 0.6, 0.78, 0.92, 1];
+  return marsh(name, height, [
+    ...[0.1, 0.3, 0.6, 0.88].map((t) => at(t, depth * (0.75 + 0.25 * Math.sin(Math.PI * t)))),
+    ...edge.reverse().map((t) => at(t, -bulge * Math.sin(Math.PI * t) ** 0.8)),
+  ]);
+};
+const stream = (name: string, width: number, speed: number, path: number[][]): Current => ({
+  name,
+  width,
+  speed,
+  path: path.map(([x, z]) => ({ x, z })),
+});
 export const COURSE_LAYOUTS = {
   palms: {
     turnSigns: [
@@ -539,6 +574,134 @@ export const COURSE_LAYOUTS = {
       kicker(TUNNEL),
     ],
   },
+  estuary: {
+    turnSigns: [
+      { name: 'River mouth turn board', at: [258, -412], facing: [-1, 0], direction: 'right' },
+      { name: 'Marina turn board', at: [292, 236], facing: [0.3, -1], direction: 'right' },
+    ],
+    checkpoints: [
+      // Every gate reaches from bank to bank, so nobody slips past one by riding close to the shore.
+      { name: 'Start / finish', at: [0, 0], width: 130 },
+      // Takes in both openings of the bridge behind it.
+      { name: 'Bridge', at: [8, -222], width: 130, facing: [0, -1] },
+      { name: 'River mouth', at: [140, -421], width: 130 },
+      { name: 'Sandbank bend', at: [211, -195], width: 130 },
+      // Before the reed island, so both ways around it count.
+      { name: 'Reed island', at: [240, -84], width: 130 },
+      { name: 'Marina', at: [299, 162], width: 130 },
+      { name: 'Last sweep', at: [114, 211], width: 130 },
+    ],
+    route: [
+      [0, 0],
+      [1, -110],
+      [6, -200],
+      [12, -262],
+      [28, -332],
+      [74, -392],
+      [140, -421],
+      [200, -392],
+      [231, -330],
+      [229, -262],
+      [211, -195],
+      [213, -132],
+      [246, -78],
+      [296, -5],
+      [323, 56],
+      [326, 110],
+      [299, 162],
+      [248, 199],
+      [190, 212],
+      [114, 211],
+      [50, 164],
+      [12, 88],
+    ],
+    land: [
+      // One marsh in three pieces, because every outline has to be convex.
+      marsh('Salt marsh', 2.6, [
+        [30, -190],
+        [31, -250],
+        [44, -322],
+        [80, -378],
+        [137, -401],
+        [186, -378],
+        [212, -326],
+        [210, -266],
+        [187, -200],
+      ]),
+      marsh('Middle marsh', 2.3, [
+        [29, -30],
+        [29, -230],
+        [186, -230],
+        [194, -145],
+        [194, -60],
+      ]),
+      marsh('Long meadow', 3, [
+        [100, -80],
+        [190, -122],
+        [224, -39],
+        [270, 76],
+        [270, 116],
+        [247, 164],
+        [192, 192],
+        [116, 188],
+        [62, 148],
+        [33, 80],
+        [30, -20],
+      ]),
+      marsh('Reed island', 1.7, [
+        [250, -54],
+        [265, -36],
+        [283, -6],
+        [298, 32],
+        [303, 62],
+        [289, 44],
+        [271, 12],
+        [257, -22],
+      ]),
+      bank('West bank', [-46, 70], [-50, -345], 46),
+      bank('Lighthouse point', [30, -492], [215, -478], 44),
+      bank('Sand spit', [268, -420], [278, -270], 60),
+      bank('Heron bank', [262, -290], [266, -106], 80, 14),
+      bank('Flood bank', [264, -122], [358, 82], 60, 4),
+      bank('East bank', [360, 60], [368, 162], 60, 4),
+      bank('Boatyard', [366, 142], [296, 250], 60),
+      bank('Marina shore', [310, 274], [60, 274], 60),
+      bank('South bank', [92, 268], [-36, 150], 60),
+      dock('Pontoon', 185, 260, 110, 4, 0.9),
+    ],
+    zones: [
+      zone('Main channel', -8, -110, 0, -1, 400, 90, 0.6, 0.45, 44, 7),
+      zone('River mouth swell', 145, -425, 1, 0.12, 190, 100, 0.1, 1.9, 42, 7),
+      zone('Sandbank', 232, -230, 0, 1, 200, 80, 0.6, 0.3, 30, 5),
+      zone('Flood chop', 306, 14, 0.42, 0.91, 230, 60, 0.6, 0.7, 26, 5),
+      zone('Behind the reeds', 256, 14, 0.42, 0.91, 170, 40, 0.8, 0),
+      zone('Marina lee', 150, 215, 1, 0, 300, 90, 0.88, 0),
+      zone('Home channel', 5, 100, 0, 1, 180, 90, 0.7, 0),
+    ],
+    // Both start on the outside of a straight and swing to the inside of the bend after it.
+    currents: [
+      stream('Ebb', 28, 4.5, [
+        [-18, -10],
+        [-27, -90],
+        [-28, -258],
+        [-2, -334],
+        [48, -388],
+        [112, -414],
+      ]),
+      stream('Flood', 32, 5.5, [
+        [238, -92],
+        [272, -52],
+        [299, -4],
+        [328, 58],
+        [329, 112],
+        [299, 164],
+        [246, 198],
+        [186, 206],
+      ]),
+    ],
+    // In the current, on the way to the far opening of the bridge.
+    rampCenters: [[-28, -165, 0, -1, 20, 7, 12]],
+  },
 } satisfies Record<
   string,
   {
@@ -557,8 +720,12 @@ export const COURSE_LAYOUTS = {
     rampCenters: number[][];
     turnSigns: CourseTurnSign[];
     sluices?: Sluice[];
+    currents?: Current[];
   }
 >;
+
+/** Stands in the water and splits the channel: the current runs on its left. */
+export const BRIDGE_PIER: Obstacle = { x: -10.5, z: -262, radius: 4 };
 
 /** Collision data exists before the renderer and matches the landmark's local placement. */
 export function landmarkObstacles(id: string, gate: Gate): Obstacle[] {
@@ -574,6 +741,7 @@ export function landmarkObstacles(id: string, gate: Gate): Obstacle[] {
       { x: 235, z: 52, radius: 1 },
     ];
   if (id === 'harbor') return Array.from({ length: 9 }, (_, i) => at(100, i * 10 - 40, 12));
+  if (id === 'estuary') return [BRIDGE_PIER];
   return id === 'storm' ? [at(75, 0, 25)] : [];
 }
 
@@ -585,16 +753,17 @@ export function gatePointClear(x: number, z: number, land: Landform[]): boolean 
     { x: x + 3, z: z + 3 },
     { x: x - 3, z: z + 3 },
   ];
-  return land.every(
-    (form) =>
-      !polygonContact(
-        footprint,
-        form.outline.map((p) => ({
-          x: form.x + (p.x - form.x) * (form.kind === 'dock' ? 1 : 1.08),
-          z: form.z + (p.z - form.z) * (form.kind === 'dock' ? 1 : 1.08),
-        })),
-      ),
-  );
+  return land.every((form) => {
+    // Quays stand upright and marshes end in a low lip. Beaches and rocks reach out under water.
+    const reach = form.kind === 'dock' || form.kind === 'marsh' ? 1 : 1.08;
+    return !polygonContact(
+      footprint,
+      form.outline.map((p) => ({
+        x: form.x + (p.x - form.x) * reach,
+        z: form.z + (p.z - form.z) * reach,
+      })),
+    );
+  });
 }
 export function fitGateToShore(gate: Gate, land: Landform[]): Gate {
   const reach = (side: number) => {

@@ -263,6 +263,17 @@ kbd {
   align-items: flex-start;
   gap: 65px;
   padding-top: 6px;
+  position: relative;
+  isolation: isolate;
+  width: max-content;
+}
+/* The same shade the map has, so place and time stand out from a bright sky. */
+.race-top::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -22px -48px -26px;
+  background: radial-gradient(closest-side, #05090a99, #05090a5c 55%, transparent);
 }
 .label {
   display: block;
@@ -1045,6 +1056,12 @@ body[data-input='touch'] .touch-hide {
 }
 #lap-split[data-comparison='slower'] .lap-split-delta {
   color: #ff7a86;
+}
+/* Clear of the item box, which reaches the middle of a small window. */
+@media (max-width: 900px) and (max-height: 580px) {
+  #lap-split {
+    top: 176px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   #lap-split {

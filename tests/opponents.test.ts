@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { courseStyle } from '../src/game/course-style';
 import { TRACKS, type Track } from '../src/game/tracks';
 import { rivalDrive, rivalEffort } from '../src/game/rival-pace';
 import { stepTows } from '../src/game/slipstream';
@@ -83,7 +84,7 @@ function race(track: Track, difficulty: Difficulty, pace: number) {
         rivalDrive(style, effort).power,
       );
       advanceFinishLap(r, before, track);
-      updateProgress(r, before, track, time, 3);
+      updateProgress(r, before, track, time, courseStyle(track.id).laps);
     }
     for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) collideRacers(racers[a], racers[b]);
     if (!player.finished && frame % 60 === 0) {
@@ -98,7 +99,7 @@ function race(track: Track, difficulty: Difficulty, pace: number) {
 }
 
 it.each(TRACKS)(
-  'keeps a fast rider company for three Normal laps on $name',
+  'keeps a fast rider company for a whole Normal race on $name',
   (track) => {
     const { nearest, alone } = race(track, 'normal', 1);
     expect(nearest).toBeLessThan(7);
@@ -130,7 +131,7 @@ it.each(TRACKS)(
           dt,
           rivalDrive('expert', 1).power,
         );
-        updateProgress(r, before, track, time, 3);
+        updateProgress(r, before, track, time, courseStyle(track.id).laps);
         expect(time - r.lastProgress).toBeLessThan(15);
       }
       expect(r.finished).toBe(true);

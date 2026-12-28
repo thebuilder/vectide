@@ -39,6 +39,7 @@ import './checkpoint-guide.css';
 import { setupMenuScreens } from './menu';
 import { schoolHud, SchoolHud } from './school-hud';
 import { Engine, type Mode, type Snapshot } from './game/engine';
+import { courseStyle } from './game/course-style';
 import { TRACKS } from './game/tracks';
 import { parseGhost } from './game/ghost';
 
@@ -74,7 +75,7 @@ app.innerHTML = `
       <div class="setup-option"><span aria-hidden="true">Color</span>${colorPicker('rider-color', 'Color')}</div>
     </div></div>
     <div class="launch-row">${choice('mode', 'Mode', 'mode-switch', [
-      { value: 'race', html: 'RACE <small>6 riders, 3 laps</small>' },
+      { value: 'race', html: 'RACE <small>6 riders, <span id="race-laps">3</span> laps</small>' },
       { value: 'trial', html: 'TIME TRIAL <small>Solo, 1 lap</small>' },
       { value: 'cup', html: `CUP <small>${TRACKS.length} races, points</small>` },
     ])}<button id="start" class="primary"><span id="start-label">START RACE</span><svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button></div>
@@ -210,6 +211,7 @@ onColor('rider-color', (color) => {
 function nameChosenCourse() {
   const name = $('chosen-course'),
     card = $('course').querySelectorAll<HTMLElement>('ui-segmented-control-item')[selectedTrack];
+  $('race-laps').textContent = String(courseStyle(TRACKS[selectedTrack].id).laps);
   name.style.setProperty('--course-accent', TRACKS[selectedTrack].accent);
   if (mode === 'cup') name.textContent = 'Every course';
   else
@@ -387,8 +389,11 @@ function drawMap(s: Snapshot) {
     minZ = Math.min(...points.map((p) => p.z)),
     maxZ = Math.max(...points.map((p) => p.z));
   const scale = Math.min(190 / (maxX - minX), 150 / (maxZ - minZ));
-  const x = (v: number) => 15 + (v - minX) * scale,
-    z = (v: number) => 15 + (v - minZ) * scale;
+  // Centered, because the shade behind it is.
+  const left = 110 - ((maxX - minX) * scale) / 2,
+    top = 90 - ((maxZ - minZ) * scale) / 2;
+  const x = (v: number) => left + (v - minX) * scale,
+    z = (v: number) => top + (v - minZ) * scale;
   map.clearRect(0, 0, 220, 190);
   map.lineWidth = 8;
   map.strokeStyle = '#031015a8';
@@ -407,6 +412,15 @@ function drawMap(s: Snapshot) {
     map.strokeStyle = '#b8f0ff';
     map.beginPath();
     map.arc(x(s.ghost.x), z(s.ghost.z), 4, 0, Math.PI * 2);
+    map.stroke();
+  }
+  // Only in the last lap, when it is on its way across.
+  if (engine.spout.inland) {
+    const { x: sx, z: sz } = engine.spout.position;
+    map.strokeStyle = '#ff5b7f';
+    map.beginPath();
+    for (let a = 0; a < 15; a += 0.25)
+      map.lineTo(x(sx) + Math.cos(a) * (1 + a * 0.55), z(sz) + Math.sin(a) * (1 + a * 0.55));
     map.stroke();
   }
   const gate = s.track.gates[s.player.nextGate];
@@ -476,8 +490,8 @@ engine.onUpdate = (s) => {
   $('position').hidden = s.mode === 'trial';
   $('position').innerHTML = `${s.position}<span>/ ${s.racers.length}</span>`;
   $('position').setAttribute('aria-label', `Position ${s.position} of ${s.racers.length}`);
-  $('lap').textContent =
-    `${Math.min(Math.max(s.player.lap, 1), s.mode === 'race' ? 3 : 1)} / ${s.mode === 'race' ? 3 : 1}`;
+  const laps = s.mode === 'race' ? courseStyle(s.track.id).laps : 1;
+  $('lap').textContent = `${Math.min(Math.max(s.player.lap, 1), laps)} / ${laps}`;
   $('timer').textContent = formatTime(s.time);
   $('gap').hidden = s.gap === undefined;
   if (s.gap !== undefined) {
