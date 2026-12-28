@@ -319,9 +319,11 @@ export class Engine {
     this.frameId = requestAnimationFrame(this.frame);
   }
   private resize = () => {
-    const w = innerWidth,
-      h = innerHeight;
-    this.renderer.setSize(w, h);
+    // The style sheet sizes the canvas, which can be taller than the window on iOS.
+    const { clientWidth, clientHeight } = this.renderer.domElement,
+      w = clientWidth || innerWidth,
+      h = clientHeight || innerHeight;
+    this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();

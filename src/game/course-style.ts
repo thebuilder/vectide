@@ -116,7 +116,7 @@ const STYLES: Record<string, CourseStyle> = {
       spacing: 5,
       wideRows: [0, 1, 2, 3, 4],
     },
-    records: 'v1',
+    records: 'v2',
   },
   floes: {
     ...PORT,

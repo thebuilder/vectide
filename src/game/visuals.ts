@@ -197,7 +197,7 @@ export function* worldSteps(track: Track): Steps<World> {
     );
   const decks = track.ramps.flatMap((r) => {
     if (leadsUnder(r)) {
-      ramps.add(bareRamp(r, courseStyle(track.id).docks === 'ice'));
+      ramps.add(bareRamp(r));
       return [];
     }
     const geo = new T.BufferGeometry();

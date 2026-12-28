@@ -186,7 +186,7 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
         // The finest ripples are only worth drawing where a pixel can hold them.
         float close=1.-smoothstep(.05,.3,length(fwidth(p)));
         if(close>0.) slope+=rippleSlope(p*vec2(7.4,5.2)+vec2(.9,-.6)*uTime+detail*.35)*.042*close*turn;
-        float facetWeight=.13+.87*max(1.-smoothstep(3.,21.,vShore),smoothstep(.05,.4,abs(vPulse)));
+        float facetWeight=.13+.87*max(1.-smoothstep(3.,21.,vShore),smoothstep(.05,.4,abs(vPulse)))${dam ? '+.45*vDam.y' : ''};
         vec3 swell=mix(vec3(-vSlope.x,1.,-vSlope.y),facet,facetWeight);
         vec3 normal=normalize(swell-vec3(slope.x,0.,slope.y));
         vec3 ray=reflect(-viewDir,normal);
@@ -411,11 +411,18 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
 /** Churned water below the dam, and its lamps on the surface. */
 const churnGLSL = `
         if(vDam.y>.01) {
-          // Under the falls and over the turbine outlets the water boils white.
-          vec2 churn=vWorld.xz+vec2(noise(vWorld.xz*.35+uTime*.8),noise(vWorld.xz*.35-uTime*.7))*2.6;
-          float boil=noise(churn*.42+vec2(0.,-uTime*.55))*.5+noise(churn*1.3+uTime*.7)*.3+noise(churn*4.1)*.2;
-          float cover=smoothstep(.68-vDam.y*.6,.94-vDam.y*.5,boil+vDam.y*.16)*smoothstep(0.,.25,vDam.y);
-          color=mix(color,vec3(.36,.56,.57),cover*(.45+.4*vDam.y));
+          // Under the falls and over the turbine outlets the water boils white. Further out the
+          // foam drifts away in rafts, thick on the crests and torn open into bubbles between them.
+          vec2 drift=vWorld.xz-vec2(0.,uTime*1.5);
+          vec2 churn=drift+vec2(noise(vWorld.xz*.35+uTime*.5),noise(vWorld.xz*.35-uTime*.45))*2.6;
+          float grain=noise(churn*1.3+uTime*.5)*.55+noise(churn*4.1)*.45;
+          float raft=noise(churn*.16+3.)*.6+noise(churn*.42)*.4;
+          float thick=vDam.y*1.05+(raft-.5)*1.5+(crest-.5)*.55-.12;
+          float lace=1.-smoothstep(.04+.5*thick,.12+.62*thick,cellWall(churn*1.15+grain*1.5));
+          float cover=smoothstep(0.,.3,thick)*max(lace,smoothstep(.5,.95,thick+grain*.35));
+          cover*=smoothstep(.02,.2,vDam.y);
+          color=mix(color,vec3(.03,.24,.25),smoothstep(.1,.7,vDam.y)*.55);
+          color=mix(color,mix(vec3(.25,.47,.49),vec3(.47,.66,.67),grain*.7+.3*crest),cover*(.55+.35*vDam.y));
         }
         if(vDam.x>.01) {
           float shine=.5+.5*noise(vWorld.xz*vec2(1.1,1.1)+vec2(uTime*.6,-uTime*.45));

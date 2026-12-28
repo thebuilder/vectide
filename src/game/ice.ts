@@ -4,7 +4,7 @@ import { auroraUniforms } from './aurora';
 import { CALVING, calvingAt } from './calving';
 import { iceGLSL, noGlint } from './ice-shader';
 import type { Landform, Sluice } from './course-layout';
-import { diveGlow, noiseGLSL } from './dam';
+import { noiseGLSL } from './dam';
 import { DriftIce, type Pancake } from './drift-ice';
 import { clamp, seededRandom, swell } from './math';
 import type { Racer } from './physics';
@@ -335,6 +335,38 @@ function createBridge(sluice: Sluice, material: T.Material) {
   bridge.add(new T.Mesh(paint(positions, depths, height), material));
   bridge.add(diveGlow(width, (thickness - 1) / 2 + 0.06, 0x7fe6d0));
   return bridge;
+}
+
+/**
+ * The way under is for riders to find, so nothing points at it. The water below only glows a
+ * little where light comes through from the other side.
+ */
+function diveGlow(width: number, out: number, color: T.ColorRepresentation) {
+  const glow = new T.Group(),
+    strip = new T.PlaneGeometry(width * 0.86, 1.5, 12, 4),
+    at = strip.getAttribute('position'),
+    tint = new T.Color(color),
+    colors: number[] = [];
+  for (let i = 0; i < at.count; i++) {
+    const side = 1 - Math.abs(at.getX(i)) / (width * 0.43),
+      low = 0.5 - at.getY(i) / 1.5,
+      light = 0.34 * T.MathUtils.smoothstep(side, 0, 0.6) * low * low;
+    colors.push(tint.r * light, tint.g * light, tint.b * light);
+  }
+  strip.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  const material = new T.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    side: T.DoubleSide,
+  });
+  for (const face of [-1, 1]) {
+    const light = new T.Mesh(strip, material);
+    light.position.set(0, 0.45, face * out);
+    glow.add(light);
+  }
+  return glow;
 }
 
 /** Thin pancakes of ice that ride on the swell. `drift-ice.ts` moves them. */

@@ -57,7 +57,7 @@ A hydro dam at night, sodium lamps on concrete, spray in the light. Three steps 
 - Ramps one to three give 1.2, 1.7 and 2.1 s, about 90 and 100 m apart. The fourth, on the way back, gives 2.0 s.
 - The ramps are 12 m wide in a 46 m channel, so there is flat water on both sides for anyone who wants to skip them.
 - The turbine pool boils upward. A rival spends over a second in the air five or six times a lap.
-- The last bend changed. A training wall now stands inside it, with a sluice gate that reaches 0.6 m into the water. Ride around it, or dive under. A low jump in front gives the height for the dive. It saves about 1.5 s when it works, stops you dead when it does not, and skips a pickup row. Rivals always take the long way.
+- The last bend changed. A training wall now stands inside it, and everyone rides around. It used to have a sluice gate to dive under, with a jump in front. That jump stood in the checkpoint, across the direction of travel, so riders crashed into it and could only use it after a right-angle turn. If a way under comes back, it has to lie along the riding line, right after the Outflow gate.
 - After the first real rides, the layout changed twice: walls and a gate now close the corner that could be cut, and gates stand at both ends of the last bend, because the way home was hard to find. `tests/shortcuts.test.ts` checks every course for the first problem.
 - 18 simulated races on all three difficulties ended without a single fall, and the first three riders stay close on Normal and Expert.
 - The trick reward is speed on landing, as everywhere. No points and no combo counter.

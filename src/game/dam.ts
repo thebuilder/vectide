@@ -1,9 +1,8 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Landform, Sluice } from './course-layout';
+import type { Landform } from './course-layout';
 import { box, dark, glowing } from './geometry';
 import type { ShoreField } from './shore';
-import { SLUICE_DRAFT } from './sluice';
 import type { Point, Track } from './tracks';
 
 const SODIUM = 0xffa347,
@@ -96,10 +95,10 @@ export function damWater(track: Track, field: ShoreField): Float32Array {
   }
   const foot = damOf(track).outline[2].z + THROW - 3;
   for (const bay of BAYS)
-    paint([bay - 28, bay + 28], [foot - THROW, foot + 70], 1, (x, z, before) => {
+    paint([bay - 28, bay + 28], [foot - THROW, foot + 95], 1, (x, z, before) => {
       const beside = Math.max(0, Math.abs(x - bay) - BAY_WIDTH / 2 + 2),
         away = Math.max(0, z - foot);
-      return Math.max(before, Math.exp(-((beside / 5) ** 2) - (away / 32) ** 2));
+      return Math.max(before, Math.exp(-((beside / 7) ** 2) - (away / 44) ** 2));
     });
   // The turbines let their water out under the hall's east side.
   paint([118, 226], [-306, -138], 1, (x, z, before) =>
@@ -250,59 +249,6 @@ export function addDamScenery(parent: T.Group, track: Track, lamps = damLamps(tr
     box(parent, 20, 24, 20, x, dam.height + 12, face - 12, track.accent, concrete);
     box(parent, 20.4, 3, 20.4, x, dam.height + 17, face - 12, 0xffc987, window);
   }
-  for (const sluice of track.sluices ?? []) parent.add(createSluice(sluice, track.accent));
-}
-
-/** The gate hangs in a frame on top of the training wall, just into the water. */
-function createSluice(sluice: Sluice, accent: string) {
-  const gate = new T.Group();
-  gate.name = 'sluice';
-  gate.position.set(sluice.x, 0, sluice.z);
-  gate.rotation.y = Math.atan2(sluice.tx, sluice.tz);
-  const { width, thickness } = sluice;
-  const panel = 6.4 + SLUICE_DRAFT;
-  box(gate, width, panel, thickness - 1.4, 0, panel / 2 - SLUICE_DRAFT, 0, accent, steel);
-  box(gate, width + 7, 2.2, thickness, 0, 11, 0, accent, concrete);
-  for (const side of [-1, 1]) {
-    box(gate, 3, 12, thickness, side * (width / 2 + 1.5), 6, 0, accent, concrete);
-    const screw = new T.Mesh(new T.CylinderGeometry(0.28, 0.28, 5, 6), steel);
-    screw.position.set(side * width * 0.28, 8.5, 0);
-    gate.add(screw);
-  }
-  gate.add(diveGlow(width, (thickness - 1.4) / 2 + 0.06, 0xffc987));
-  return gate;
-}
-
-/**
- * The way under is for riders to find, so nothing points at it. The water below only glows a
- * little where light comes through from the other side.
- */
-export function diveGlow(width: number, out: number, color: T.ColorRepresentation) {
-  const glow = new T.Group(),
-    strip = new T.PlaneGeometry(width * 0.86, 1.5, 12, 4),
-    at = strip.getAttribute('position'),
-    tint = new T.Color(color),
-    colors: number[] = [];
-  for (let i = 0; i < at.count; i++) {
-    const side = 1 - Math.abs(at.getX(i)) / (width * 0.43),
-      low = 0.5 - at.getY(i) / 1.5,
-      light = 0.34 * T.MathUtils.smoothstep(side, 0, 0.6) * low * low;
-    colors.push(tint.r * light, tint.g * light, tint.b * light);
-  }
-  strip.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-  const material = new T.MeshBasicMaterial({
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-    side: T.DoubleSide,
-  });
-  for (const face of [-1, 1]) {
-    const light = new T.Mesh(strip, material);
-    light.position.set(0, 0.45, face * out);
-    glow.add(light);
-  }
-  return glow;
 }
 
 export const noiseGLSL = `
@@ -316,6 +262,77 @@ export const noiseGLSL = `
     f = f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
   }`;
+
+/** The same numbers every time, from 0 to 1. */
+const lottery = (seed: number) => () => {
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 4294967296;
+};
+
+/** Where the falls hit: clumps of water thrown up and out, falling back into the boil. */
+function createPlunge(z: number, uTime: { value: number }) {
+  const CLUMPS = 420,
+    random = lottery(97),
+    seeds = new Float32Array(CLUMPS * 4).map(random),
+    quad = new T.PlaneGeometry(1, 1),
+    splash = new T.InstancedBufferGeometry();
+  splash.index = quad.index;
+  splash.setAttribute('position', quad.getAttribute('position'));
+  splash.setAttribute('uv', quad.getAttribute('uv'));
+  splash.setAttribute('aSeed', new T.InstancedBufferAttribute(seeds, 4));
+  splash.instanceCount = CLUMPS;
+  const plunge = new T.Mesh(
+    splash,
+    new T.ShaderMaterial({
+      uniforms: { uTime },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        attribute vec4 aSeed;
+        uniform float uTime;
+        varying vec2 vUv;
+        varying float vLife, vSeed;
+        void main() {
+          float seconds = 1.1+.8*aSeed.y;
+          float turn = uTime/seconds+aSeed.z;
+          float life = fract(turn), t = life*seconds;
+          // Every throw starts somewhere else, at its own strength.
+          float throwOf = fract(sin(floor(turn)*12.9898+aSeed.w*78.233)*43758.5453);
+          float bay = floor(aSeed.x*${BAYS.length}.);
+          float strong = .45+.55*throwOf;
+          vec3 p = vec3(${BAYS[0]}.+bay*38.+(fract(aSeed.x*${BAYS.length}.+throwOf)-.5)*${BAY_WIDTH - 2}.,
+                        -.3+strong*(6.+5.*aSeed.y)*t-4.9*t*t,
+                        ${z.toFixed(1)}+strong*(1.+7.*aSeed.w)*t);
+          p.x += (aSeed.z-.5)*5.*t;
+          vec4 view = viewMatrix*vec4(p,1.);
+          float size = (1.3+2.6*aSeed.w)*(.55+1.1*life);
+          float a = aSeed.z*6.2832+(aSeed.y-.5)*2.*t;
+          view.xy += mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy*size;
+          vUv = uv;
+          vLife = life;
+          vSeed = aSeed.w*40.+throwOf*9.;
+          gl_Position = projectionMatrix*view;
+        }`,
+      fragmentShader: `
+        varying vec2 vUv;
+        varying float vLife, vSeed;
+        ${noiseGLSL}
+        void main() {
+          vec2 q = vUv-.5;
+          float torn = noise(vUv*4.+vSeed)*.6+noise(vUv*10.+vSeed)*.4;
+          // A clump comes apart into drops as it goes.
+          float body = 1.-length(q)*2.-(.25+.75*vLife)*(1.-torn)*.9;
+          float cover = smoothstep(0.,.12,body)*smoothstep(0.,.08,vLife)*(1.-smoothstep(.75,1.,vLife));
+          if (cover < .01) discard;
+          gl_FragColor = vec4(mix(vec3(.3,.45,.48),vec3(.56,.7,.72),torn+q.y*.6),cover*.85);
+        }`,
+    }),
+  );
+  plunge.name = 'plunge';
+  plunge.frustumCulled = false;
+  plunge.renderOrder = 1;
+  return plunge;
+}
 
 /** What moves: water over the seven bays, spray at their feet and the light under every lamp. */
 export function createDam(track: Track) {
@@ -360,15 +377,20 @@ export function createDam(track: Track) {
           float ropes = noise(vec2(vWorld.x*.55+sway,fall*.8));
           float strands = noise(vec2(vWorld.x*1.9+sway*2.,fall*2.1+7.));
           float beads = noise(vec2(vWorld.x*5.5,fall*6.+3.));
-          float body = ropes*.5+strands*.33+beads*.17;
-          float broken = smoothstep(.0,.9,down);
-          float white = smoothstep(mix(.62,.3,broken),mix(.9,.66,broken),body);
+          // Heavy lumps come down every so often, wider than the ropes around them.
+          float surge = noise(vec2(vWorld.x*.16+4.,fall*.62+noise(vec2(vWorld.x*.3,3.))*1.5));
+          float body = ropes*.42+strands*.28+beads*.15+surge*.15;
+          float broken = smoothstep(.0,.8,down);
+          float white = smoothstep(mix(.6,.24,broken),mix(.86,.62,broken),body);
           // Glassy over the crest, then torn into white. Lamps on the piers light the top.
-          vec3 color = mix(uDeep*1.6,vec3(.34,.47,.5),white);
+          vec3 thin = mix(uDeep*1.6,vec3(.1,.2,.23),broken);
+          vec3 color = mix(thin,mix(vec3(.3,.42,.45),vec3(.5,.62,.64),smoothstep(.45,.75,surge+beads*.2)),white);
           color += uLamp*(.1+.55*white)*exp(-down*3.2);
           color += vec3(.08,.12,.13)*smoothstep(.72,1.,down);
-          float edge = smoothstep(0.,.05,vUv.x)*smoothstep(0.,.05,1.-vUv.x);
-          gl_FragColor = vec4(color,edge*mix(.96,.62+.38*body,broken));
+          // The sides fray, more so the longer the water has been falling.
+          float side = min(vUv.x,1.-vUv.x)+(strands-.5)*.07*broken;
+          float edge = smoothstep(0.,.03+.03*broken,side);
+          gl_FragColor = vec4(color,edge*mix(.97,.8+.2*white,broken));
         }`,
     }),
   );
@@ -378,11 +400,7 @@ export function createDam(track: Track) {
   // Spray hangs in front of the dam and rolls out over the reservoir turn.
   const PUFFS = 240,
     seeds = new Float32Array(PUFFS * 3);
-  let seed = 41;
-  const random = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
+  const random = lottery(41);
   for (let i = 0; i < seeds.length; i++) seeds[i] = random();
   const cloud = new T.InstancedBufferGeometry();
   const quad = new T.PlaneGeometry(1, 1);
@@ -433,6 +451,8 @@ export function createDam(track: Track) {
   mist.frustumCulled = false;
   mist.renderOrder = 1;
   group.add(mist);
+
+  group.add(createPlunge(face + THROW - 2, uTime));
 
   // A soft shaft under each lamp and a pool of light on the wall below it.
   const beams: T.BufferGeometry[] = [];

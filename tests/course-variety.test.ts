@@ -47,10 +47,7 @@ it.each(TRACKS)('faces checkpoints toward the local riding line on $name', (trac
     const line = track.points[gate.routeIndex!],
       dx = line.x - approach.x,
       dz = line.z - approach.z;
-    // The powerhouse gate also covers the sluice, so it faces the way home and not the wider bend.
-    expect((dx * gate.tx + dz * gate.tz) / Math.hypot(dx, dz), gate.name).toBeGreaterThan(
-      gate.name === 'Powerhouse turn' ? 0.6 : 0.8,
-    );
+    expect((dx * gate.tx + dz * gate.tz) / Math.hypot(dx, dz), gate.name).toBeGreaterThan(0.8);
   }
 });
 
