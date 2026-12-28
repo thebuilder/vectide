@@ -16,8 +16,22 @@ export const wakeTravel = (age: number) => 20 * (age - 0.18 * (1 - Math.exp(-age
 export const wakeWidth = (age: number) => 3 + 20 * smooth(0, 0.45, age) + age * 3;
 export const wakeFront = (along: number, side: number, age: number) =>
   along - wakeTravel(age) + (side * side) / (6 + wakeTravel(age));
+/** A wall of ice hitting the sea pushes out one big ring and a smaller one behind it. */
+const CALVED_LIFE = 8.5;
+function calvedHeight(away: number, age: number) {
+  if (age <= 0 || age >= CALVED_LIFE) return 0;
+  const along = away - 4 - age * 15;
+  if (Math.abs(along + 12) > 40) return 0;
+  const life = smooth(0, 0.7, age) * (1 - smooth(5, CALVED_LIFE, age));
+  const crest =
+    Math.exp(-((along / 7) ** 2)) -
+    0.32 * Math.exp(-(((along + 12) / 8) ** 2)) +
+    0.42 * Math.exp(-(((along + 25) / 7) ** 2));
+  return (crest * life * 2.3) / (1 + away / 95);
+}
 export function pulseHeight(x: number, z: number, age: number, pulse: WaterPulse): number {
   if (pulse.kind < 4 || age < 0) return 0;
+  if (pulse.kind > 5) return calvedHeight(Math.hypot(x - pulse.x, z - pulse.z), age);
   const ring = pulse.kind === 4;
   const lifetime = ring ? 1.1 : 2;
   if (age >= lifetime) return 0;
@@ -43,6 +57,14 @@ export const pulseUniformsGLSL = `
   uniform float uPulseKinds[${MAX_WATER_PULSES}];
 `;
 export const pulseGLSL = `${pulseUniformsGLSL}
+  float calvedHeight(float away, float age) {
+    if(age<=0. || age>=8.5) return 0.;
+    float along=away-4.-age*15.;
+    if(abs(along+12.)>40.) return 0.;
+    float life=smoothstep(0.,.7,age)*(1.-smoothstep(5.,8.5,age));
+    float a=along/7., b=(along+12.)/8., c=(along+25.)/7.;
+    return (exp(-a*a)-.32*exp(-b*b)+.42*exp(-c*c))*life*2.3/(1.+away/95.);
+  }
   float pulseHeightAt(vec2 p) {
     float height=0.;
     for(int i=0;i<${MAX_WATER_PULSES};i++) {
@@ -50,6 +72,10 @@ export const pulseGLSL = `${pulseUniformsGLSL}
       if(uPulseKinds[i]<4.) continue;
       vec4 pulse=uPulses[i];
       float age=pulse.w;
+      if(uPulseKinds[i]>5.5) {
+        height+=calvedHeight(length(p-pulse.xy),age);
+        continue;
+      }
       bool ring=uPulseKinds[i]<4.5;
       float lifetime=ring?1.1:2.;
       if(age<0. || age>=lifetime) continue;

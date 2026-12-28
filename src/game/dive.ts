@@ -5,8 +5,8 @@ import type { WaterProfile } from './water';
 
 /** How far the hull is held below its normal waterline, in meters. */
 const DEPTH = 2.6;
-/** Seconds of leaning hard forward before the bow goes under, so a quick lean stays a lean. */
-const PRESS = 0.18;
+/** Closing speed with the water that takes the craft under, in m/s. A fall of about 1.4 meters. */
+export const PLUNGE = 5.2;
 const LONGEST = 1.7;
 /** Extra speed lost under water, per second. At full throttle it settles near 20 m/s. */
 export const DIVE_DRAG = 0.3;
@@ -17,37 +17,34 @@ const eased = (min: number, max: number, value: number) => {
 };
 
 /**
- * Holding the bow down at speed pushes the craft under. Letting go, running out of time or running
- * out of speed sends it back up, and it leaves the water with whatever depth it had.
- * Steering hard with the bow down is still a tight carve, not a dive.
+ * A dive starts at touchdown: down from a real jump, bow first, with the rider leaning forward.
+ * Skimming the surface with the bow down is only a carve.
+ */
+export function startDive(r: Racer, input: Input, speed: number, closing: number): void {
+  const { air } = r;
+  const able = r.recovery.phase === 'riding' && !air.armed && !r.onRamp && !r.finished;
+  if (!able || closing < PLUNGE || input.lean > -0.7 || air.dive < 0.25 || speed < 11) return;
+  // A longer fall carries the hull down faster.
+  Object.assign(air, {
+    diving: true,
+    rising: false,
+    diveClock: 0,
+    under: clamp(closing / 16, 0, 0.7),
+  });
+}
+
+/**
+ * Holding forward keeps the craft under. Letting go, running out of time or running out of speed
+ * sends it back up, and it leaves the water with whatever depth it had.
  */
 export function stepDive(r: Racer, input: Input, speed: number, dt: number): void {
   const { air } = r;
-  const able = r.recovery.phase === 'riding' && !air.armed && !r.onRamp && !r.finished;
-  const forward = input.lean < -0.7,
-    level = input.lean > -0.4;
   if (air.diving) {
     air.diveClock += dt;
-    if (!able || level || speed < 9 || air.diveClock > LONGEST) {
+    const able = r.recovery.phase === 'riding' && !air.armed && !r.onRamp && !r.finished;
+    if (!able || input.lean > -0.4 || speed < 9 || air.diveClock > LONGEST) {
       air.diving = false;
       air.rising = able;
-      // The next dive needs a fresh push, or a held stick would porpoise forever.
-      air.diveClock = -1;
-    }
-  } else if (level) air.diveClock = 0;
-  else if (
-    air.diveClock >= 0 &&
-    !air.rising &&
-    able &&
-    forward &&
-    r.wet > 0 &&
-    speed > 13 &&
-    Math.abs(input.steer) < 0.5
-  ) {
-    // Coming down nose first already points the craft the right way.
-    air.diveClock += air.dive > 0.35 ? PRESS : dt;
-    if (air.diveClock >= PRESS) {
-      air.diving = true;
       air.diveClock = 0;
     }
   }

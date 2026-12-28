@@ -1,6 +1,6 @@
 # Course review and three new courses
 
-Status: Spillway is in the game. Estuary Run and Ice Floes are plans. Their layouts exist as data in `course-maps/courses.json` and were raced in the real physics, with six rivals over three laps, so the numbers below are measured and not guessed. No person has ridden them.
+Status: Spillway and Ice Floes are in the game. Estuary Run is a plan. Its layout exists as data in `course-maps/courses.json` and was raced in the real physics, with six rivals over three laps, so the numbers below are measured and not guessed. No person has ridden it.
 
 ## The first three courses
 
@@ -48,11 +48,12 @@ A hydro dam at night, sodium lamps on concrete, spray in the light. Three steps 
 
 **Built.** The map and the numbers show the finished course.
 
-- 1400 m lap, 61 s for a rival riding alone on normal, 56 s on expert. In a race, where they draft and keep up with you, 50 to 57 s. 78 / 84 / 86 km/h on normal, 83 / 92 / 95 on expert.
+- 1390 m lap, 55 s for a rival riding alone on normal, 59 s on easy. In a race, where they draft and keep up with you, about 50 s. 80 / 94 / 96 km/h on normal.
 - Ramps one to three give 1.2, 1.7 and 2.1 s, about 90 and 100 m apart. The fourth, on the way back, gives 2.0 s.
 - The ramps are 12 m wide in a 46 m channel, so there is flat water on both sides for anyone who wants to skip them.
 - The turbine pool boils upward. A rival spends over a second in the air five or six times a lap.
-- The last bend changed. A training wall now stands inside it, with a sluice gate that reaches 0.6 m into the water. Ride around it, or dive under. The dive saves about two seconds when it works, stops you dead when it does not, and skips a pickup row. Rivals always take the long way.
+- The last bend changed. A training wall now stands inside it, with a sluice gate that reaches 0.6 m into the water. Ride around it, or dive under. A low jump in front gives the height for the dive. It saves about 1.5 s when it works, stops you dead when it does not, and skips a pickup row. Rivals always take the long way.
+- After the first real rides, the layout changed twice: walls and a gate now close the corner that could be cut, and gates stand at both ends of the last bend, because the way home was hard to find. `tests/shortcuts.test.ts` checks every course for the first problem.
 - 18 simulated races on all three difficulties ended without a single fall, and the first three riders stay close on Normal and Expert.
 - The trick reward is speed on landing, as everywhere. No points and no combo counter.
 
@@ -60,14 +61,18 @@ A hydro dam at night, sodium lamps on concrete, spray in the light. Three steps 
 
 ![Ice Floes](course-maps/floes.svg)
 
-A glacier lagoon under aurora. Three hairpins between flat floes, then open sea with a slow, heavy swell.
+A glacier lagoon under an aurora. Three hairpins between flat floes, then open sea with a slow, heavy swell.
 
-- 1246 m lap, 59 s on normal, 56 to 57 s on expert. 59 / 84 / 91 km/h, the widest spread of any course.
-- 15.4 radians of turning per lap, with the turns packed into the first half. Tightest radius 8 m, which needs a drift.
-- The Needle gate is 24 m, the narrowest in the game.
-- The swell is 62 m between crests, twice as long as anywhere else. It lifts you slowly and hides the next gate in the trough. Few flights, long climbs.
-- One ramp leaving the open water, 1.5 s, for a flip that sets up the return leg.
-- Floes are 2 m high, so you can see over them to the riders ahead.
+**Built.** The map and the numbers show the finished course.
+
+- 1250 m lap, 52 s for a rival riding alone on normal, 57 s on easy. In a race, 49 to 51 s. 77 / 92 / 95 km/h on normal.
+- The floes join at the ends, so no hairpin can be skipped. The Needle gate is 24 m, the narrowest in the game.
+- The swell is 62 m between crests, twice as long as anywhere else. It lifts you slowly and hides the next gate in the trough.
+- One ramp where the course leaves the open water, 1.5 to 1.8 s, for a flip that sets up the return leg.
+- The last bend goes around the home floe, or under a bridge of ice in it. A low jump gives the height for the dive. It saves about 1.5 s and skips a pickup row.
+- Every 26 seconds or so a piece of the glacier breaks off. The crack comes 2.5 s before the ice hits the water, then one wave rolls across the hairpins at 15 m/s, up to 2 m high and lower the further it gets.
+- No sun or moon. The aurora is the light, and it shows in the water and on the ice.
+- 11 simulated races on all three difficulties, with the wave, ended without a single fall.
 
 ## Before any of them
 
@@ -76,12 +81,12 @@ Done with Spillway:
 1. Light, scenery, music, pickup rows and the record version of each course sit in one record in `src/game/course-style.ts`. Its map is in `course-layout.ts`.
 2. Courses over 1066 m get a route point every 1.11 m, so rivals look the same distance ahead on all of them.
 3. The multiplayer packet accepts the pickup counts of the courses that exist.
-4. The course picker shows four cards in a row, and two by two on phones.
+4. The course picker shows five cards in a row. Phones show them as a strip of small pictures below an open view of the course.
 
 Still to do:
 
 1. Laps per race are fixed at three. Estuary Run needs two.
-2. Six cards need two rows on desktop, and smaller ones on phones.
+2. Six cards need two rows on desktop. The strip on phones still has room.
 
 ## Order
 

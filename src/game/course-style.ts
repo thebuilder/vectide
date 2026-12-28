@@ -4,15 +4,22 @@ export interface CourseStyle {
   corona: string;
   disc: string;
   sunlight: string;
+  /** No sun or moon in the sky, so nothing outshines the aurora. */
+  dark?: boolean;
+  /** Color of the light on craft and scenery, for a course without a warm sun. */
+  keyLight?: string;
   /** Second color of the music trace on the horizon. */
   echo: string;
   /** How many mountains or towers stand on the horizon. */
   skyline: number;
   /** Color of the mountains. Without one the skyline is a city. */
   ridge?: number;
-  docks: 'cargo' | 'concrete';
+  /** What the walls and islands are made of. */
+  docks: 'cargo' | 'concrete' | 'ice';
   rain: boolean;
-  showpieces: ('dolphins' | 'dragon' | 'boat' | 'waterspout' | 'lightning' | 'dam')[];
+  showpieces: (
+    'dolphins' | 'dragon' | 'boat' | 'waterspout' | 'lightning' | 'dam' | 'glacier' | 'aurora'
+  )[];
   song: { name: string; url: string };
   /** Pickup rows as fractions of the lap, how many lanes each has, and the meters between them. */
   pickups: { rows: number[]; lanes: number; spacing: number; wideRows: number[] };
@@ -85,10 +92,29 @@ const STYLES: Record<string, CourseStyle> = {
     showpieces: ['dam'],
     song: { name: 'Crimson Slipstream', url: '/music/crimson-slipstream.mp3' },
     pickups: {
-      rows: [0.26, 0.475, 0.601, 0.84, 0.972],
+      rows: [0.26, 0.475, 0.61, 0.765, 0.9],
       lanes: 3,
       spacing: 5,
       wideRows: [0, 1, 2, 3, 4],
+    },
+    records: 'v1',
+  },
+  floes: {
+    ...PORT,
+    corona: '#3f8f8c',
+    dark: true,
+    keyLight: '#6a9d97',
+    echo: '#b48cff',
+    skyline: 13,
+    ridge: 0x5c7488,
+    docks: 'ice',
+    showpieces: ['glacier', 'aurora'],
+    song: { name: 'Blue Lead', url: '/music/blue-lead.mp3' },
+    pickups: {
+      rows: [0.06, 0.24, 0.39, 0.57, 0.9],
+      lanes: 3,
+      spacing: 5,
+      wideRows: [3, 4],
     },
     records: 'v1',
   },

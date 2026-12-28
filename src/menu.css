@@ -263,7 +263,8 @@ body:has(#menu:not([hidden]) #menu-home.is-active) .masthead #sound,
 }
 @media (max-width: 700px) {
   #menu {
-    padding: 70px max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
+    padding: calc(70px + var(--notch)) max(20px, env(safe-area-inset-right)) 0
+      max(20px, env(safe-area-inset-left));
   }
   #menu .menu-footer {
     padding: 12px 0 max(12px, env(safe-area-inset-bottom));
@@ -288,7 +289,7 @@ body:has(#menu:not([hidden]) #menu-home.is-active) .masthead #sound,
 }
 @media (max-height: 500px) and (orientation: landscape) {
   #menu {
-    padding-top: 64px;
+    padding-top: calc(64px + var(--notch));
   }
   #menu .home-actions .multiplayer-launch {
     margin-top: 12px;

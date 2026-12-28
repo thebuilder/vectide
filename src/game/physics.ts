@@ -1,7 +1,7 @@
 import { clamp, angle } from './math';
 export { clamp, angle } from './math';
 import { calculateHandling } from './handling';
-import { DIVE_DRAG, diveForce, stepDive } from './dive';
+import { DIVE_DRAG, diveForce, startDive, stepDive } from './dive';
 import { createAerialState, stepAerial, landAerial, type AerialState } from './aerial';
 import { createRecoveryState, stepRecovery, type RecoveryState } from './recovery';
 import { hullPoints, polygonContact } from './hull-contact';
@@ -13,7 +13,14 @@ import { collideTerrain } from './terrain-collision';
 import { createRiderLoad, stepRiderLoad, type RiderLoad } from './rider-load';
 import { collideRampWalls } from './ramp-collision';
 import { waterHeight, type WaterProfile } from './water';
-import { checkpointDistance, nearestPoint, routePoint, type Track, type Gate } from './tracks';
+import {
+  checkpointDistance,
+  nearestOnLeg,
+  nearestPoint,
+  routePoint,
+  type Track,
+  type Gate,
+} from './tracks';
 export interface Input {
   throttle: number;
   steer: number;
@@ -356,6 +363,7 @@ export function stepRacer(
             velocity: 0,
           }
         : { slopeX, slopeZ, velocity: surfaceV };
+    if (!r.onRamp) startDive(r, input, speed, landingSurface.velocity - entryVelocity);
     const { impact, tilt } = landAerial(r, entryVelocity, landingSurface);
     if (!r.onRamp) {
       r.body.impact = Math.min(16, impact);
@@ -526,7 +534,7 @@ export function aiInput(
   difficulty: Difficulty = 'normal',
   effort = 0,
 ): Input {
-  const nearest = nearestPoint(track, r),
+  const nearest = nearestOnLeg(track, r, r.nextGate),
     deck = rampSurface(r.x, r.z, track)?.ramp,
     speed = Math.hypot(r.vx, r.vz);
   let target = routePoint(track, nearest + Math.max(4, speed * 0.9));

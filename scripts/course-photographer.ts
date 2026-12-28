@@ -9,8 +9,9 @@ import { COURSE_SHOTS } from './course-shots';
 
 /** Runs in the page of the game. `course-pictures.mjs` calls it. */
 
-const WIDTH = 640,
-  HEIGHT = 400,
+/** The same shape as a card, so nothing is cut off. */
+const WIDTH = 648,
+  HEIGHT = 432,
   /** Behind the outlines, the same as the card itself. */
   GROUND = '#061219';
 
@@ -45,7 +46,8 @@ export function photograph(engine: Studio, id: string): { photo: string; lines: 
   ride(engine, id);
   aim(engine, id);
   for (const gate of engine.world.gates) gate.getObjectByName('next')!.visible = false;
-  engine.composer.render();
+  // The aurora paints a strip of itself in each frame, and needs two rounds to fade in.
+  for (let i = 0; i < 17; i++) engine.composer.render();
   const photo = sheet();
   photo.drawImage(engine.renderer.domElement, 0, 0, WIDTH, HEIGHT);
   const lines = outlines(engine);

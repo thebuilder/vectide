@@ -10,13 +10,13 @@ test('weapon waves deform the ocean and CPU heights match the actual GPU shader'
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/e2e/fixtures/pickup-water.html');
   await page.waitForFunction(() => typeof (window as any).compareHeights === 'function');
-  for (const kind of [1, 2, 3, 4, 5]) {
+  for (const kind of [1, 2, 3, 4, 5, 6]) {
     await page.evaluate((kind) => (window as any).showPulse(kind), kind);
     const samples = await page.evaluate(() => (window as any).compareHeights());
     expect(Math.max(...samples.map((s: any) => Math.abs(s.cpu - s.gpu)))).toBeLessThan(0.002);
     await page.waitForTimeout(400);
     await page.screenshot({
-      path: `artifacts/pickup-${kind === 4 ? 'shockwave' : 'wake'}-ocean.png`,
+      path: `artifacts/pickup-${['shockwave', 'wake', 'calving'][kind - 4] ?? 'wake'}-ocean.png`,
     });
   }
   expect(errors).toEqual([]);

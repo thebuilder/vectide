@@ -13,6 +13,7 @@ import './pickups.css';
 import { courseCards } from './course-cards';
 import { setupMultiplayer } from './multiplayer/ui';
 import { inject } from '@vercel/analytics';
+import { BRAKE_ICON, RESET_ICON, STUNT_ICON } from './touch-icons';
 import { TouchControls } from './touch';
 import '@fontsource/roboto/latin-900-italic.css';
 import '@fontsource/roboto/latin-400.css';
@@ -22,9 +23,10 @@ import { Controls } from './controls';
 import { setupPress } from './press';
 import { TitleGate } from './title-gate';
 import { choice, onChoice, showChoice, toggle, toggleElement } from './choice';
-import { colorPicker } from './color-picker';
+import { colorPicker, onColor, showColor } from './color-picker';
 import { loadSettings, saveSettings } from './settings';
 import './style.css';
+import './touch.css';
 import './choice.css';
 import './multiplayer/style.css';
 import './menu.css';
@@ -56,6 +58,7 @@ app.innerHTML = `
   </div></section>
   <section id="race-setup" class="menu-screen" aria-label="Race setup" data-mode="race" inert>
   <div class="launch"><div class="setup-scroll"><div class="setup-heading"><button id="setup-back" class="quiet" aria-label="Back to main menu" title="Back to main menu"><svg width="34" height="28" viewBox="0 0 34 28" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M29 14H6M16 4 6 14l10 10"/></svg></button><h2 id="setup-title">Choose a course</h2></div>
+    <p id="chosen-course" class="course-name" aria-hidden="true"></p>
     ${courseCards('course')}
     <div class="setup-options">
       <div class="setup-option"><span aria-hidden="true">Rivals</span>${choice(
@@ -90,8 +93,9 @@ app.innerHTML = `
   <div class="race-help" id="race-help"><kbd data-keyboard="R" data-touch="RESET button" data-gamepad="X">R</kbd> Reset <kbd data-keyboard="HOLD E" data-touch="HOLD STUNT" data-gamepad="HOLD RB">HOLD E</kbd> before a jump, let go in the air, then lean to flip</div>
 </section>
 <div id="touch-controls" aria-label="Touch driving controls">
- <div class="touch-navigation"><button data-touch-key="reset" hidden>RESET</button><div class="touch-stick-wrap"><button data-touch-key="stick" class="touch-stick" aria-label="Slide to steer and lean" aria-describedby="stick-help"><span class="stick-axis" aria-hidden="true"></span><span class="stick-thumb" aria-hidden="true"></span></button><span id="stick-help">STEER / LEAN</span></div></div>
- <div class="touch-actions"><button data-touch-key="item" class="item-slot" hidden aria-label="Use item"><span class="item-tile" aria-hidden="true"></span><b aria-hidden="true">USE</b><strong class="item-name" aria-hidden="true"></strong></button><div><button data-touch-key="brake">BRAKE</button><button data-touch-key="flip">STUNT</button></div></div>
+ <button data-touch-key="reset" hidden>${RESET_ICON}<span>RESET</span><small></small></button>
+ <div class="touch-navigation"><div class="touch-stick-wrap"><button data-touch-key="stick" class="touch-stick" aria-label="Slide to steer and lean" aria-describedby="stick-help"><span class="stick-axis" aria-hidden="true"></span><span class="stick-thumb" aria-hidden="true"></span></button><span id="stick-help">STEER / LEAN</span></div></div>
+ <div class="touch-actions"><button data-touch-key="item" class="item-slot" hidden aria-label="Use item"><span class="item-tile" aria-hidden="true"></span><b aria-hidden="true">USE</b><strong class="item-name" aria-hidden="true"></strong></button><div><button data-touch-key="brake">${BRAKE_ICON}BRAKE</button><button data-touch-key="flip">${STUNT_ICON}STUNT</button></div></div>
 </div>
 <div id="stunt-hud" aria-hidden="true" hidden></div>
 <div id="threat" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="m4 15 8-8 8 8"/></svg></div>
@@ -196,28 +200,43 @@ onChoice('difficulty', (value) => {
   engine.difficulty = value as typeof engine.difficulty;
   saveSettings({ difficulty: engine.difficulty });
 });
-const showRiderColor = () => showChoice('rider-color', loadSettings().color ?? 0);
+const showRiderColor = () => showColor('rider-color', loadSettings().color ?? 0);
 showRiderColor();
-onChoice('rider-color', (value) => {
-  engine.setRiderColor(Number(value));
-  saveSettings({ color: Number(value) });
+onColor('rider-color', (color) => {
+  engine.setRiderColor(color);
+  saveSettings({ color });
 });
+/** Phones show the course itself above small cards, with its name in large type. */
+function nameChosenCourse() {
+  const name = $('chosen-course'),
+    card = $('course').querySelectorAll<HTMLElement>('ui-segmented-control-item')[selectedTrack];
+  name.style.setProperty('--course-accent', TRACKS[selectedTrack].accent);
+  if (mode === 'cup') name.textContent = 'Every course';
+  else
+    name.replaceChildren(
+      TRACKS[selectedTrack].name,
+      card.querySelector('.course-best')!.cloneNode(true),
+    );
+}
 /** Cup rounds are races, so they share those records. */
-const showBests = () =>
+function showBests() {
   showBestLaps(
     $('course'),
     mode === 'trial' ? 'trial' : 'race',
     mode !== 'trial' && engine.pickupsEnabled,
   );
+  nameChosenCourse();
+}
+let selectedTrack = 0;
 const menuScreens = setupMenuScreens((screen) => {
   engine.showCraft = screen === 'setup';
   if (screen === 'setup') showBests();
 });
-let selectedTrack = 0;
 showChoice('course', selectedTrack);
 onChoice('course', (value) => {
   selectedTrack = Number(value);
   engine.selectTrack(selectedTrack);
+  nameChosenCourse();
 });
 showChoice('mode', mode);
 onChoice('mode', (value) => {
@@ -471,7 +490,7 @@ engine.onUpdate = (s) => {
   $('notice').textContent =
     s.player.recovery.phase === 'riding' && s.missed
       ? document.body.dataset.input === 'touch'
-        ? 'MISSED GATE · TURN BACK OR TAP RESET'
+        ? 'MISSED GATE · TURN BACK'
         : document.body.dataset.input === 'gamepad'
           ? 'MISSED GATE · TURN BACK OR PRESS X'
           : 'MISSED GATE · TURN BACK OR PRESS R'

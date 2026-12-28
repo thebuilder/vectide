@@ -211,7 +211,7 @@
 }
 .lobby-settings {
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) 1.6fr;
+  grid-template-columns: minmax(160px, 1fr) minmax(150px, 0.6fr);
   gap: 24px;
   align-items: end;
 }
@@ -232,44 +232,10 @@
   font: inherit;
   font-size: 16px;
 }
-.color-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
 .lobby-color > span {
   margin-bottom: 8px;
   color: var(--ink-muted);
   font-size: 13px;
-}
-.color-picker ui-segmented-control-item {
-  position: relative;
-  min-width: 28px;
-  height: 44px;
-  flex: 1;
-  padding: 0;
-  background: transparent;
-  border: 0;
-}
-.color-picker ui-segmented-control-item::before {
-  content: '';
-  display: block;
-  width: 16px;
-  height: 16px;
-  margin: auto;
-  background: var(--craft-color);
-  border-radius: 50%;
-  transition: box-shadow 160ms ease-out;
-}
-/* The chosen color wears a ring. The touch target around it stays invisible. */
-.color-picker ui-segmented-control-item[data-checked]::before {
-  box-shadow:
-    0 0 0 3px #07171e,
-    0 0 0 5px var(--craft-color);
 }
 .lobby-launch {
   display: flex;
@@ -379,18 +345,11 @@
     font-size: 11px;
   }
   .lobby-settings {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px 12px;
-  }
-  .lobby-color {
-    grid-column: 1 / -1;
-    grid-row: 2;
   }
   .lobby-color > span {
     margin-bottom: 3px;
-  }
-  .color-picker ui-segmented-control-item {
-    min-width: 24px;
   }
   .lobby-settings label {
     gap: 4px;

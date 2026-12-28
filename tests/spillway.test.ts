@@ -22,12 +22,12 @@ const track = TRACKS.find((t) => t.id === 'spillway')!,
   sluice = track.sluices![0],
   dt = 1 / 120;
 
-/** Straight at the gate, 34 m out, at racing speed. */
+/** Straight at the gate and the jump before it, 80 m out, at racing speed. */
 function approach(side = 0) {
   const r = createRacer(track, 0);
   Object.assign(r, {
-    x: sluice.x - sluice.tx * 34,
-    z: sluice.z - sluice.tz * 34 + side,
+    x: sluice.x - sluice.tx * 80,
+    z: sluice.z - sluice.tz * 80 + side,
     yaw: Math.atan2(sluice.tx, sluice.tz),
     vx: sluice.tx * 26,
     vz: sluice.tz * 26,
@@ -40,7 +40,7 @@ function rideAtGate(lean: number, seconds: number, side = 0, start = 0) {
   const r = approach(side);
   let furthest = -Infinity;
   for (let i = 0; i < seconds * 120; i++) {
-    const under = lean && past(r) > -34 && past(r) < 6;
+    const under = lean && past(r) > -38 && past(r) < 6;
     stepRacer(
       r,
       { throttle: 1, brake: 0, steer: 0, lean: under ? lean : 0 },
@@ -55,7 +55,7 @@ function rideAtGate(lean: number, seconds: number, side = 0, start = 0) {
 
 it('stops a craft that rides at the sluice on the surface', () => {
   for (const start of [0, 3, 11]) {
-    const { furthest, r } = rideAtGate(0, 4, 0, start);
+    const { furthest, r } = rideAtGate(0, 6, 0, start);
     expect(furthest).toBeLessThan(0);
     expect([r.x, r.y, r.z, r.vx, r.vz].every(Number.isFinite)).toBe(true);
   }
@@ -64,7 +64,7 @@ it('stops a craft that rides at the sluice on the surface', () => {
 it('lets a craft that dives pass below the sluice', () => {
   for (const start of [0, 3, 11])
     for (const side of [-4, 0, 4]) {
-      const { furthest, r } = rideAtGate(-1, 3, side, start);
+      const { furthest, r } = rideAtGate(-1, 5, side, start);
       expect(furthest, `from ${start} s, ${side} m off center`).toBeGreaterThan(12);
       expect(r.recovery.crashes).toBe(0);
     }
@@ -101,15 +101,17 @@ it('stops torpedoes at the sluice', () => {
 function lastSector(dive: boolean) {
   const r = createRacer(track, 0),
     path = [
-      [149, 40],
-      [140, 75],
-      [118, 100],
-      [92, 106],
-      [60, 106],
-      [36, 104],
-      [14, 86],
+      [153, 20],
+      [156, 60],
+      [150, 86],
+      [136, 102],
+      [116, 106],
+      [70, 106],
+      [44, 104],
+      [18, 88],
       [4, 60],
       [0, 20],
+      [0, -20],
     ];
   let point = 0,
     from = 0;
@@ -117,11 +119,11 @@ function lastSector(dive: boolean) {
     const before = { x: r.x, z: r.z },
       gate = r.nextGate;
     let input = aiInput(r, track, [r], 'expert');
-    if (dive && gate === 5) {
-      while (point < path.length - 1 && Math.hypot(path[point][0] - r.x, path[point][1] - r.z) < 16)
+    if (dive && r.passed > 4) {
+      while (point < path.length - 1 && Math.hypot(path[point][0] - r.x, path[point][1] - r.z) < 10)
         point++;
       const turn = angle(Math.atan2(path[point][0] - r.x, path[point][1] - r.z) - r.yaw),
-        under = r.x < 112 && r.x > 68;
+        under = r.x < 113 && r.x > 68;
       input = {
         throttle: 1,
         brake: !under && Math.abs(turn) > 1 ? 0.5 : 0,

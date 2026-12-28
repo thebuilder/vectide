@@ -14,8 +14,9 @@ const shape = (group: T.Group) => {
   return parts;
 };
 
-it('builds the same course in slices as in one go, with many places to pause', () => {
-  for (const track of TRACKS) {
+it.each(TRACKS.map((track) => [track.name, track] as const))(
+  'builds %s in slices the same as in one go, with many places to pause',
+  (_, track) => {
     const steps = worldSteps(track);
     let slices = 0,
       step = steps.next();
@@ -25,8 +26,8 @@ it('builds the same course in slices as in one go, with many places to pause', (
     expect(shape(step.value.group)).toEqual(shape(whole.group));
     whole.dispose();
     step.value.dispose();
-  }
-});
+  },
+);
 
 it('traces the scenery and leaves out the gates and ramps the menu hides', () => {
   const world = createWorld(TRACKS[0]);

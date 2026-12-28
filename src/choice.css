@@ -39,8 +39,7 @@ ui-segmented-control-item[data-disabled] {
   opacity: 0.45;
   cursor: default;
 }
-.difficulty-toggle ui-segmented-control-item,
-.color-picker ui-segmented-control-item {
+.difficulty-toggle ui-segmented-control-item {
   display: grid;
   place-items: center;
 }

@@ -1,12 +1,15 @@
 import { courseStyle } from './course-style';
 import * as T from 'three';
+import { auroraGLSL, auroraUniforms, paintAurora } from './aurora';
 import type { Track } from './tracks';
 
 export const sunDirection = new T.Vector3(2300, 330, 390).normalize();
 
 export function createSky(track: Track) {
   const style = courseStyle(track.id);
-  return new T.Mesh(
+  const aurora = style.showpieces.includes('aurora'),
+    lit = !style.dark;
+  const sky = new T.Mesh(
     new T.SphereGeometry(3000, 32, 16),
     new T.ShaderMaterial({
       side: T.BackSide,
@@ -20,6 +23,7 @@ export function createSky(track: Track) {
         bass: { value: 0 },
         time: { value: 0 },
         flash: { value: new T.Vector4(1, 0, 0, 0) },
+        ...(aurora ? auroraUniforms : {}),
       },
       vertexShader: `
         varying vec3 vRay;
@@ -32,6 +36,7 @@ export function createSky(track: Track) {
         uniform vec3 top, bottom, sunDir, corona, disc;
         uniform float bass, time;
         uniform vec4 flash;
+        ${aurora ? auroraGLSL : ''}
         float hash(vec2 p) {
           vec3 q = fract(p.xyx * vec3(.1031,.1030,.0973));
           q += dot(q,q.yzx+33.33);
@@ -47,17 +52,20 @@ export function createSky(track: Track) {
           float h = max(0.,ray.y);
           float d = length(ray-sunDir);
           vec3 color = mix(bottom,top,smoothstep(.0,.43,h));
-          color += corona*(.15*exp(-h*17.)+.34*exp(-d*6.));
+          color += corona*(.15*exp(-h*17.)${lit ? '+.34*exp(-d*6.)' : ''});
           // Wind-sheared cloud banks, common to every viewing direction.
           vec2 p = ray.xz/(h+.09) * 1.8 + vec2(time*.013,0.);
           float cloud = noise(p)*.65 + noise(p*2.7)*.25 + noise(p*7.5)*.1;
           float veil = smoothstep(.02,.13,h)*(1.-smoothstep(.26,.65,h));
           color *= 1.-.44*smoothstep(.50,.68,cloud)*veil;
-          color += corona*veil*.065*(1.-smoothstep(.0,.055,abs(cloud-.54)));
+          ${lit ? 'color += corona*veil*.065*(.2+.8*exp(-d*1.5))*(1.-smoothstep(.0,.055,abs(cloud-.54)));' : ''}
+          ${aurora ? 'color += auroraLight(ray)*(1.-.6*smoothstep(.45,.7,cloud)*veil);' : ''}
           // Lightning lights the cloud from inside, brightest around the strike.
           float bolt = max(0.,dot(ray,normalize(flash.xyz+vec3(0.,.001,0.))));
           color += vec3(.42,.55,.75)*flash.w*(.05+1.05*pow(bolt,22.))*(.12+1.25*cloud*cloud)*smoothstep(-.02,.1,h);
-          // A striped solar disc with a bright limb and an atmospheric halo.
+          ${
+            lit
+              ? `// A striped solar disc with a bright limb and an atmospheric halo.
           float radius = .084 + .002*bass;
           float y = (ray.y-sunDir.y)/radius;
           float aa = max(fwidth(d),.0001);
@@ -67,9 +75,13 @@ export function createSky(track: Track) {
           mask *= mix(stripes,1.,smoothstep(-.05,.01,y));
           color += corona*(.16*exp(-abs(d-radius)*45.)+.035*exp(-abs(d-.107)*500.));
           vec3 solar = mix(corona,disc,smoothstep(-1.,.75,y));
-          color = mix(color,solar*(1.15+.6*smoothstep(.0,.95,y)),mask);
+          color = mix(color,solar*(1.15+.6*smoothstep(.0,.95,y)),mask);`
+              : ''
+          }
           gl_FragColor = vec4(color,1.);
         }`,
     }),
   );
+  if (aurora) paintAurora(sky);
+  return sky;
 }

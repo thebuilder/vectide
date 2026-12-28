@@ -31,7 +31,7 @@ test('any key passes the title and starts sound', async ({ page }) => {
     .poll(() => page.evaluate(() => (window as any).__testEngine.audio.status.samples), {
       timeout: 15000,
     })
-    .toBe(13);
+    .toBe(14);
 });
 
 test('Enter on the title does not also press the menu button behind it', async ({ page }) => {
@@ -61,12 +61,13 @@ test('color and rivals are remembered, and the craft wears the color', async ({ 
   await exposeAudio(page);
   await openGame(page);
   await page.locator('#open-setup').click();
+  await page.locator('#rider-color button').click();
   await page.locator('#rider-color [value="3"]').click();
   await page.locator('#difficulty [value="easy"]').click();
   await page.reload();
   await page.locator('#title-gate').click();
   await page.locator('#open-setup').click();
-  await expect(page.locator('#rider-color [value="3"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#rider-color button')).toHaveText('Violet');
   await expect(page.locator('#difficulty [value="easy"]')).toHaveAttribute('aria-checked', 'true');
   await page.locator('#start').click();
   const { player, difficulty } = await page.evaluate(() => {

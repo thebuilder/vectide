@@ -42,7 +42,6 @@ export const SCHOOL: Track = {
   name: 'RIDING SCHOOL',
   subtitle: '',
   description: '',
-  sea: 'Calm water',
   accent: '#86fadd',
   sky: '#080a20',
   horizon: '#812b48',
@@ -94,6 +93,7 @@ export type Cue =
   | 'dive'
   | 'dive-hold'
   | 'dive-release'
+  | 'dive-again'
   | 'tow'
   | 'item'
   | 'item-use'
@@ -193,7 +193,7 @@ export class School {
         this.ramp(r, input);
         break;
       case 'dive':
-        this.dive(r, input, speed);
+        this.dive(r, input, dt);
         break;
       case 'tow':
         if (r.tow > 0.75) this.clock += dt;
@@ -268,12 +268,13 @@ export class School {
     this.progress = 0;
     this.cue = flip ? 'flip-again' : 'jump-again';
   }
-  /** Any straight will do, as long as the craft is up to speed and nearly level. */
-  private dive(r: Racer, input: Input, speed: number) {
+  /** Off the same ramp again: bow down in the air, under at touchdown, and back out. */
+  private dive(r: Racer, input: Input, dt: number) {
+    const airborne = r.wet === 0 && !r.onRamp && r.body.airtime > 0.12;
     if (this.flying) {
       // The leap back out is the reward, so let them see it before moving on.
       if (r.wet === 0) this.pass();
-      else if (!r.air.diving && !r.air.rising) this.flying = false;
+      else if ((this.clock += dt) > 1.5) this.flying = false;
       return;
     }
     if (r.air.diving) {
@@ -285,12 +286,18 @@ export class School {
     }
     if (r.air.rising) {
       this.flying = true;
+      this.clock = 0;
       return;
     }
     this.progress = 0;
-    const ready = speed > 18 && r.wet === 1 && !r.onRamp && Math.abs(r.steer) < 0.25;
-    this.cue = ready ? 'dive-hold' : 'dive';
-    if (ready && input.lean > -0.7) this.pace = 0.4;
+    if (airborne && r.recovery.phase === 'riding') {
+      this.held = true;
+      this.cue = 'dive-hold';
+      this.pace = input.lean > -0.7 ? 0.25 : 0.7;
+    } else if (this.held && (r.wet > 0 || r.recovery.phase !== 'riding')) {
+      this.held = false;
+      this.cue = 'dive-again';
+    }
   }
   private grid(r: Racer, dt: number) {
     if (r.launched) return this.pass();

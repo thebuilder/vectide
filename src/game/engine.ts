@@ -3,6 +3,7 @@ import { PHYSICS_STEP, RacerPresentation } from './racer-presentation';
 import { CameraShake, RideCamera } from './ride-camera';
 import { AdaptiveResolution } from './resolution';
 import { SpeedPass } from './speed-pass';
+import { auroraPainter } from './aurora';
 import { Rain } from './rain';
 import { incomingThreat, type Threat } from './threat';
 import { Wake } from './wake';
@@ -60,6 +61,8 @@ const EXPOSURE = 1.05;
 /** How long a course takes to draw itself in on the menu. */
 const SWITCH_SECONDS = 2;
 export type Mode = 'race' | 'trial' | 'school';
+/** Low sun from the side of the course. */
+const KEY_LIGHT = '#ffad86';
 export type State = 'menu' | 'lobby' | 'freeride' | 'countdown' | 'racing' | 'paused' | 'finished';
 export interface Snapshot {
   state: State;
@@ -144,6 +147,7 @@ export class Engine {
   time = 0;
   private visualTime = 0;
   private countdown = 3;
+  private readonly sun = new T.DirectionalLight(KEY_LIGHT, 2.8);
   private startTimer = new LaunchTimer();
   network?: NetworkRace;
   onlineMenuOpen = false;
@@ -229,7 +233,7 @@ export class Engine {
     this.renderer.toneMappingExposure = EXPOSURE;
     this.renderer.info.autoReset = false;
     this.scene.add(new T.HemisphereLight(0xb5cce5, 0x237b78, 1.25));
-    const sun = new T.DirectionalLight(0xffad86, 2.8);
+    const sun = this.sun;
     sun.position.set(2300, 360, 500);
     this.scene.add(sun);
     // Cool sky fill balances the low, warm sunset and gives dark suit facets definition.
@@ -240,7 +244,7 @@ export class Engine {
       this.renderer,
       this.scene.children.filter((o) => o instanceof T.Light),
       new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType }),
-      [this.rain.object],
+      [this.rain.object, auroraPainter],
     );
     this.world = this.buildWorld();
     this.scene.add(
@@ -450,8 +454,11 @@ export class Engine {
   showCraft = false;
   private craftShift = 0;
   private frameMenu(dt: number) {
-    const roomy = innerWidth >= 1000 && innerHeight >= 640;
-    const target = Number(this.showCraft && roomy);
+    const roomy = innerWidth >= 1000 && innerHeight >= 640,
+      upright = this.camera.aspect < 1,
+      // The panel covers more of a short phone, so the rider moves further up.
+      raise = innerWidth > 700 ? 0.08 : 0.08 + clamp(this.camera.aspect - 0.46, 0, 0.1) * 0.9;
+    const target = Number(this.showCraft && (roomy || upright));
     this.craftShift += this.reducedMotion.matches
       ? target - this.craftShift
       : (target - this.craftShift) * (1 - Math.exp(-dt * 5));
@@ -462,8 +469,8 @@ export class Engine {
     this.camera.setViewOffset(
       innerWidth,
       innerHeight,
-      innerWidth * 0.2 * this.craftShift,
-      innerHeight * -0.28 * this.craftShift,
+      innerWidth * (upright ? 0 : 0.2) * this.craftShift,
+      innerHeight * (upright ? raise : -0.28) * this.craftShift,
       innerWidth,
       innerHeight,
     );
@@ -508,9 +515,14 @@ export class Engine {
       world.lightning.onThunder = (distance) => {
         if (this.state !== 'menu') this.audio.thunder(distance);
       };
+    if (world.glacier)
+      world.glacier.onCrack = (distance) => {
+        if (this.state !== 'menu') this.audio.calving(distance);
+      };
     return world;
   }
   private loadTrack(track: Track) {
+    this.sun.color.set(courseStyle(track.id).keyLight ?? KEY_LIGHT);
     this.stopScan();
     this.wanted = undefined;
     this.scene.remove(this.world.group);
@@ -1202,16 +1214,18 @@ export class Engine {
       const x = p.x + Math.cos(a) * offset,
         z = p.z - Math.sin(a) * offset,
         distance = portrait ? 22 : 12,
-        lead = portrait ? 36 : 0;
+        lead = portrait ? 36 : 0,
+        // Setup covers the lower half of a phone, so the rider moves up toward the horizon.
+        lower = portrait ? 3.5 * this.craftShift : 0;
       const desired = new T.Vector3(
         x - Math.sin(a) * distance,
-        p.y + (portrait ? 9 : 4),
+        p.y + (portrait ? 9 - lower : 4),
         z - Math.cos(a) * distance,
       );
       this.camera.position.lerp(desired, this.reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 2));
       this.camTarget.set(
         x + Math.sin(a) * lead,
-        p.y + (portrait ? -3.3 : 1),
+        p.y + (portrait ? -3.3 - lower : 1),
         z + Math.cos(a) * lead,
       );
       this.frameMenu(dt);

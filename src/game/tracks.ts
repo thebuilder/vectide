@@ -37,7 +37,6 @@ export interface Track {
   name: string;
   subtitle: string;
   description: string;
-  sea: string;
   accent: string;
   sky: string;
   horizon: string;
@@ -64,7 +63,6 @@ const definitions = [
     subtitle: 'The golden hour',
     description:
       'Carve around palm islands, ride the reef swell, and link two jumps above a sheltered lagoon.',
-    sea: 'Rolling waves',
     accent: '#86fadd',
     sky: '#080a20',
     horizon: '#812b48',
@@ -77,7 +75,6 @@ const definitions = [
     subtitle: 'Between the iron giants',
     description:
       'Thread the docks, cross the harbor swell, and carve through sheltered basins beneath violet city lights.',
-    sea: 'Short chop',
     accent: '#b890ff',
     sky: '#07081d',
     horizon: '#402465',
@@ -90,7 +87,6 @@ const definitions = [
     subtitle: 'Out past the breakwater',
     description:
       'Run counterclockwise through the west wave train, weave across open water, and sweep home through heavy swell.',
-    sea: 'Storm swell',
     accent: '#ffbc57',
     sky: '#080f20',
     horizon: '#344c67',
@@ -103,12 +99,23 @@ const definitions = [
     subtitle: 'Under the big dam',
     description:
       'Three jumps, each longer than the last, straight at a floodlit dam. Then through the boil below the turbines, and home around the wall or under it.',
-    sea: 'Boiling pool',
     accent: '#5cc4ff',
     sky: '#05080f',
     horizon: '#4d3021',
     water: '#0b2a2e',
     wave: 0.8,
+  },
+  {
+    id: 'floes',
+    name: 'ICE FLOES',
+    subtitle: 'At the foot of the glacier',
+    description:
+      'Three hairpins between flat floes, close enough to the glacier to ride the waves of falling ice. Then out over a slow, heavy swell.',
+    accent: '#7dffb0',
+    sky: '#030a16',
+    horizon: '#12384a',
+    water: '#0a3040',
+    wave: 1,
   },
 ];
 export const TRACKS: Track[] = definitions.map((d) => {
@@ -165,12 +172,14 @@ export const TRACKS: Track[] = definitions.map((d) => {
     );
     const adjustment = Math.max(-Math.PI / 12, Math.min(Math.PI / 12, turn));
     const angle =
-      index === 0
-        ? heading
-        : facePrevious
-          ? approachHeading
-          : approachHeading +
-            Math.max(-Math.PI / 6, Math.min(Math.PI / 6, approachTurn + adjustment));
+      'facing' in checkpoint
+        ? Math.atan2(checkpoint.facing![0], checkpoint.facing![1])
+        : index === 0
+          ? heading
+          : facePrevious
+            ? approachHeading
+            : approachHeading +
+              Math.max(-Math.PI / 6, Math.min(Math.PI / 6, approachTurn + adjustment));
     return {
       ...fitGateToShore(
         { ...center, tx: Math.sin(angle), tz: Math.cos(angle), width },
@@ -190,7 +199,7 @@ export const TRACKS: Track[] = definitions.map((d) => {
       tz: tz / heading,
       width: size[2] ?? (early ? 9 : 12),
       length: size[0] ?? (early ? 20 : 16),
-      baseHeight: -4.2,
+      baseHeight: size[3] ?? -4.2,
       height: size[1] ?? (early ? 7 : 7.2),
     };
     const rampIndex = points.reduce(
@@ -241,6 +250,33 @@ export function nearestPoint(track: Track, p: Point): number {
       nearest = i;
     }
   });
+  return nearest;
+}
+
+/**
+ * The nearest point between the last gate and the next one, with some room on both sides. Where two
+ * lanes run side by side, this never picks the one that comes later.
+ */
+export function nearestOnLeg(track: Track, p: Point, next: number): number {
+  const { points, gates, length } = track,
+    to = gates[next].routeIndex,
+    from = gates[(next - 1 + gates.length) % gates.length].routeIndex;
+  if (to === undefined || from === undefined) return nearestPoint(track, p);
+  const meters = points.length / length,
+    before = Math.round(45 * meters),
+    count = Math.min(
+      points.length,
+      ((to - from + points.length) % points.length || points.length) +
+        before +
+        Math.round(85 * meters),
+    );
+  let nearest = from,
+    distance = Infinity;
+  for (let i = 0; i < count; i++) {
+    const at = (from - before + i + points.length) % points.length,
+      d = (points[at].x - p.x) ** 2 + (points[at].z - p.z) ** 2;
+    if (d < distance) [distance, nearest] = [d, at];
+  }
   return nearest;
 }
 

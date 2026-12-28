@@ -21,6 +21,8 @@ export function setupPress(sound: (confirm: boolean) => void) {
         if (!reduced.matches) flash(pick);
         return;
       }
+      // The color list opens and closes at once, and only clicks.
+      if (event.target.closest('ui-select')) return sound(false);
       const button = event.target.closest<HTMLButtonElement>(
         '#menu button, dialog button, .lobby-actions button',
       );

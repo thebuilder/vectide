@@ -1,3 +1,4 @@
+import { openPicker } from './color-picker';
 import type { Engine } from './game/engine';
 import type { TitleGate } from './title-gate';
 
@@ -65,10 +66,10 @@ export class Controls {
     return [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1);
   }
   private targets() {
-    const root = this.dialog ?? document;
+    const root = openPicker()?.querySelector<HTMLElement>('.color-grid') ?? this.dialog ?? document;
     return Array.from(
       root.querySelectorAll<HTMLElement>(
-        'button,summary,a[href],input:not([type=hidden]),select,textarea,ui-segmented-control-item,ui-switch',
+        'button,summary,a[href],input:not([type=hidden]),select,textarea,ui-segmented-control-item,ui-switch,ui-select-item',
       ),
     ).filter(
       (element) =>
@@ -86,7 +87,8 @@ export class Controls {
     const current = document.activeElement as HTMLElement;
     if (!targets.includes(current)) {
       (
-        targets.find((e) => e.matches('#open-setup,.courses [data-checked]')) ?? targets[0]
+        targets.find((e) => e.matches('#open-setup,.courses [data-checked],[data-selected]')) ??
+        targets[0]
       )?.focus();
       return;
     }
@@ -150,6 +152,11 @@ export class Controls {
     target?.click();
   }
   private back() {
+    const picker = openPicker();
+    if (picker) {
+      picker.open = false;
+      return;
+    }
     const dialog = this.dialog;
     if (dialog?.id === 'pause-dialog') this.engine.pause();
     else if (dialog?.id === 'results') document.getElementById('result-exit')?.click();
@@ -187,7 +194,7 @@ export class Controls {
         ))
     )
       return;
-    if (event.code === 'Escape' && !document.querySelector('dialog[open]')) {
+    if (event.code === 'Escape' && (openPicker() || !this.dialog)) {
       event.preventDefault();
       this.back();
       return;

@@ -1,6 +1,7 @@
 import { courseStyle } from './course-style';
 import { MAX_FLOATS, type Float } from './floats';
 import * as T from 'three';
+import { auroraGLSL, auroraUniforms } from './aurora';
 import type { Racer } from './physics';
 import type { Track } from './tracks';
 import { MusicWater, musicWaterGLSL } from './music-water';
@@ -34,6 +35,10 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
     T.FloatType,
   );
   shore.needsUpdate = true;
+  const style = courseStyle(track.id),
+    aurora = style.showpieces.includes('aurora'),
+    ice = style.docks === 'ice',
+    lit = !style.dark;
   const material = new T.ShaderMaterial({
     transparent: true,
     uniforms: {
@@ -54,12 +59,13 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
       uPulseCount: { value: 0 },
       uPulses: { value: Array.from({ length: MAX_WATER_PULSES }, () => new T.Vector4()) },
       uPulseKinds: { value: new Float32Array(MAX_WATER_PULSES) },
+      ...(aurora ? auroraUniforms : {}),
       uIntro: { value: 1 },
       uMusic: { value: new T.Vector3() },
       uAmplitude: { value: track.wave },
       sunDir: { value: sunDirection },
       sunTint: {
-        value: new T.Color(courseStyle(track.id).sunlight),
+        value: new T.Color(lit ? style.sunlight : 0),
       },
       base: { value: new T.Color(track.water) },
       horizon: { value: new T.Color(track.horizon) },
@@ -119,6 +125,7 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
       varying vec2 vDam;
       ${seaHazeGLSL}
       ${breakerGLSL}
+      ${aurora ? auroraGLSL : ''}
       vec2 gradient(vec2 p) {
         vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
         q+=dot(q,q.yzx+33.33);
@@ -185,11 +192,16 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
         vec3 color=mix(deep,vec3(.004,.158,.17),crest*.44+shoal*.48);
         color*=.82+.37*broadNoise+1.25*normal.x;
         vec3 reflection=mix(horizon*.62,vec3(.018,.056,.117),smoothstep(.015,.38,ray.y));
+        ${aurora ? 'reflection+=auroraLight(normalize(vec3(ray.x,abs(ray.y)+.02,ray.z)))*.95;' : ''}
         color=mix(color,reflection,.15+.58*fresnel);
         color+=vec3(.025,.092,.098)*smoothstep(.06,.17,slope.y+.48*slope.x)*(.4+.6*crest);
-        // Low sun shines through the thin upper part of waves standing between it and the camera.
+        ${
+          lit
+            ? `// Low sun shines through the thin upper part of waves standing between it and the camera.
         float through=pow(max(0.,dot(-viewDir.xz,normalize(sunDir.xz))),3.)*smoothstep(.5,1.05,crest);
-        color+=mix(vec3(.01,.13,.115),sunTint*.12,.3)*through*(1.-fresnel);
+        color+=mix(vec3(.01,.13,.115),sunTint*.12,.3)*through*(1.-fresnel);`
+            : ''
+        }
         float light=clamp(dot(ray,sunDir),0.,1.);
         float specular=smoothstep(.991,.999,light);
         color+=sunTint*(.28*pow(light,38.)+1.12*specular)*(.3+.7*fresnel);
@@ -224,6 +236,13 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
           float loose=(1.-smoothstep(1.,6.,vShore))*smoothstep(.55,.8,patches)*(1.-smoothstep(.06,.3,bubbles))*.35;
           float cover=smoothstep(-.3,.25,vShore)*mix(max(surf,wash),max(lip,loose),vWall);
           color=mix(color,vec3(.36,.64,.56),min(.8,cover));
+        }
+        ${
+          ice
+            ? `// The foot of a floe reaches out below the surface and glows through the water.
+        float foot=exp(-max(vShore,0.)*.42)*smoothstep(-.6,.2,vShore);
+        color=mix(color,vec3(.02,.42,.47)*(.75+.5*broadNoise),foot*.62*(1.-fresnel*.6));`
+            : ''
         }
         // Drifting foam left behind by breaking crests. It gathers in loose windrows, holds
         // together as a web of bubbles in the middle and thins to threads at the edges.

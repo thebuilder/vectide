@@ -19,13 +19,15 @@ export interface CourseTurnSign {
   width?: number;
   height?: number;
 }
-/** A steel gate hanging across an opening, down to just below the surface. */
+/** Something solid across an opening, down to just below the surface: a steel gate or a floe. */
 export interface Sluice extends Point {
   /** The way through. It works from both sides. */
   tx: number;
   tz: number;
   width: number;
   thickness: number;
+  /** Riders above this many meters pass over it. */
+  height: number;
 }
 const island = (
   name: string,
@@ -66,6 +68,64 @@ const dock = (
     { x: x - width / 2, z: z + length / 2 },
   ],
 });
+/** Sea ice: long sides, worn corners. Points on a convex curve, so any spacing keeps it convex. */
+const floe = (
+  name: string,
+  x: number,
+  z: number,
+  width: number,
+  length: number,
+  height = 2.2,
+  { square = 5, points = 16 } = {},
+): Landform => ({
+  name,
+  kind: 'dock',
+  x,
+  z,
+  height,
+  outline: Array.from({ length: points }, (_, i) => {
+    const angle = ((i + 0.28 * Math.sin(i * 2.4 + x)) / points) * Math.PI * 2,
+      reach = (n: number) => Math.sign(n) * Math.abs(n) ** (2 / square);
+    return {
+      x: x + (reach(Math.cos(angle)) * width) / 2,
+      z: z + (reach(Math.sin(angle)) * length) / 2,
+    };
+  }),
+});
+/** What is left of a floe on one side of the lead that a tunnel follows. */
+const beside = (land: Landform, tunnel: Sluice, side: 1 | -1): Landform => {
+  // Overlap a little, so no seam shows daylight.
+  const inside = ({ x, z }: Point) =>
+    side * ((z - tunnel.z) * tunnel.tx - (x - tunnel.x) * tunnel.tz) - tunnel.width / 2 + 0.2;
+  const outline = land.outline.flatMap((a, i) => {
+    const b = land.outline[(i + 1) % land.outline.length],
+      [from, to] = [inside(a), inside(b)],
+      kept = from >= 0 ? [a] : [];
+    if (from >= 0 === to >= 0) return kept;
+    const t = from / (from - to);
+    return [...kept, { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }];
+  });
+  const middle = (axis: 'x' | 'z') => outline.reduce((sum, p) => sum + p[axis], 0) / outline.length;
+  return { ...land, x: middle('x'), z: middle('z'), outline };
+};
+/** A low jump in front of an opening. A dive needs the height, and starts where this one lands. */
+const kicker = ({ x, z, tx, tz, thickness }: Sluice): number[] => {
+  // It starts deep enough that no trough bares the front edge, which would stop a craft dead.
+  const back = thickness / 2 + 47;
+  return [x - tx * back, z - tz * back, tx, tz, 22, 4.5, 11, -2.6];
+};
+const SLUICE: Sluice = { x: 75, z: 106, tx: -1, tz: 0, width: 16, thickness: 5, height: 9 };
+/** Lined up on the start gate, past the end of the floe that everyone else rides around. */
+const TUNNEL: Sluice = {
+  x: 60,
+  z: 98,
+  tx: -0.85,
+  tz: -0.53,
+  width: 16,
+  thickness: 14,
+  height: 3.4,
+};
+const HOME = floe('Home floe', 68, 98, 130, 11);
 const zone = (
   name: string,
   x: number,
@@ -349,45 +409,49 @@ export const COURSE_LAYOUTS = {
     checkpoints: [
       { name: 'Start / finish', at: [0, 0], width: 46 },
       { name: 'Third step', at: [0, -320], width: 46 },
-      { name: 'Reservoir turn', at: [105, -445], width: 52 },
+      // Between the end of the spill wall and the falls, so nobody turns early.
+      { name: 'Reservoir turn', at: [75, -458], width: 56 },
       { name: 'Turbine pool', at: [182, -210], width: 56 },
       { name: 'Outflow', at: [150, -20], width: 46 },
-      // Past the training wall, so the way under the sluice and the way around it both count.
-      { name: 'Powerhouse turn', at: [3, 80], width: 46 },
+      // Wide enough for both ways home: over the jump and under the sluice, or around the wall.
+      { name: 'Powerhouse turn', at: [102, 139], width: 80, facing: [-1, 0] },
+      { name: 'Home wall', at: [3, 74], width: 46 },
     ],
     route: [
       [0, 0],
       [0, -100],
       [0, -210],
       [0, -320],
-      [0, -385],
-      [38, -440],
-      [105, -445],
-      [150, -395],
+      [2, -385],
+      [30, -440],
+      [75, -458],
+      [120, -440],
+      [148, -385],
       [150, -320],
       [182, -250],
       [182, -170],
       [150, -100],
       [150, -20],
-      [150, 50],
-      [150, 88],
-      [122, 144],
-      [75, 160],
-      [28, 144],
-      [4, 100],
-      [0, 45],
+      [148, 40],
+      [138, 92],
+      [112, 138],
+      [75, 158],
+      [36, 142],
+      [10, 106],
+      [1, 60],
     ],
     land: [
       dock('Centre wall', 75, -42.5, 60, 125, 5),
       dock('Training wall north', 75, 59, 10, 78, 5),
-      dock('Training wall south', 75, 122, 10, 16, 5),
+      dock('Training wall south', 75, 125, 10, 22, 5),
       dock('Turbine hall', 85, -270, 70, 170, 8),
+      dock('Spill wall', 75, -391, 12, 74, 6),
       dock('West wall', -55, -154, 30, 612, 9),
       dock('East wall', 245, -154, 30, 612, 9),
       dock('Dam', 75, -515, 360, 30, 34),
       dock('Powerhouse', 75, 208, 300, 30, 9),
     ],
-    sluices: [{ x: 75, z: 106, tx: -1, tz: 0, width: 16, thickness: 5 }],
+    sluices: [SLUICE],
     zones: [
       zone('Steps', 0, -160, 0, -1, 420, 60, 0.92, 0),
       zone('Turbine pool', 178, -215, 0, 1, 150, 80, 0.1, 2.3),
@@ -401,16 +465,95 @@ export const COURSE_LAYOUTS = {
       [0, -150, 0, -1, 20, 6, 12],
       [0, -252, 0, -1, 18, 7.7, 12],
       [150, -62, 0, 1, 20, 7, 12],
+      kicker(SLUICE),
+    ],
+  },
+  floes: {
+    turnSigns: [
+      { name: 'First hairpin board', at: [6, -176], facing: [0, 1], direction: 'right' },
+      { name: 'Second hairpin board', at: [70, 88], facing: [0, -1], direction: 'left', width: 18 },
+      { name: 'Third hairpin board', at: [118, -176], facing: [0, 1], direction: 'right' },
+      { name: 'Last corner board', at: [-32, 134], facing: [1, 0], direction: 'right' },
+    ],
+    checkpoints: [
+      { name: 'Start / finish', at: [0, 0], width: 34 },
+      { name: 'First hairpin', at: [28, -142], width: 40 },
+      { name: 'Needle', at: [56, -40], width: 24 },
+      { name: 'Second hairpin', at: [84, 58], width: 32 },
+      { name: 'Third hairpin', at: [140, -142], width: 40 },
+      { name: 'Open water', at: [256, 22], width: 50 },
+      { name: 'Return', at: [150, 130], width: 50 },
+    ],
+    route: [
+      [0, 0],
+      [0, -70],
+      [4, -120],
+      [28, -142],
+      [52, -120],
+      [56, -70],
+      [56, -10],
+      [60, 38],
+      [84, 58],
+      [108, 38],
+      [112, -10],
+      [112, -70],
+      [116, -120],
+      [140, -142],
+      [164, -120],
+      [178, -76],
+      [206, -36],
+      [240, -10],
+      [257, 24],
+      [246, 60],
+      [206, 98],
+      [150, 131],
+      [90, 141],
+      [36, 138],
+      [-6, 116],
+      [-16, 82],
+      [-6, 42],
+    ],
+    land: [
+      floe('Floe one', 28, -55, 16, 120),
+      floe('Floe two', 84, -34, 14, 126, 2.6),
+      floe('Floe three', 141, -54, 14, 134),
+      floe('Glacier', 90, -226, 330, 80, 34, { square: 9, points: 28 }),
+      floe('West berg', -66, -18, 58, 190, 13, { square: 2.6, points: 18 }),
+      floe('East berg', 336, 20, 66, 160, 17, { square: 2.6, points: 16 }),
+      // Joins the floes on both sides, so the hairpins and the last corner cannot be skipped.
+      floe('Inner floe', 148, 57, 54, 98, 1.9, { square: 3 }),
+      beside(HOME, TUNNEL, 1),
+      beside({ ...HOME, name: 'Home floe east' }, TUNNEL, -1),
+      floe('South pack', 120, 190, 290, 46, 2.1, { square: 6, points: 22 }),
+    ],
+    sluices: [TUNNEL],
+    zones: [
+      zone('Between the floes', 80, -50, 0, 1, 240, 190, 0.75, 0),
+      zone('Long swell', 240, 30, -0.29, 0.96, 190, 110, 0, 2.6, 62, 8.5),
+      zone('Return swell', 190, 125, -1, 0, 110, 70, 0.2, 1.4, 62, 8.5),
+      zone('Last corner', 50, 112, -1, 0, 190, 90, 0.8, 0),
+    ],
+    rampCenters: [
+      // On the way out of the open water, over the last big swell.
+      [222, 85, -0.8, 0.6, 20, 6, 12],
+      kicker(TUNNEL),
     ],
   },
 } satisfies Record<
   string,
   {
     route: number[][];
-    checkpoints: { name: string; at: number[]; width: number; facePrevious?: boolean }[];
+    checkpoints: {
+      name: string;
+      at: number[];
+      width: number;
+      facePrevious?: boolean;
+      facing?: number[];
+    }[];
     land: Landform[];
     zones: WaveZone[];
     /** x, z, then optional heading x and z, length, height and width. */
+    /** x, z, heading x, heading z, then length, height, width and the height it starts from. */
     rampCenters: number[][];
     turnSigns: CourseTurnSign[];
     sluices?: Sluice[];

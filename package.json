@@ -10,6 +10,7 @@
     "check": "tsc --noEmit && vitest run",
     "test:browser": "playwright test",
     "pictures": "node scripts/course-pictures.mjs",
+    "icons": "node scripts/app-icons.mjs",
     "format:check": "prettier --check src tests e2e scripts *.ts *.json index.html",
     "test:multiplayer": "playwright test --config playwright.multiplayer.config.ts"
   },

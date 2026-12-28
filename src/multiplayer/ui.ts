@@ -5,7 +5,7 @@ import type { NetworkRace } from './race';
 import { Room } from './room';
 import { COLORS } from '../game/colors';
 import { onChoice, showChoice, toggle, toggleElement } from '../choice';
-import { colorPicker } from '../color-picker';
+import { colorPicker, onColor, showColor } from '../color-picker';
 import { loadSettings, saveSettings } from '../settings';
 import { cleanName, defaultRacerName } from './protocol';
 
@@ -116,7 +116,9 @@ export function setupMultiplayer(
       button('copy-room').textContent = 'COPY';
       showChoice('room-course', room.track);
       (el('room-course') as HTMLElementTagNameMap['ui-segmented-control']).disabled = !room.host;
-      el('room-course-heading').textContent = room.host ? 'Course' : 'Course, chosen by the host';
+      el('room-course-heading').textContent = room.host
+        ? `Course: ${TRACKS[room.track].name}`
+        : `Course: ${TRACKS[room.track].name}, chosen by the host`;
       button('start-room').hidden = !room.host;
       button('start-room').disabled = room.members.length < 2;
       el('room-count').textContent =
@@ -124,7 +126,7 @@ export function setupMultiplayer(
       const member = room.members.find((m) => m.slot === room.slot)!;
       input('profile-name').placeholder = defaultRacerName(member.slot);
       if (document.activeElement !== input('profile-name')) input('profile-name').value = name;
-      showChoice('room-color', member.color);
+      showColor('room-color', member.color);
       if (!colorOffered) {
         colorOffered = true;
         // Bring the color chosen for solo races, unless someone here already rides in it.
@@ -203,8 +205,7 @@ export function setupMultiplayer(
   input('profile-name').onkeydown = (event) => {
     if (event.key === 'Enter') input('profile-name').blur();
   };
-  onChoice('room-color', (value) => {
-    const color = Number(value);
+  onColor('room-color', (color) => {
     room.setProfile(input('profile-name').value, color);
     saveSettings({ color });
     engine.setRiderColor(color);

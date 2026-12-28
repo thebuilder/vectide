@@ -92,7 +92,13 @@ export class TouchControls {
       !this.engine.onlineMenuOpen &&
       riding &&
       (this.stuck || (state === 'racing' && (missed || offCourse)));
-    this.root.querySelector<HTMLElement>('[data-touch-key="reset"]')!.hidden = !needsReset;
+    const reset = this.root.querySelector<HTMLElement>('[data-touch-key="reset"]')!;
+    reset.hidden = !needsReset;
+    // Keep the last reason while the button is away, so it never changes as it leaves.
+    const why = reset.querySelector('small');
+    if (needsReset && why)
+      why.textContent = missed ? 'Missed gate' : offCourse ? 'Off course' : 'Stuck';
+    this.root.style.setProperty('--charge', player.air.charge.toFixed(2));
     const driving =
       document.body.dataset.input === 'touch' &&
       mounted &&

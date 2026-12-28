@@ -7,6 +7,7 @@ import { loft, panel } from './modeling';
 import { finish, type Steps } from './steps';
 import { courseStyle } from './course-style';
 import { wallGeometry } from './dam';
+import { iceGeometry, iceMaterial } from './ice';
 import { islandGeometry } from './island-geometry';
 
 function quayGeometry(land: Landform) {
@@ -29,7 +30,9 @@ export const addTerrain = (parent: T.Group, track: Track) => finish(terrainSteps
 /** Course-owned outlines are also the visible bank edges. The lower ring forms the shore slope. */
 export function* terrainSteps(parent: T.Group, track: Track): Steps<T.Group[]> {
   const turbines: T.Group[] = [];
-  const concrete = courseStyle(track.id).docks === 'concrete';
+  const { docks } = courseStyle(track.id),
+    concrete = docks === 'concrete',
+    ice = docks === 'ice';
   for (const [index, land] of track.land.entries()) {
     yield;
     const radius = Math.min(
@@ -41,26 +44,30 @@ export function* terrainSteps(parent: T.Group, track: Track): Steps<T.Group[]> {
         );
       }),
     );
-    const geo = concrete
-      ? wallGeometry(land)
-      : land.kind === 'dock'
-        ? quayGeometry(land)
-        : islandGeometry(land, index);
+    const geo = ice
+      ? iceGeometry(land, index)
+      : concrete
+        ? wallGeometry(land)
+        : land.kind === 'dock'
+          ? quayGeometry(land)
+          : islandGeometry(land, index);
     const shore = new T.Mesh(
       geo,
-      new T.MeshStandardMaterial({
-        vertexColors: true,
-        flatShading: true,
-        roughness: 0.93,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1,
-        side: T.DoubleSide,
-      }),
+      ice
+        ? iceMaterial()
+        : new T.MeshStandardMaterial({
+            vertexColors: true,
+            flatShading: true,
+            roughness: 0.93,
+            polygonOffset: true,
+            polygonOffsetFactor: 1,
+            polygonOffsetUnits: 1,
+            side: T.DoubleSide,
+          }),
     );
     shore.name = `Terrain: ${land.name}`;
     parent.add(shore);
-    if (land.kind !== 'island') {
+    if (land.kind !== 'island' && !ice) {
       const wire = new T.LineSegments(
         new T.EdgesGeometry(geo, land.kind === 'rock' ? 54 : 1),
         new T.LineBasicMaterial({
@@ -159,7 +166,7 @@ export function* terrainSteps(parent: T.Group, track: Track): Steps<T.Group[]> {
         }
       }
     }
-    if (concrete) continue;
+    if (concrete || ice) continue;
     if (land.kind === 'dock' && land.name !== 'Inner basin cross-quay') {
       const long =
         land.outline.length === 4

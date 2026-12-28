@@ -116,6 +116,11 @@ export class SoundEffects {
     const near = Math.max(0, 1 - distance / 900);
     this.sample('thunder', 0.12 + 0.34 * near * near, 0.72 + 0.26 * near);
   }
+  /** The crack, the groan and the splash are one recording, in step with the falling ice. */
+  calving(distance: number) {
+    const near = Math.max(0, 1 - distance / 420);
+    this.sample('calving', 0.08 + 0.4 * near * near);
+  }
   /** Returns false while a recording is unavailable, so the caller can synthesize the cue. */
   private sample(name: SampleName, level: number, rate = 1) {
     const buffer = this.recordings?.get(name);

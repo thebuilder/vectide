@@ -6,7 +6,7 @@
 }
 .courses {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
 .courses ui-segmented-control-item {
@@ -14,7 +14,8 @@
   display: flex;
   align-items: flex-end;
   min-width: 0;
-  height: 112px;
+  width: 100%;
+  aspect-ratio: 3 / 2;
   padding: 12px;
   color: #f2fff9;
   text-align: left;
@@ -38,7 +39,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: var(--course-focus) 60%;
+  object-position: 50% 60%;
 }
 .course-photo {
   filter: brightness(0.82) saturate(0.9);
@@ -67,21 +68,17 @@
   font-weight: 900;
   line-height: 1.05;
 }
-.course-name small {
-  display: block;
-  margin-top: 6px;
-  color: #c9d8d2;
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 400;
-  /* The same height for a best lap in larger type, so the names stay in line. */
-  line-height: 16px;
-}
-.course-name small.is-best {
-  color: var(--course-accent);
+.course-best {
+  position: absolute;
+  top: 12px;
+  right: 12px;
   font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow:
+    0 0 3px #05090a,
+    0 1px 10px #05090a;
 }
 .course-line {
   position: absolute;
@@ -148,8 +145,9 @@
   padding: 4px 2px;
 }
 #race-setup .courses ui-segmented-control-item {
-  height: clamp(86px, 100vh - 468px, 212px);
-  padding: 18px;
+  /* Low windows keep START on screen, and the cards give way. */
+  max-height: max(86px, 100vh - 468px);
+  padding: 16px;
 }
 #race-setup .course-name {
   font-size: clamp(16px, 1.7vw, 24px);
@@ -174,67 +172,70 @@
     inset: 100% 0 -5px;
   }
 }
-/* Four cards side by side on a tablet leave little room for the names. */
+/* Five cards side by side on a tablet leave little room for the names. */
 @media (max-width: 900px) {
   #race-setup .courses ui-segmented-control-item {
     padding: 12px;
   }
+  #race-setup .course-line {
+    display: none;
+  }
 }
-/* Phones show two by two. */
+/* Phones show the course itself, so the cards shrink to a strip and one large name stands above. */
+#chosen-course {
+  display: none;
+}
 @media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
   .courses {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 6px;
   }
-  .courses ui-segmented-control-item {
-    height: 72px;
-    padding: 9px;
+  .courses ui-segmented-control-item,
+  #race-setup .courses ui-segmented-control-item {
+    /* A thumb still needs something to hit on the narrowest phones. */
+    min-height: 44px;
+    max-height: none;
+    padding: 0;
   }
-  .course-name {
-    font-size: 14px;
+  /* Still read out, since the picture alone says nothing to a screen reader. */
+  .courses :is(.course-name, .course-best) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
-  .course-name small {
-    margin-top: 4px;
-  }
-  #room-courses .course-line {
+  .courses :is(.course-line, .course-wire),
+  .courses .course-art::after {
     display: none;
   }
   #race-setup .courses {
     padding: 2px;
   }
-  #race-setup .courses ui-segmented-control-item {
-    height: auto;
-    min-height: 0;
-    padding: 10px;
+  #race-setup #chosen-course {
+    display: block;
+    margin: 0;
+    font-size: 34px;
+    letter-spacing: -0.03em;
+    text-shadow: 0 1px 12px #05090ab0;
+    pointer-events: none;
   }
-  #race-setup .course-name {
+  #chosen-course .course-best {
+    position: static;
+    display: block;
+    margin-top: 4px;
+    color: var(--course-accent);
     font-size: 16px;
-  }
-  #race-setup .course-line {
-    top: 10px;
-    left: 10px;
-    width: 28px;
-    height: 28px;
-  }
-}
-/* Tall phones give the spare height to the courses. */
-@media (max-width: 700px) {
-  #race-setup .courses {
-    flex: 1 1 128px;
-    min-height: 112px;
-    max-height: 340px;
+    font-style: normal;
+    letter-spacing: 0;
+    line-height: 20px;
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   #race-setup .courses {
     grid-area: courses;
   }
-}
-/* Low cards have no room for the route beside the name. */
-@media (max-width: 700px) and (max-height: 700px),
-  (max-height: 500px) and (orientation: landscape) {
-  #race-setup .course-line {
-    display: none;
+  #race-setup #chosen-course {
+    font-size: 28px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

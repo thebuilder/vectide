@@ -18,18 +18,16 @@ export function saveBest(course: string, mode: RecordMode, pickups: boolean, sec
   localStorage.setItem(bestKey(course, mode, pickups), String(seconds));
 }
 
-/** Course cards describe the water until there is a best lap to beat. */
+/** Writes the lap to beat on each course card, or nothing before the first one. */
 export function showBestLaps(picker: HTMLElement, mode: RecordMode, pickups: boolean) {
-  picker.querySelectorAll<HTMLElement>('.course-name small').forEach((line, i) => {
+  picker.querySelectorAll<HTMLElement>('.course-best').forEach((line, i) => {
     let best = Infinity;
     try {
       best = readBest(TRACKS[i].id, mode, pickups);
     } catch {
       // Without storage there is nothing to show.
     }
-    const known = Number.isFinite(best);
-    line.classList.toggle('is-best', known);
     // Laps take under a minute, and the narrowest cards have no room for a leading 00:.
-    line.textContent = known ? `Best ${formatTime(best).replace(/^00:/, '')}` : TRACKS[i].sea;
+    line.textContent = Number.isFinite(best) ? `Best ${formatTime(best).replace(/^00:/, '')}` : '';
   });
 }

@@ -11,7 +11,14 @@
   --panel: #0b1515;
   --void: #05090a;
   /* The left and right edge shared by every menu screen. */
-  --gutter: max(40px, calc((100vw - 1240px) / 2));
+  --gutter: max(
+    40px,
+    env(safe-area-inset-left),
+    env(safe-area-inset-right),
+    calc((100vw - 1240px) / 2)
+  );
+  /* Clears a notch when the game runs from the home screen. */
+  --notch: max(0px, calc(env(safe-area-inset-top) - 12px));
   color-scheme: dark;
 }
 * {
@@ -785,24 +792,6 @@ dialog dd {
   display: flex;
   gap: 8px;
 }
-#touch-controls [data-touch-key='flip'] {
-  height: 70px;
-  width: 72px;
-  background: #86faddd9;
-  color: #07171e;
-}
-#touch-controls [data-touch-key='brake'] {
-  height: 70px;
-  width: 64px;
-}
-#touch-controls [data-touch-key='reset'] {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 10px);
-  min-height: 44px;
-  width: 68px;
-  font-size: 12px;
-}
 body[data-input='touch'] .race-help {
   display: none;
 }
@@ -986,11 +975,6 @@ dialog {
 @media (max-width: 700px) {
   .checkpoint {
     transform: none;
-  }
-}
-@media (max-width: 360px) {
-  #touch-controls .touch-steer button {
-    width: 58px;
   }
 }
 

@@ -111,6 +111,39 @@ test('setup keeps the start action visible on a compact phone', async ({ page })
   expect(start!.y + start!.height).toBeLessThanOrEqual(panel!.y + panel!.height);
 });
 
+for (const size of [
+  { width: 360, height: 640 },
+  { width: 390, height: 844 },
+  { width: 667, height: 375 },
+  { width: 844, height: 390 },
+])
+  test(`the course stays in view above the ${size.width}px setup`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openGame(page);
+    await page.locator('#open-setup').click();
+    const name = page.locator('#chosen-course');
+    await expect(name).toContainText('PALM CIRCUIT');
+    await page.locator('#course [value="4"]').click();
+    await expect(name).toContainText('ICE FLOES');
+    const top = (await name.boundingBox())!.y;
+    expect(top / size.height).toBeGreaterThan(0.3);
+    // Nothing is cut off and nothing scrolls.
+    for (const id of ['#course [value="4"]', '#rider-color button', '#mode', '#start']) {
+      const box = (await page.locator(id).boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    }
+    await page.locator('#mode [value="cup"]').click();
+    await expect(name).toHaveText('Every course');
+    await page.locator('#rider-color button').click();
+    const grid = (await page.locator('#rider-color .color-grid').boundingBox())!;
+    expect(grid.x).toBeGreaterThanOrEqual(0);
+    expect(grid.y).toBeGreaterThanOrEqual(0);
+    expect(grid.x + grid.width).toBeLessThanOrEqual(size.width);
+  });
+
 test('the title carries the logo and the corner mark returns on desktop screens after it', async ({
   page,
 }) => {
@@ -171,12 +204,12 @@ test('course cards show the best lap for the chosen mode and pickups', async ({ 
   });
   await openGame(page);
   await page.locator('#open-setup').click();
-  const line = (course: number) => page.locator(`#course [value="${course}"] small`);
+  const line = (course: number) => page.locator(`#course [value="${course}"] .course-best`);
   await expect(line(1)).toHaveText('Best 39.583');
-  await expect(line(0)).toHaveText('Rolling waves');
+  await expect(line(0)).toBeEmpty();
   await page.locator('#mode [value="trial"]').click();
   await expect(line(1)).toHaveText('Best 41.200');
   await page.locator('#mode [value="race"]').click();
   await page.locator('#pickups-toggle').click();
-  await expect(line(1)).not.toHaveText(/Best/);
+  await expect(line(1)).toBeEmpty();
 });

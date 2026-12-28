@@ -51,7 +51,7 @@ export const rideHelp = `
       ${move('Tight carve', `<path d="M12 38C12 16 22 8 56 8" stroke-dasharray="4 4"/>${craft(18, 20, 32)}`, 'Lean forward while you steer. The bow bites and the turn gets tighter.')}
       ${move('Slipstream', `${craft(48, 20, 90)}<path d="M38 15H20m18 5H20m18 5H20" stroke-dasharray="7 3"/>${craft(10, 20, 90)}`, 'Follow close behind a rival. After a second their wake pulls you past top speed.')}
       ${move('Big air', `${SEA}<path d="M10 28C20 6 44 6 54 28" stroke-dasharray="4 4"/>${craft(32, 12, 90)}`, 'Lean back just before a crest or ramp to jump higher. Match the slope you land on.')}
-      ${move('Dive', `${SEA}<path d="M4 14C16 14 18 38 32 38S48 14 60 8" stroke-dasharray="4 4"/>${craft(56, 11, 62)}`, 'At speed, hold forward to push under. Mines and waves pass overhead. Let go to leap out, or pull back to jump higher.')}
+      ${move('Dive', `${SEA}<path d="M4 6C14 2 20 38 34 38S50 16 60 8" stroke-dasharray="4 4"/>${craft(56, 11, 62)}`, 'Lean forward as you come down from a real jump and hold it. You go under, below mines and waves. Let go to leap out, or pull back to jump higher.')}
       ${move('Flip and spin', `${SEA}<path d="M32 4a11 11 0 1 1-10 6m0 0-1-6m1 6 6-1"/>${craft(32, 15, 135)}`, 'Hold stunt, let go in the air, then lean to flip or steer to spin. Let go of the stick to level out.')}
       ${move('Landing boost', `${SEA}<path d="M4 6 22 24"/>${craft(32, 26, 90)}<path d="m46 20 6 6-6 6m8-12 6 6-6 6"/>`, 'Land a flip or full spin facing forward for a boost. More turns make it longer. Upside down throws you off.')}
     </ul>
