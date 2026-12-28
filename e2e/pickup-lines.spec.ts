@@ -23,6 +23,8 @@ test('collects all Storm rows on a rendered checkpoint-to-checkpoint lap', async
     const e = (window as any).__testEngine;
     // Use a solo lap with pickups enabled to measure collection without opponent/weapon interference.
     e.start('trial');
+    // The countdown takes three seconds, so the lap begins on the same swell as the unit test.
+    e.visualTime = -3;
     const pickupsPath = '/src/game/pickups.ts';
     const { Pickups } = await import(pickupsPath);
     e.items = new Pickups(e.track, true);
