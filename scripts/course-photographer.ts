@@ -61,7 +61,7 @@ const develop = (pen: CanvasRenderingContext2D) => pen.canvas.toDataURL('image/w
 
 /** Rides for a while without drawing, so the wake and the showpieces are where they belong. */
 function ride(engine: Studio, id: string) {
-  const { at, seconds } = COURSE_SHOTS[id],
+  const { at, seconds, gate = 0 } = COURSE_SHOTS[id],
     yaw = T.MathUtils.degToRad(at[2]);
   engine.selectTrack(TRACKS.findIndex((track) => track.id === id));
   engine.start('trial');
@@ -71,6 +71,7 @@ function ride(engine: Studio, id: string) {
     x: at[0],
     z: at[1],
     yaw,
+    nextGate: gate,
     vx: Math.sin(yaw) * 25,
     vz: Math.cos(yaw) * 25,
   });
