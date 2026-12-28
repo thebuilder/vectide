@@ -153,7 +153,7 @@ export function iceMaterial() {
 }
 
 /** Stores what the shader needs in the vertex color: height share, cleft depth and snow cover. */
-function paint(positions: number[], depths: number[], height: number, snow = 1) {
+export function paint(positions: number[], depths: number[], height: number, snow = 1) {
   const raw = new T.BufferGeometry();
   raw.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   // Gentle bends are round and real edges stay sharp.

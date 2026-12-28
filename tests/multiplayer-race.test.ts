@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { courseStyle } from '../src/game/course-style';
 import { aiInput, createRacer } from '../src/game/physics';
+import { FLYOVER } from '../src/game/flyover';
 import { TRACKS } from '../src/game/tracks';
 import { NetworkRace, interpolateRacer } from '../src/multiplayer/race';
 import {
@@ -122,7 +123,7 @@ describe('authoritative multiplayer simulation', () => {
     expect(new Set(host.racers.map((r) => r.color)).size).toBe(MAX_RACERS);
     expect(new Set(start.map((p) => p.join(','))).size).toBe(MAX_RACERS);
     host.running = true;
-    for (let i = 0; i < 360; i++) host.step(drive);
+    for (let i = 0; i < FLYOVER * 120 + 360; i++) host.step(drive);
     expect(host.racers.map((r) => [r.x, r.z])).toEqual(start);
     expect(host.time).toBe(0);
     host.step(drive);
@@ -133,7 +134,7 @@ describe('authoritative multiplayer simulation', () => {
     const host = new NetworkRace(TRACKS[0], members.slice(0, 2), 0, true);
     const guest = new NetworkRace(TRACKS[0], members.slice(0, 2), 1, false);
     host.running = true;
-    for (let i = 0; i < 360; i++) host.step(NEUTRAL);
+    for (let i = 0; i < FLYOVER * 120 + 360; i++) host.step(NEUTRAL);
     guest.receiveSnapshot(host.snapshot());
     let now = 0;
     const inputs: { at: number; commands: Command[] }[] = [];

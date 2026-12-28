@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Room } from '../src/multiplayer/room';
+import { FLYOVER } from '../src/game/flyover';
 import { NEUTRAL, ROOM_PREFIX, VERSION } from '../src/multiplayer/protocol';
 
 const mock = vi.hoisted(() => {
@@ -170,7 +171,7 @@ describe('room ownership and lifecycle', () => {
     expect(host.race).not.toBe(first);
     expect(host.phase).toBe('racing');
     expect(guest.race!.track.id).toBe('storm');
-    expect(guest.race!.countdown).toBe(3);
+    expect(guest.race!.countdown).toBe(FLYOVER + 3);
     expect(guest.race!.player.laps).toEqual([]);
     expect(guest.race!.player.finished).toBe(false);
     expect(mock.peers.size).toBe(2);
@@ -229,7 +230,7 @@ describe('room ownership and lifecycle', () => {
     expect(host.practice).toBeUndefined();
     expect(guest.practice).toBeUndefined();
     expect(guest.race!.track.id).toBe('storm');
-    expect(guest.race!.countdown).toBe(3);
+    expect(guest.race!.countdown).toBe(FLYOVER + 3);
     expect(guest.race!.player.passed).toBe(0);
     guest.setRiding(false);
     await settle();
@@ -343,7 +344,7 @@ describe('room ownership and lifecycle', () => {
     expect(host.phase).toBe('loading');
     expect(host.race!.running).toBe(false);
     host.race!.step(NEUTRAL);
-    expect(host.race!.tick).toBe(0);
+    expect(host.race!.tick).toBe(-FLYOVER * 120);
     await vi.advanceTimersByTimeAsync(16000);
     expect(host.phase).toBe('idle');
     expect(ended).toHaveBeenCalledWith('A racer did not finish loading. Create a new room.');

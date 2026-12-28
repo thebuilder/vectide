@@ -2,6 +2,7 @@ import { bindVolume, volumeSlider } from './volume-slider';
 import { courseVersion, readBest, saveBest, showBestLaps } from './records';
 import { finishingOrder, formatTime, ordinal, setupResults } from './results';
 import { Championship } from './championship';
+import { CourseIntro } from './course-intro';
 import { StuntHud } from './stunt-hud';
 import './stunt-hud.css';
 import { ThreatHud } from './threat-hud';
@@ -102,6 +103,7 @@ app.innerHTML = `
 <div id="threat" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="m4 15 8-8 8 8"/></svg></div>
 <div id="stunt-announcement" class="sr-only" role="status" aria-atomic="true"></div>
 <div id="lap-split" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="course-intro" hidden><svg viewBox="-6 -6 212 172" fill="none" aria-hidden="true"><path id="course-intro-map" pathLength="1"/></svg><p id="course-intro-round"></p><h2 id="course-intro-name"></h2><p id="course-intro-laps"></p><p id="course-intro-skip" data-keyboard="Any key to skip" data-touch="Tap to skip" data-gamepad="Any button to skip">Any key to skip</p></div>
 <div id="countdown" hidden aria-live="polite"></div>
 <p id="start-tip" hidden data-keyboard="Press W on GO for a faster start" data-touch="Hold BRAKE and let go on GO for a faster start" data-gamepad="Press RT on GO for a faster start">Press W on GO for a faster start</p>
 <dialog id="pause-dialog"><h2 id="pause-title">Paused</h2><p id="pause-note"></p><div class="pause-volume">${volumeSlider('sounds-volume', 'Sounds')}${volumeSlider('music-volume', 'Music')}</div><button autofocus id="resume" class="primary">RESUME <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button><button id="restart" class="secondary">RESTART RACE</button><button id="exit" class="quiet">BACK TO COURSES</button><button id="pause-help" class="quiet">CONTROLS</button></dialog>
@@ -179,6 +181,7 @@ const pickupHud = new PickupHud(
 const checkpointGuide = new CheckpointGuide($('checkpoint'));
 engine.onFrame = (now) => {
   controls.poll(now);
+  courseIntro.update();
   threatHud.update(engine.threat);
   schoolCard.update(engine.school, ['countdown', 'racing'].includes(engine.state));
   if (engine.school?.complete && ['countdown', 'racing'].includes(engine.state)) {
@@ -293,10 +296,11 @@ function leaveSchool() {
   document.body.classList.remove('schooling');
   $('restart').textContent = 'RESTART RACE';
 }
-function start() {
+function start(flyover = true) {
   showRace();
   engine.ghost = mode === 'trial' ? readGhost() : undefined;
-  engine.start(mode === 'trial' ? 'trial' : 'race');
+  engine.start(mode === 'trial' ? 'trial' : 'race', flyover);
+  if (flyover) courseIntro.show(engine.track, cup);
 }
 /** Each cup race loads its own course. */
 function startRound() {
@@ -305,7 +309,8 @@ function startRound() {
   start();
 }
 function again() {
-  if (!cup || engine.network) return start();
+  // Straight back to the grid. They have only just seen the course.
+  if (!cup || engine.network) return start(false);
   if (cup.round < cup.rounds) {
     const s = engine.snapshot(),
       decided = cup.final;
@@ -346,7 +351,7 @@ $('start').onclick = () => {
   else start();
 };
 $('restart').onclick = () => {
-  if (!engine.school) return start();
+  if (!engine.school) return start(false);
   engine.pause();
   engine.school.skip();
 };
@@ -510,7 +515,8 @@ engine.onUpdate = (s) => {
           : 'MISSED GATE · TURN BACK OR PRESS R'
       : '';
   const go = s.state === 'racing' && s.time < 0.75;
-  $('countdown').hidden = s.state !== 'countdown' && !go;
+  // Online the number waits for three, even when the rider is already on the grid.
+  $('countdown').hidden = !(s.state === 'countdown' && s.countdown <= 3) && !go;
   $('countdown').textContent = go ? 'GO!' : String(Math.max(1, Math.ceil(s.countdown)));
   $('countdown').classList.toggle('go', go);
   $('start-tip').hidden = s.state !== 'countdown' || !!settings.startLearned;
@@ -522,6 +528,7 @@ engine.onUpdate = (s) => {
   $('race-help').classList.toggle('done', s.time > HELP_SECONDS);
   drawMap(s);
 };
+const courseIntro = new CourseIntro(engine);
 engine.onFinish = (s) => {
   engine.audio.finish();
   const best = Math.min(...s.player.laps),
@@ -580,6 +587,7 @@ const multiplayer = setupMultiplayer(
   (race) => {
     showRace();
     engine.startNetwork(race);
+    courseIntro.show(engine.track);
   },
   () => menu('home'),
   () => {

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { FLYOVER } from '../src/game/flyover';
 import { NetworkRace } from '../src/multiplayer/race';
 import {
   aiInput,
@@ -139,7 +140,8 @@ it('puts the column in the same place for the host and its riders', () => {
   host.running = client.running = true;
   const neutral = { throttle: 0, steer: 0, brake: 0, lean: 0 };
   let top = 0;
-  for (let tick = 0; tick < 960; tick++) {
+  for (let tick = -FLYOVER * 120; tick < 960; tick++) {
+    if (tick === 0) expect(host.spout.state[0]).toBe(0);
     if (tick === 420) {
       const r = host.racers[1];
       Object.assign(r, approach(host.spout, 0.5, 28), { id: 1, name: r.name, color: r.color });

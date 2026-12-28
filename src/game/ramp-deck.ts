@@ -2,19 +2,14 @@ import * as T from 'three';
 import type { Ramp } from './tracks';
 
 /** Paint the sloping deck. The rigid wedge underneath owns contact and collision. */
-/** Ramps that lead to a hidden way through are a bare slab in this color, without markings. */
-export function createRampDeck(ramp: Ramp, slab?: T.ColorRepresentation) {
+export function createRampDeck(ramp: Ramp) {
   const { width, length, height } = ramp;
   const deck = new T.Mesh(
     new T.PlaneGeometry(width, Math.hypot(length, height)),
     new T.ShaderMaterial({
       // Render after the ocean so submerged markings disappear under each wave.
       transparent: true,
-      uniforms: {
-        time: { value: 0 },
-        plain: { value: slab === undefined ? 0 : 1 },
-        slab: { value: new T.Color(slab ?? 0) },
-      },
+      uniforms: { time: { value: 0 } },
       vertexShader: `
         varying vec2 vUv;
         void main(){
@@ -23,8 +18,7 @@ export function createRampDeck(ramp: Ramp, slab?: T.ColorRepresentation) {
         }`,
       fragmentShader: `
         varying vec2 vUv;
-        uniform float time, plain;
-        uniform vec3 slab;
+        uniform float time;
         float stripe(float p, float width) {
           float aa = max(fwidth(p),.001);
           return 1.-smoothstep(width-aa,width+aa,abs(fract(p)-.5));
@@ -45,11 +39,7 @@ export function createRampDeck(ramp: Ramp, slab?: T.ColorRepresentation) {
           color += vec3(1.,.34,.045)*(rail*1.8+edge*hatching*.85+chevrons*(.48+1.5*sweep));
           color += vec3(.38,.09,.015)*(pow(x,8.)+.22*sweep);
           color += vec3(2.,1.1,.42)*smoothstep(.979,.984,y);
-          // Bare: a little paler toward the lip, and wet along the edges.
-          vec3 bare = slab*(.62+.3*y+.1*sin(vUv.x*23.+sin(vUv.y*9.)*2.)*sin(vUv.y*17.));
-          bare *= 1.-.3*smoothstep(.86,1.,x);
-          bare += slab*.9*smoothstep(.972,.984,y);
-          gl_FragColor = vec4(mix(color,bare,plain),1.);
+          gl_FragColor = vec4(color,1.);
         }`,
     }),
   );

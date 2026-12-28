@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { FLYOVER } from '../src/game/flyover';
 import { launch, launchStrength, LaunchTimer, rivalLaunch } from '../src/game/launch';
 import { createRacer, stepRacer } from '../src/game/physics';
 import { TRACKS } from '../src/game/tracks';
@@ -89,7 +90,7 @@ it('times a guest on their own clock, however late their input arrives', () => {
     mail.push({ at: now + delay, send: () => guest.receiveSnapshot(state) });
   host.running = true;
   let boosted = 0;
-  for (; now < 720; now++) {
+  for (; now < FLYOVER * 120 + 720; now++) {
     for (const item of mail.filter((m) => m.at === now)) item.send();
     host.step(host.tick < 360 ? NEUTRAL : go);
     guest.step(guest.tick < 358 ? NEUTRAL : go);

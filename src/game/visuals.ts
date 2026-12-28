@@ -12,7 +12,7 @@ import {
   updateHullContacts,
   updateWaterPulses,
 } from './water-material';
-import type { Point, Track } from './tracks';
+import type { Point, Ramp, Track } from './tracks';
 import { type Racer } from './physics';
 
 import { box, dark, glowing, outlined } from './geometry';
@@ -24,6 +24,7 @@ import { createLightDragon } from './light-dragon';
 import { createLightning } from './lightning';
 import { SPOUT_START } from './spout';
 import { createWaterspout } from './waterspout';
+import { bareRamp } from './bare-ramp';
 import { createRampDeck } from './ramp-deck';
 import { createSky } from './sky';
 import { createMusicVisuals } from './music-visuals';
@@ -59,6 +60,8 @@ export interface World {
     music?: MusicSpectrum,
     racers?: readonly Racer[],
     spoutAt?: Point,
+    /** Where the detailed sea is needed, when the camera is away from the player. */
+    eye?: Point,
   ) => void;
   dispose: () => void;
 }
@@ -188,11 +191,15 @@ export function* worldSteps(track: Track): Steps<World> {
     group.add(gate);
     yield;
   }
-  const decks = track.ramps.map((r) => {
-    const hidden = track.sluices?.some(
-        (s) => Math.hypot(r.x - s.x, r.z - s.z) < 70 && r.tx * s.tx + r.tz * s.tz > 0.9,
-      ),
-      slab = hidden ? (courseStyle(track.id).docks === 'ice' ? 0x4b8299 : 0x5a544c) : undefined;
+  const leadsUnder = (r: Ramp) =>
+    track.sluices?.some(
+      (s) => Math.hypot(r.x - s.x, r.z - s.z) < 70 && r.tx * s.tx + r.tz * s.tz > 0.9,
+    );
+  const decks = track.ramps.flatMap((r) => {
+    if (leadsUnder(r)) {
+      ramps.add(bareRamp(r, courseStyle(track.id).docks === 'ice'));
+      return [];
+    }
     const geo = new T.BufferGeometry();
     const w = r.width / 2,
       l = r.length / 2,
@@ -211,13 +218,13 @@ export function* worldSteps(track: Track): Steps<World> {
     geo.computeVertexNormals();
     const ramp = outlined(
       geo,
-      slab ?? 0xffbc57,
-      new T.MeshStandardMaterial({ color: slab ?? 0x382934, side: T.DoubleSide, roughness: 0.6 }),
+      0xffbc57,
+      new T.MeshStandardMaterial({ color: 0x382934, side: T.DoubleSide, roughness: 0.6 }),
     );
     ramp.rotation.y = Math.atan2(r.tx, r.tz);
     ramp.position.set(r.x, r.baseHeight, r.z);
     ramps.add(ramp);
-    const deck = createRampDeck(r, slab);
+    const deck = createRampDeck(r);
     ramp.add(deck);
     return deck;
   });
@@ -407,6 +414,7 @@ export function* worldSteps(track: Track): Steps<World> {
       music,
       racers = [player],
       spoutAt = SPOUT_START,
+      eye = player,
     ) {
       musicWater.update(t, music, !reducedMotion);
       updateWaterPulses(waterMaterial, surface, t);
@@ -442,8 +450,8 @@ export function* worldSteps(track: Track): Steps<World> {
       }
       spout?.update(t, spoutAt, flash, reducedMotion);
       waterMaterial.uniforms.uTime.value = t;
-      water.position.x = Math.floor(player.x / CELL) * CELL;
-      water.position.z = Math.floor(player.z / CELL) * CELL;
+      water.position.x = Math.floor(eye.x / CELL) * CELL;
+      water.position.z = Math.floor(eye.z / CELL) * CELL;
       gates.forEach((g, i) => {
         if (g.visible) floats[i].update(t, surface, racers, reducedMotion);
         const active = g.visible && i === player.nextGate;
