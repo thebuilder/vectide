@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 import { openGame } from './open';
 
 test('directions follow menu rows instead of jumping diagonally', async ({ page }) => {
+  // What is straight below a card depends on the width.
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openGame(page);
   await page.locator('#open-setup').click();

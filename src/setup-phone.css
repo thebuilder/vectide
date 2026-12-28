@@ -1,3 +1,16 @@
+/* Upright tablets keep the modes and START side by side. */
+@media (max-width: 900px) {
+  #race-setup .mode-switch ui-segmented-control-item {
+    min-width: 0;
+    padding-inline: 14px;
+    white-space: nowrap;
+  }
+  #race-setup #start {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+  }
+}
 /* Race setup on phones. Everything fits on one screen, upright or sideways, so nothing scrolls. */
 @media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
   body:has(#race-setup.is-active) .menu-footer {

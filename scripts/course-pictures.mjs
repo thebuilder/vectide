@@ -61,7 +61,7 @@ try {
     return page;
   };
   // Drawn at twice the size, then scaled down for smooth edges.
-  const studio = { viewport: { width: 1280, height: 800 } };
+  const studio = { viewport: { width: 1296, height: 864 } };
 
   let page = await open(studio);
   const courses = await page.evaluate(() =>

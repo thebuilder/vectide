@@ -455,7 +455,9 @@ export class Engine {
   private craftShift = 0;
   private frameMenu(dt: number) {
     const roomy = innerWidth >= 1000 && innerHeight >= 640,
-      upright = this.camera.aspect < 1;
+      upright = this.camera.aspect < 1,
+      // The panel covers more of a short phone, so the rider moves further up.
+      raise = innerWidth > 700 ? 0.08 : 0.08 + clamp(this.camera.aspect - 0.46, 0, 0.1) * 0.9;
     const target = Number(this.showCraft && (roomy || upright));
     this.craftShift += this.reducedMotion.matches
       ? target - this.craftShift
@@ -468,7 +470,7 @@ export class Engine {
       innerWidth,
       innerHeight,
       innerWidth * (upright ? 0 : 0.2) * this.craftShift,
-      innerHeight * (upright ? 0.08 : -0.28) * this.craftShift,
+      innerHeight * (upright ? raise : -0.28) * this.craftShift,
       innerWidth,
       innerHeight,
     );

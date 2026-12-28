@@ -31,7 +31,7 @@ test('any key passes the title and starts sound', async ({ page }) => {
     .poll(() => page.evaluate(() => (window as any).__testEngine.audio.status.samples), {
       timeout: 15000,
     })
-    .toBe(13);
+    .toBe(14);
 });
 
 test('Enter on the title does not also press the menu button behind it', async ({ page }) => {

@@ -9,8 +9,9 @@ import { COURSE_SHOTS } from './course-shots';
 
 /** Runs in the page of the game. `course-pictures.mjs` calls it. */
 
-const WIDTH = 640,
-  HEIGHT = 400,
+/** The same shape as a card, so nothing is cut off. */
+const WIDTH = 648,
+  HEIGHT = 432,
   /** Behind the outlines, the same as the card itself. */
   GROUND = '#061219';
 

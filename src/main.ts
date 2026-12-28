@@ -212,7 +212,11 @@ function nameChosenCourse() {
     card = $('course').querySelectorAll<HTMLElement>('ui-segmented-control-item')[selectedTrack];
   name.style.setProperty('--course-accent', TRACKS[selectedTrack].accent);
   if (mode === 'cup') name.textContent = 'Every course';
-  else name.replaceChildren(...card.querySelector('.course-name')!.cloneNode(true).childNodes);
+  else
+    name.replaceChildren(
+      TRACKS[selectedTrack].name,
+      card.querySelector('.course-best')!.cloneNode(true),
+    );
 }
 /** Cup rounds are races, so they share those records. */
 function showBests() {

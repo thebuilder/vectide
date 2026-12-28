@@ -42,7 +42,6 @@ export const SCHOOL: Track = {
   name: 'RIDING SCHOOL',
   subtitle: '',
   description: '',
-  sea: 'Calm water',
   accent: '#86fadd',
   sky: '#080a20',
   horizon: '#812b48',

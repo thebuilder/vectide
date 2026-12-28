@@ -81,12 +81,12 @@ Done with Spillway:
 1. Light, scenery, music, pickup rows and the record version of each course sit in one record in `src/game/course-style.ts`. Its map is in `course-layout.ts`.
 2. Courses over 1066 m get a route point every 1.11 m, so rivals look the same distance ahead on all of them.
 3. The multiplayer packet accepts the pickup counts of the courses that exist.
-4. The course picker shows five cards in a row, and two by two on phones, with the last one as wide as both.
+4. The course picker shows five cards in a row. Phones show them as a strip of small pictures below an open view of the course.
 
 Still to do:
 
 1. Laps per race are fixed at three. Estuary Run needs two.
-2. Six cards need two rows on desktop, and smaller ones on phones.
+2. Six cards need two rows on desktop. The strip on phones still has room.
 
 ## Order
 

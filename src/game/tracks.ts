@@ -37,7 +37,6 @@ export interface Track {
   name: string;
   subtitle: string;
   description: string;
-  sea: string;
   accent: string;
   sky: string;
   horizon: string;
@@ -64,7 +63,6 @@ const definitions = [
     subtitle: 'The golden hour',
     description:
       'Carve around palm islands, ride the reef swell, and link two jumps above a sheltered lagoon.',
-    sea: 'Rolling waves',
     accent: '#86fadd',
     sky: '#080a20',
     horizon: '#812b48',
@@ -77,7 +75,6 @@ const definitions = [
     subtitle: 'Between the iron giants',
     description:
       'Thread the docks, cross the harbor swell, and carve through sheltered basins beneath violet city lights.',
-    sea: 'Short chop',
     accent: '#b890ff',
     sky: '#07081d',
     horizon: '#402465',
@@ -90,7 +87,6 @@ const definitions = [
     subtitle: 'Out past the breakwater',
     description:
       'Run counterclockwise through the west wave train, weave across open water, and sweep home through heavy swell.',
-    sea: 'Storm swell',
     accent: '#ffbc57',
     sky: '#080f20',
     horizon: '#344c67',
@@ -103,7 +99,6 @@ const definitions = [
     subtitle: 'Under the big dam',
     description:
       'Three jumps, each longer than the last, straight at a floodlit dam. Then through the boil below the turbines, and home around the wall or under it.',
-    sea: 'Boiling pool',
     accent: '#5cc4ff',
     sky: '#05080f',
     horizon: '#4d3021',
@@ -116,7 +111,6 @@ const definitions = [
     subtitle: 'At the foot of the glacier',
     description:
       'Three hairpins between flat floes, close enough to the glacier to ride the waves of falling ice. Then out over a slow, heavy swell.',
-    sea: 'Long swell',
     accent: '#7dffb0',
     sky: '#030a16',
     horizon: '#12384a',

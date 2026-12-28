@@ -14,7 +14,8 @@
   display: flex;
   align-items: flex-end;
   min-width: 0;
-  height: 112px;
+  width: 100%;
+  aspect-ratio: 3 / 2;
   padding: 12px;
   color: #f2fff9;
   text-align: left;
@@ -38,7 +39,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: var(--course-focus) 60%;
+  object-position: 50% 60%;
 }
 .course-photo {
   filter: brightness(0.82) saturate(0.9);
@@ -67,21 +68,17 @@
   font-weight: 900;
   line-height: 1.05;
 }
-.course-name small {
-  display: block;
-  margin-top: 6px;
-  color: #c9d8d2;
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 400;
-  /* The same height for a best lap in larger type, so the names stay in line. */
-  line-height: 16px;
-}
-.course-name small.is-best {
-  color: var(--course-accent);
+.course-best {
+  position: absolute;
+  top: 12px;
+  right: 12px;
   font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow:
+    0 0 3px #05090a,
+    0 1px 10px #05090a;
 }
 .course-line {
   position: absolute;
@@ -148,8 +145,9 @@
   padding: 4px 2px;
 }
 #race-setup .courses ui-segmented-control-item {
-  height: clamp(86px, 100vh - 468px, 212px);
-  padding: 18px;
+  /* Low windows keep START on screen, and the cards give way. */
+  max-height: max(86px, 100vh - 468px);
+  padding: 16px;
 }
 #race-setup .course-name {
   font-size: clamp(16px, 1.7vw, 24px);
@@ -179,6 +177,9 @@
   #race-setup .courses ui-segmented-control-item {
     padding: 12px;
   }
+  #race-setup .course-line {
+    display: none;
+  }
 }
 /* Phones show the course itself, so the cards shrink to a strip and one large name stands above. */
 #chosen-course {
@@ -190,11 +191,13 @@
   }
   .courses ui-segmented-control-item,
   #race-setup .courses ui-segmented-control-item {
-    height: 54px;
+    /* A thumb still needs something to hit on the narrowest phones. */
+    min-height: 44px;
+    max-height: none;
     padding: 0;
   }
   /* Still read out, since the picture alone says nothing to a screen reader. */
-  .courses .course-name {
+  .courses :is(.course-name, .course-best) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -216,15 +219,15 @@
     text-shadow: 0 1px 12px #05090ab0;
     pointer-events: none;
   }
-  #chosen-course small {
-    margin-top: 2px;
-    color: #f2fff9;
-    font-size: 14px;
+  #chosen-course .course-best {
+    position: static;
+    display: block;
+    margin-top: 4px;
+    color: var(--course-accent);
+    font-size: 16px;
+    font-style: normal;
     letter-spacing: 0;
     line-height: 20px;
-  }
-  #chosen-course small.is-best {
-    color: var(--course-accent);
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {

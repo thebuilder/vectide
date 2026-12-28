@@ -204,12 +204,12 @@ test('course cards show the best lap for the chosen mode and pickups', async ({ 
   });
   await openGame(page);
   await page.locator('#open-setup').click();
-  const line = (course: number) => page.locator(`#course [value="${course}"] small`);
+  const line = (course: number) => page.locator(`#course [value="${course}"] .course-best`);
   await expect(line(1)).toHaveText('Best 39.583');
-  await expect(line(0)).toHaveText('Rolling waves');
+  await expect(line(0)).toBeEmpty();
   await page.locator('#mode [value="trial"]').click();
   await expect(line(1)).toHaveText('Best 41.200');
   await page.locator('#mode [value="race"]').click();
   await page.locator('#pickups-toggle').click();
-  await expect(line(1)).not.toHaveText(/Best/);
+  await expect(line(1)).toBeEmpty();
 });
