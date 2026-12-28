@@ -44,13 +44,8 @@ export class SoundEffects {
     this.note(120, 48, 0.2, 0.07 * strength);
     this.rush(2600, 700, 0.5, 0.2 * strength, 0.008);
   }
-  /** The kick when the jet lights. The roar that follows lasts as long as the boost. */
-  private ignite(volume: number) {
-    this.note(150, 42, 0.3, volume);
-  }
   /** Boost paid out by a landed trick. Pitch rises with its length. */
   stunt(seconds: number) {
-    this.ignite(0.05);
     if (!this.sample('boost', 0.3, 1.04 + seconds * 0.06))
       this.rush(500, 1500 + seconds * 500, 0.3 + seconds * 0.12, 0.16);
     this.note(392, 392 * (1.25 + seconds * 0.2), 0.2, 0.05, 0.02, 'triangle');
@@ -72,13 +67,11 @@ export class SoundEffects {
         this.note(170, 55, 0.3, 0.09);
         break;
       case 4:
-        this.ignite(0.06);
         if (this.sample('boost', 0.36, 1.06)) break;
         this.rush(350, 1900, 0.5, 0.23);
         this.note(120, 340, 0.28, 0.055);
         break;
       case 5:
-        this.ignite(0.08);
         if (this.sample('boost', 0.42, 0.9)) break;
         this.rush(220, 1400, 0.65, 0.26);
         this.note(95, 220, 0.4, 0.065);

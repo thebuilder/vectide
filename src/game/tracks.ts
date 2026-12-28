@@ -100,7 +100,7 @@ const definitions = [
     name: 'SPILLWAY',
     subtitle: 'Under the big dam',
     description:
-      'Three jumps, each longer than the last, straight at a floodlit dam. Then through the boil below the turbines, and home around the wall or under it.',
+      'Three jumps, each longer than the last, straight at a floodlit dam. Then through the boil below the turbines, and home around the training wall.',
     accent: '#5cc4ff',
     sky: '#05080f',
     horizon: '#4d3021',

@@ -73,6 +73,15 @@ button:hover {
   height: 100%;
   display: block;
 }
+/* From the home screen, iOS can report a viewport that is short by the height of the status bar.
+   That left a black strip below the sea. The large viewport still has the full height. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    #ocean {
+      height: max(100%, 100lvh);
+    }
+  }
+}
 .masthead {
   position: fixed;
   z-index: 5;

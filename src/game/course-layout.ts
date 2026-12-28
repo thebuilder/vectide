@@ -22,7 +22,7 @@ export interface CourseTurnSign {
   width?: number;
   height?: number;
 }
-/** Something solid across an opening, down to just below the surface: a steel gate or a floe. */
+/** Something solid across an opening, down to just below the surface: like a floe. */
 export interface Sluice extends Point {
   /** The way through. It works from both sides. */
   tx: number;
@@ -117,7 +117,6 @@ const kicker = ({ x, z, tx, tz, thickness }: Sluice): number[] => {
   const back = thickness / 2 + 47;
   return [x - tx * back, z - tz * back, tx, tz, 22, 4.5, 11, -2.6];
 };
-const SLUICE: Sluice = { x: 75, z: 106, tx: -1, tz: 0, width: 16, thickness: 5, height: 9 };
 /** Lined up on the start gate, past the end of the floe that everyone else rides around. */
 const TUNNEL: Sluice = {
   x: 60,
@@ -450,8 +449,7 @@ export const COURSE_LAYOUTS = {
       { name: 'Reservoir turn', at: [75, -458], width: 56 },
       { name: 'Turbine pool', at: [182, -210], width: 56 },
       { name: 'Outflow', at: [150, -20], width: 46 },
-      // Wide enough for both ways home: over the jump and under the sluice, or around the wall.
-      { name: 'Powerhouse turn', at: [102, 139], width: 80, facing: [-1, 0] },
+      { name: 'Powerhouse turn', at: [98, 148], width: 56 },
       { name: 'Home wall', at: [3, 74], width: 46 },
     ],
     route: [
@@ -479,8 +477,7 @@ export const COURSE_LAYOUTS = {
     ],
     land: [
       dock('Centre wall', 75, -42.5, 60, 125, 5),
-      dock('Training wall north', 75, 59, 10, 78, 5),
-      dock('Training wall south', 75, 125, 10, 22, 5),
+      dock('Training wall', 75, 78, 10, 116, 5),
       dock('Turbine hall', 85, -270, 70, 170, 8),
       dock('Spill wall', 75, -391, 12, 74, 6),
       dock('West wall', -55, -154, 30, 612, 9),
@@ -488,12 +485,15 @@ export const COURSE_LAYOUTS = {
       dock('Dam', 75, -515, 360, 30, 34),
       dock('Powerhouse', 75, 208, 300, 30, 9),
     ],
-    sluices: [SLUICE],
     zones: [
       zone('Steps', 0, -160, 0, -1, 420, 60, 0.92, 0),
       zone('Turbine pool', 178, -215, 0, 1, 150, 80, 0.1, 2.3),
       zone('Outflow', 150, -20, 0, 1, 150, 60, 0.9, 0),
       zone('Reservoir', 75, -430, 1, 0, 180, 70, 0.6, 0.4),
+      // Three short trains at angles to each other, so the water heaves in lumps and not in rows.
+      zone('Falls', 75, -492, 0, 1, 144, 330, 0, 0.76, 15.5, 6.2),
+      zone('Falls, eastward', 75, -492, 0.83, 0.56, 330, 124, 0, 0.48, 13, 5.1),
+      zone('Falls, westward', 75, -492, -0.74, 0.67, 330, 124, 0, 0.42, 17, 5.6),
       zone('Tailrace', 75, 110, 1, 0, 230, 150, 0.85, 0),
     ],
     // Slope sets the airtime: 1.1 s, 1.7 s and 2.1 s on the way up, then one more on the way back.
@@ -502,7 +502,6 @@ export const COURSE_LAYOUTS = {
       [0, -150, 0, -1, 20, 6, 12],
       [0, -252, 0, -1, 18, 7.7, 12],
       [150, -62, 0, 1, 20, 7, 12],
-      kicker(SLUICE),
     ],
   },
   floes: {

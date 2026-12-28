@@ -3,7 +3,9 @@ import { CALVED, CALVING, calvingAt, calvingWave } from '../src/game/calving';
 import { blockPose, iceGeometry, iceTop } from '../src/game/ice';
 import { iceBlocks } from '../src/game/ice-blocks';
 import { aiInput, createRacer, stepRacer, updateProgress } from '../src/game/physics';
-import { Pickups } from '../src/game/pickups';
+import { Pickups, type ItemEffect } from '../src/game/pickups';
+import { polygonContact } from '../src/game/hull-contact';
+import { sluiceOutline } from '../src/game/sluice';
 import { nearestOnLeg, nearestPoint, TRACKS } from '../src/game/tracks';
 import { waterHeight } from '../src/game/water';
 import { pulseHeight } from '../src/game/water-pulses';
@@ -43,6 +45,30 @@ describe('Ice Floes', () => {
         expect(r.recovery.crashes).toBe(0);
       }
     }
+  });
+
+  it('leaves no gap between the ice bridge and the floes it rests on', () => {
+    const outline = sluiceOutline({ ...tunnel, width: tunnel.width + 0.2 });
+    const touching = track.land.filter((land) => polygonContact(outline, land.outline));
+    expect(touching.map((land) => land.name).sort()).toEqual(['Home floe', 'Home floe east']);
+  });
+
+  it('stops torpedoes at the ice bridge', () => {
+    const items = new Pickups(track, true);
+    const effect: ItemEffect = {
+      id: 1,
+      kind: 1,
+      owner: 0,
+      x: tunnel.x - tunnel.tx * 16,
+      z: tunnel.z - tunnel.tz * 16,
+      yaw: Math.atan2(tunnel.tx, tunnel.tz),
+      age: 0,
+      hit: 0,
+    };
+    items.state.effects.push(effect);
+    items.step(0.7, 0.7, []);
+    expect(effect.kind).toBe(4);
+    expect((effect.x - tunnel.x) * tunnel.tx + (effect.z - tunnel.z) * tunnel.tz).toBeLessThan(0);
   });
 
   it('keeps rivals on their own lane between the floes, where two lanes run side by side', () => {
