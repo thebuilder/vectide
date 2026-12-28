@@ -285,6 +285,38 @@ describe('room ownership and lifecycle', () => {
     expect(ended).not.toHaveBeenCalled();
   });
 
+  it('calls the host once more when the first call gets no answer', async () => {
+    const host = room(),
+      guest = room(),
+      ended = vi.fn();
+    await host.open(true, 'HOST');
+    await settle();
+    const peer = mock.peers.get(`${ROOM_PREFIX}${host.code}`)!,
+      emit = peer.emit.bind(peer);
+    // The host sees the call but its handshake fails, so neither side opens.
+    let calls = 0;
+    peer.emit = (event, value) => {
+      const channel = value as (typeof peer.channels)[number];
+      if (event === 'connection' && calls++ === 0) {
+        channel.open = channel.pair!.open = false;
+        channel.emit = channel.pair!.emit = () => {};
+      }
+      emit(event, value);
+    };
+    guest.onEnd = ended;
+    await guest.open(false, 'GUEST', host.code);
+    await settle();
+    expect(guest.phase).toBe('connecting');
+    for (let i = 0; i < 8; i++) {
+      vi.advanceTimersByTime(1000);
+      await settle();
+    }
+    expect(calls).toBe(2);
+    expect(guest.phase).toBe('lobby');
+    expect(host.members.map((m) => m.name)).toEqual(['HOST', 'GUEST']);
+    expect(ended).not.toHaveBeenCalled();
+  });
+
   it('ends free ride if the host simulation stalls while signaling stays alive', async () => {
     const { host, guest } = await pair();
     guest.setRiding(true);
