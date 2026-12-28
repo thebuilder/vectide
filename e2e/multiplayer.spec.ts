@@ -31,6 +31,8 @@ async function openOnline(page: Page, action = 'HOST ONLINE') {
   await page.getByRole('button', { name: action, exact: true }).click();
 }
 
+/** A race online opens with the flyover and the countdown, ten seconds together. */
+const RACE_START = { timeout: 30_000 };
 test('two rendered racers join, sync course and countdown, drive, open menu and leave', async ({
   browser,
 }) => {
@@ -77,7 +79,7 @@ test('two rendered racers join, sync course and countdown, drive, open menu and 
     await host.getByRole('button', { name: 'START RACE', exact: true }).click();
     await expect(host.locator('#hud')).toBeVisible();
     await expect(guest.locator('#hud')).toBeVisible();
-    await expect.poll(async () => (await state(guest)).state).toBe('racing');
+    await expect.poll(async () => (await state(guest)).state, RACE_START).toBe('racing');
     expect((await state(host)).racers).toHaveLength(2);
     expect((await state(guest)).player.id).toBe(1);
     expect((await state(guest)).track.id).toBe('harbor');
@@ -168,7 +170,7 @@ test('twelve real WebRTC clients race, reject a thirteenth and late joins, and d
     await expect
       .poll(() => Promise.all(clients.slice(0, 11).map((p) => p.evaluate(() => room.phase))))
       .toEqual(Array(11).fill('racing'));
-    await expect.poll(async () => (await state(host)).state).toBe('racing');
+    await expect.poll(async () => (await state(host)).state, RACE_START).toBe('racing');
     const slots = await Promise.all(
       clients.slice(0, 11).map((p) => p.evaluate(() => room.race!.player.id)),
     );
@@ -390,14 +392,14 @@ test('lobby free ride synchronizes riders and moves everyone to a fresh race', a
     await expect.poll(async () => (await state(guest)).state).toBe('freeride');
     expect((await music()).song).toBe('Horizon Lane');
     await host.getByRole('button', { name: 'START RACE', exact: true }).click();
-    await expect(guest.locator('#countdown')).toBeVisible();
+    await expect(guest.locator('#countdown')).toBeVisible(RACE_START);
     expect((await music()).song).toBe('Neon Slipway');
     expect((await state(guest)).track.id).toBe('harbor');
     expect((await state(guest)).player.passed).toBe(0);
     await expect(guest.locator('#practice-controls')).toBeHidden();
     await expect(guest.locator('.room-code-panel')).toBeHidden();
     await expect(guest.locator('.race-top')).toBeVisible();
-    await expect.poll(async () => (await state(guest)).state).toBe('racing');
+    await expect.poll(async () => (await state(guest)).state, RACE_START).toBe('racing');
     expect(errors).toEqual([]);
   } finally {
     await guestContext.close();
@@ -419,7 +421,7 @@ test('real WebRTC item commands are owned by the host and effects reach the gues
     await guest.evaluate((code) => room.open(false, 'GUEST', code), code);
     await expect.poll(() => host.evaluate(() => room.members.length)).toBe(2);
     await host.evaluate(() => room.start());
-    await expect.poll(() => guest.evaluate(() => room.race?.countdown)).toBe(0);
+    await expect.poll(() => guest.evaluate(() => room.race?.countdown), RACE_START).toBe(0);
     await guest.evaluate(async () => {
       const path = '/src/game/item-sound-events.ts';
       const { ItemSoundEvents } = await import(path);
@@ -594,7 +596,7 @@ test('finishers keep riding, live results fill in, and the host returns everyone
     await guest.getByRole('button', { name: 'JOIN ROOM' }).click();
     await expect(host.locator('#room-count')).toHaveText('2 racers');
     await host.getByRole('button', { name: 'START RACE', exact: true }).click();
-    await expect.poll(async () => (await state(guest)).state).toBe('racing');
+    await expect.poll(async () => (await state(guest)).state, RACE_START).toBe('racing');
     const finish = async (id: number) =>
       host.evaluate((id) => {
         const e = (window as any).__testEngine,
@@ -640,7 +642,7 @@ test('finishers keep riding, live results fill in, and the host returns everyone
       await expect(page.locator('#room-racers')).toContainText('FINISHER');
     }
     await host.getByRole('button', { name: 'START RACE', exact: true }).click();
-    await expect.poll(async () => (await state(guest)).state).toBe('racing');
+    await expect.poll(async () => (await state(guest)).state, RACE_START).toBe('racing');
     expect((await state(guest)).player.laps).toEqual([]);
     await host.keyboard.press('Escape');
     await host.getByRole('button', { name: 'RETURN TO LOBBY', exact: true }).click();
@@ -810,8 +812,8 @@ test('continuous flip controls and rendered rotation reach the other racer', asy
     await guest.getByRole('button', { name: 'JOIN ROOM' }).click();
     await expect(host.locator('#room-count')).toHaveText('2 racers');
     await host.getByRole('button', { name: 'START RACE', exact: true }).click();
-    await expect.poll(async () => (await state(host)).state).toBe('racing');
-    await expect.poll(async () => (await state(guest)).state).toBe('racing');
+    await expect.poll(async () => (await state(host)).state, RACE_START).toBe('racing');
+    await expect.poll(async () => (await state(guest)).state, RACE_START).toBe('racing');
     await host.bringToFront();
     await host.evaluate(() => {
       const e = (window as any).__testEngine,
