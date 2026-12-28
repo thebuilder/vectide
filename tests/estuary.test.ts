@@ -3,7 +3,7 @@ import { BRIDGE_PIER } from '../src/game/course-layout';
 import { courseStyle } from '../src/game/course-style';
 import { currentAt } from '../src/game/current';
 import { currentWater } from '../src/game/current-water';
-import { marshEdge, marshGeometry, onLand, reedSpots } from '../src/game/marsh';
+import { marshEdge, marshGeometry, marshGround, onLand, reedSpots } from '../src/game/marsh';
 import { createRacer, stepRacer, updateProgress } from '../src/game/physics';
 import { TRACKS, type Point } from '../src/game/tracks';
 import { waterHeight } from '../src/game/water';
@@ -111,6 +111,49 @@ describe('Estuary Run', () => {
     expect(reeds.length).toBeLessThan(7000);
     for (const reed of reeds)
       expect(track.land.some((land) => onLand(land, reed.x, reed.z, 0.9))).toBe(true);
+    // Rooted: the foot of every tuft lies just below the ground that is drawn there.
+    const grounds = track.land.map((land, i) =>
+      land.kind === 'marsh' ? marshGround(land, i) : () => undefined,
+    );
+    for (const reed of reeds) {
+      const heights = grounds.flatMap((ground) => ground(reed.x, reed.z) ?? []);
+      expect(Math.min(...heights.map((y) => Math.abs(y - reed.y)))).toBeLessThan(0.3);
+    }
+  });
+
+  it('never lets the top of the marsh reach past its own shore', () => {
+    track.land.forEach((land, i) => {
+      if (land.kind !== 'marsh') return;
+      const { outline } = land,
+        n = outline.length;
+      outline.forEach((p, k) => {
+        const [q, r] = [outline[(k + 1) % n], outline[(k + 2) % n]];
+        expect(
+          (q.x - p.x) * (r.z - q.z) - (q.z - p.z) * (r.x - q.x),
+          `${land.name} is convex at ${q.x}, ${q.z}`,
+        ).toBeGreaterThan(-1e-6);
+      });
+      const at = marshGeometry(land, i).getAttribute('position');
+      for (let v = 0; v < at.count; v++)
+        expect(onLand(land, at.getX(v), at.getZ(v), -0.05), land.name).toBe(true);
+    });
+  });
+
+  it('turns: a creek hairpin and an S through the marina, not one long oval', () => {
+    const n = track.points.length,
+      step = Math.round((10 * n) / track.length);
+    let right = 0,
+      left = 0;
+    for (let i = 0; i < n; i += step) {
+      const [a, b, c] = [0, 1, 2].map((k) => track.points[(i + k * step) % n]),
+        turn = Math.atan2(c.x - b.x, c.z - b.z) - Math.atan2(b.x - a.x, b.z - a.z),
+        bend = Math.atan2(Math.sin(turn), Math.cos(turn));
+      if (bend < 0) right -= bend;
+      else left += bend;
+    }
+    // One lap is a full circle to the right. Everything beyond that is there to be ridden.
+    expect(right - left).toBeCloseTo(Math.PI * 2, 0);
+    expect(left).toBeGreaterThan(Math.PI);
   });
 
   it('builds marsh and its lit edge without a broken vertex', () => {

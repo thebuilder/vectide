@@ -16,6 +16,8 @@ export interface CourseTurnSign {
   /** Horizontal direction from the board toward approaching riders. */
   facing: [number, number];
   direction: 'left' | 'right';
+  /** One arrow that turns back on itself, for a bend that sends riders back the way they came. */
+  back?: boolean;
   baseHeight?: number;
   width?: number;
   height?: number;
@@ -505,9 +507,37 @@ export const COURSE_LAYOUTS = {
   },
   floes: {
     turnSigns: [
-      { name: 'First hairpin board', at: [6, -176], facing: [0, 1], direction: 'right' },
-      { name: 'Second hairpin board', at: [70, 88], facing: [0, -1], direction: 'left', width: 18 },
-      { name: 'Third hairpin board', at: [118, -176], facing: [0, 1], direction: 'right' },
+      {
+        name: 'First hairpin board',
+        at: [6, -176],
+        facing: [0, 1],
+        direction: 'right',
+        back: true,
+      },
+      // For riders halfway around, who would otherwise look for the way on straight ahead.
+      {
+        name: 'Ice wall board',
+        at: [80, -140],
+        facing: [-1, 0],
+        direction: 'right',
+        baseHeight: 6,
+        width: 18,
+      },
+      {
+        name: 'Second hairpin board',
+        at: [70, 88],
+        facing: [0, -1],
+        direction: 'left',
+        back: true,
+        width: 18,
+      },
+      {
+        name: 'Third hairpin board',
+        at: [118, -176],
+        facing: [0, 1],
+        direction: 'right',
+        back: true,
+      },
       { name: 'Last corner board', at: [-32, 134], facing: [1, 0], direction: 'right' },
     ],
     checkpoints: [
@@ -552,6 +582,8 @@ export const COURSE_LAYOUTS = {
       floe('Floe one', 28, -55, 16, 120),
       floe('Floe two', 84, -34, 14, 126, 2.6),
       floe('Floe three', 141, -54, 14, 134),
+      // Closes the water between the first and the third hairpin, so the only way on is back.
+      floe('Ice wall', 84, -143, 16, 106, 5.6, { points: 18 }),
       floe('Glacier', 90, -226, 330, 80, 34, { square: 9, points: 28 }),
       floe('West berg', -66, -18, 58, 190, 13, { square: 2.6, points: 18 }),
       floe('East berg', 336, 20, 66, 160, 17, { square: 2.6, points: 16 }),
@@ -577,7 +609,16 @@ export const COURSE_LAYOUTS = {
   estuary: {
     turnSigns: [
       { name: 'River mouth turn board', at: [258, -412], facing: [-1, 0], direction: 'right' },
-      { name: 'Marina turn board', at: [292, 236], facing: [0.3, -1], direction: 'right' },
+      { name: 'Creek turn board', at: [222, -146], facing: [0, -1], direction: 'right' },
+      {
+        name: 'Creek hairpin board',
+        at: [46, -166],
+        facing: [1, 0],
+        direction: 'left',
+        back: true,
+      },
+      { name: 'Marina turn board', at: [299, 239], facing: [0.3, -1], direction: 'right' },
+      { name: 'Home turn board', at: [32, 218], facing: [1, 0.2], direction: 'right' },
     ],
     checkpoints: [
       // Every gate reaches from bank to bank, so nobody slips past one by riding close to the shore.
@@ -585,11 +626,12 @@ export const COURSE_LAYOUTS = {
       // Takes in both openings of the bridge behind it.
       { name: 'Bridge', at: [8, -222], width: 130, facing: [0, -1] },
       { name: 'River mouth', at: [140, -421], width: 130 },
-      { name: 'Sandbank bend', at: [211, -195], width: 130 },
+      { name: 'Creek mouth', at: [224, -226], width: 130 },
+      { name: 'Creek hairpin', at: [91, -139], width: 130, facing: [0, 1] },
       // Before the reed island, so both ways around it count.
-      { name: 'Reed island', at: [240, -84], width: 130 },
+      { name: 'Reed island', at: [244, -72], width: 130 },
       { name: 'Marina', at: [299, 162], width: 130 },
-      { name: 'Last sweep', at: [114, 211], width: 130 },
+      { name: 'Slipway', at: [150, 252], width: 130 },
     ],
     route: [
       [0, 0],
@@ -601,24 +643,31 @@ export const COURSE_LAYOUTS = {
       [140, -421],
       [200, -392],
       [231, -330],
-      [229, -262],
-      [211, -195],
-      [213, -132],
-      [246, -78],
-      [296, -5],
+      [230, -262],
+      [211, -206],
+      [172, -183],
+      [126, -173],
+      [99, -160],
+      [91, -139],
+      [99, -117],
+      [128, -101],
+      [186, -95],
+      [244, -72],
+      [290, -14],
       [323, 56],
       [326, 110],
       [299, 162],
-      [248, 199],
-      [190, 212],
-      [114, 211],
-      [50, 164],
+      [258, 192],
+      [214, 206],
+      [180, 234],
+      [150, 252],
+      [112, 238],
+      [56, 178],
       [12, 88],
     ],
     land: [
-      // One marsh in three pieces, because every outline has to be convex.
+      // The marsh in the middle comes in pieces, because every outline has to be convex.
       marsh('Salt marsh', 2.6, [
-        [30, -190],
         [31, -250],
         [44, -322],
         [80, -378],
@@ -626,19 +675,37 @@ export const COURSE_LAYOUTS = {
         [186, -378],
         [212, -326],
         [210, -266],
-        [187, -200],
+        [190, -214],
+        [168, -203],
+        [100, -200],
+        [30, -200],
       ]),
-      marsh('Middle marsh', 2.3, [
-        [29, -30],
-        [29, -230],
-        [186, -230],
-        [194, -145],
-        [194, -60],
+      // Between the main channel and the creek that winds in from the other side.
+      marsh('Creek wall', 2.6, [
+        [30, -20],
+        [29, -215],
+        [46, -215],
+        [57, -165],
+        [57, -110],
+        [46, -20],
+      ]),
+      marsh('Creek tongue', 2.2, [
+        [112, -139],
+        [122, -151],
+        [146, -157],
+        [214, -166],
+        [282, -170],
+        [282, -112],
+        [246, -112],
+        [186, -117],
+        [140, -122],
+        [122, -129],
       ]),
       marsh('Long meadow', 3, [
-        [100, -80],
-        [190, -122],
-        [224, -39],
+        [34, -77],
+        [130, -76],
+        [186, -72],
+        [214, -56],
         [270, 76],
         [270, 116],
         [247, 164],
@@ -667,15 +734,19 @@ export const COURSE_LAYOUTS = {
       bank('Boatyard', [366, 142], [296, 250], 60),
       bank('Marina shore', [310, 274], [60, 274], 60),
       bank('South bank', [92, 268], [-36, 150], 60),
-      dock('Pontoon', 185, 260, 110, 4, 0.9),
+      // The marina: a quay from the shore, and a pontoon along it with the boats behind.
+      dock('Quay', 262, 250, 9, 56, 1.8),
+      dock('Pontoon', 230, 225, 56, 4, 0.9),
+      dock('Slipway', 150, 206, 10, 52, 1.6),
     ],
     zones: [
       zone('Main channel', -8, -110, 0, -1, 400, 90, 0.6, 0.45, 44, 7),
       zone('River mouth swell', 145, -425, 1, 0.12, 190, 100, 0.1, 1.9, 42, 7),
-      zone('Sandbank', 232, -230, 0, 1, 200, 80, 0.6, 0.3, 30, 5),
+      zone('Sandbank', 232, -250, 0, 1, 160, 80, 0.6, 0.3, 30, 5),
+      zone('Creek', 140, -138, 1, 0, 220, 120, 0.85, 0),
       zone('Flood chop', 306, 14, 0.42, 0.91, 230, 60, 0.6, 0.7, 26, 5),
       zone('Behind the reeds', 256, 14, 0.42, 0.91, 170, 40, 0.8, 0),
-      zone('Marina lee', 150, 215, 1, 0, 300, 90, 0.88, 0),
+      zone('Marina lee', 160, 226, 1, 0, 300, 100, 0.88, 0),
       zone('Home channel', 5, 100, 0, 1, 180, 90, 0.7, 0),
     ],
     // Both start on the outside of a straight and swing to the inside of the bend after it.
@@ -689,18 +760,21 @@ export const COURSE_LAYOUTS = {
         [112, -414],
       ]),
       stream('Flood', 32, 5.5, [
-        [238, -92],
-        [272, -52],
-        [299, -4],
-        [328, 58],
-        [329, 112],
+        [226, -86],
+        [262, -58],
+        [293, -10],
+        [326, 58],
+        [328, 112],
         [299, 164],
-        [246, 198],
-        [186, 206],
+        [256, 194],
       ]),
     ],
-    // In the current, on the way to the far opening of the bridge.
-    rampCenters: [[-28, -165, 0, -1, 20, 7, 12]],
+    rampCenters: [
+      // In the current, on the way to the far opening of the bridge.
+      [-28, -165, 0, -1, 20, 7, 12],
+      // With the flood behind you, the fastest jump of all.
+      [284, -24, 0.55, 0.835, 16, 5.6, 11],
+    ],
   },
 } satisfies Record<
   string,

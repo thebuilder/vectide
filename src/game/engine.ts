@@ -1280,6 +1280,10 @@ export class Engine {
       for (const float of this.world.floats())
         if (float.slap)
           this.spray.burst(float.x + float.dx, float.y, float.z + float.dz, float.slap);
+      for (const { x, z, strength, racer } of this.world.glacier?.hits ?? []) {
+        this.spray.burst(x, waterHeight(x, z, renderTime, itemSurface), z, 0.1 + strength * 0.35);
+        if (racer === p.id && this.state === 'racing') this.audio.knock(strength * 0.6);
+      }
       this.spray.update(dt, rendered, this.track, renderTime, itemSurface, p.id);
       this.wake.update(rendered, renderTime, itemSurface);
     }

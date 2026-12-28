@@ -5,11 +5,13 @@ import { CALVING, calvingAt } from './calving';
 import { iceGLSL, noGlint } from './ice-shader';
 import type { Landform, Sluice } from './course-layout';
 import { diveSign, noiseGLSL } from './dam';
+import { DriftIce, type Pancake } from './drift-ice';
 import { clamp, seededRandom, swell } from './math';
+import type { Racer } from './physics';
 import { shoreDistance, shoreGLSL } from './shore';
 import { SLUICE_DRAFT } from './sluice';
 import type { Point, Track } from './tracks';
-import { waterGLSL } from './water';
+import { waterGLSL, type WaterProfile } from './water';
 import { pulseGLSL } from './water-pulses';
 
 /**
@@ -335,24 +337,9 @@ function createBridge(sluice: Sluice, material: T.Material) {
   return bridge;
 }
 
-/** Thin pancakes of ice that ride on the swell between the course and the floes beyond it. */
+/** Thin pancakes of ice that ride on the swell. `drift-ice.ts` moves them. */
 function createDrift(track: Track, water: T.ShaderMaterial) {
-  const spots: (Point & { size: number })[] = [];
-  const random = seededRandom(7);
-  const route = track.points.filter((_, i) => i % 4 === 0);
-  for (let i = 0; i < 1400 && spots.length < 190; i++) {
-    const from = route[Math.floor(random() * route.length)],
-      bearing = random() * Math.PI * 2,
-      away = 13 + random() ** 2 * 60,
-      x = from.x + Math.sin(bearing) * away,
-      z = from.z + Math.cos(bearing) * away,
-      size = 0.7 + random() ** 2 * 2.3;
-    if (shoreDistance(x, z, track.shore) < size + 1.5) continue;
-    if (route.some((p) => Math.hypot(p.x - x, p.z - z) < 12 + size)) continue;
-    if (track.ramps.some((p) => Math.hypot(p.x - x, p.z - z) < 22)) continue;
-    if (spots.some((p) => Math.hypot(p.x - x, p.z - z) < p.size + size)) continue;
-    spots.push({ x, z, size });
-  }
+  const drift = new DriftIce(track);
   // Pancake ice has a raised rim from bumping into its neighbors.
   const pancake = new T.LatheGeometry(
       [
@@ -413,18 +400,35 @@ function createDrift(track: Track, water: T.ShaderMaterial) {
       );
   };
   material.customProgramCacheKey = () => `drift-ice:${track.id}`;
-  const mesh = new T.InstancedMesh(pancake, material, spots.length);
+  const mesh = new T.InstancedMesh(pancake, material, drift.pieces.length);
   mesh.name = 'drift ice';
   mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   const place = new T.Object3D();
-  spots.forEach(({ x, z, size }, i) => {
+  // The lean goes outside the turn, so a piece tips away from the blow and not along its own axis.
+  place.rotation.order = 'XZY';
+  const put = (piece: Pancake, i: number, still: boolean) => {
+    const { x, z, size, yaw, leanX, leanZ } = piece;
     place.position.set(x, 0, z);
-    place.rotation.y = i * 2.4;
+    place.rotation.set(still ? 0 : -leanZ, yaw, still ? 0 : leanX);
     place.scale.set(size, 1, size * (0.7 + 0.3 * Math.sin(i)));
     place.updateMatrix();
     mesh.setMatrixAt(i, place.matrix);
-  });
-  return mesh;
+  };
+  drift.pieces.forEach((piece, i) => put(piece, i, true));
+  return {
+    mesh,
+    drift,
+    update(t: number, surface: WaterProfile, racers: readonly Racer[], reducedMotion: boolean) {
+      const before = drift.pieces.map((p) => p.awake);
+      drift.update(t, surface, racers);
+      drift.pieces.forEach((piece, i) => {
+        if (!before[i] && !piece.awake) return;
+        put(piece, i, reducedMotion);
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+    },
+  };
 }
 
 const BLOCK = { width: 24, height: 21, depth: 9, base: 12 };
@@ -451,7 +455,8 @@ export function createGlacier(track: Track, water: T.ShaderMaterial) {
   const material = iceMaterial();
   const group = new T.Group();
   group.name = 'glacier';
-  group.add(createDrift(track, water));
+  const loose = createDrift(track, water);
+  group.add(loose.mesh);
   const front = Math.max(
     ...track.land.find((land) => land.name === 'Glacier')!.outline.map((p) => p.z),
   );
@@ -563,7 +568,18 @@ export function createGlacier(track: Track, water: T.ShaderMaterial) {
     group,
     /** Called once as the crack opens. */
     onCrack: (_distance: number) => {},
-    update(t: number, player: Point) {
+    /** Loose ice hit in the last update. */
+    get hits() {
+      return loose.drift.hits;
+    },
+    update(
+      t: number,
+      player: Point,
+      surface: WaterProfile,
+      racers: readonly Racer[],
+      reducedMotion: boolean,
+    ) {
+      loose.update(t, surface, racers, reducedMotion);
       const { slot, x, age } = calvingAt(t);
       // A new block works its way out of the wall before each fall.
       const out = T.MathUtils.smoothstep(age, -3, 0);

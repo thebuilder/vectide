@@ -11,7 +11,8 @@ import {
 import { hullPoints, polygonContact } from '../src/game/hull-contact';
 
 it.each(TRACKS)('uses separated, named route-choice checkpoints on $name', (track) => {
-  expect(track.gates.length).toBeLessThanOrEqual(7);
+  // Estuary Run is half as long again as the others.
+  expect(track.gates.length).toBeLessThanOrEqual(track.id === 'estuary' ? 8 : 7);
   expect(new Set(track.gates.map((g) => g.name)).size).toBe(track.gates.length);
   for (const [i, gate] of track.gates.entries()) {
     // Storm's opening straight ends before the exposed wave bend, and Spillway has a gate at the
