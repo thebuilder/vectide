@@ -35,8 +35,8 @@ for (const viewport of [
       const e = (window as any).__testEngine;
       cancelAnimationFrame(e.frameId);
       const board = e.scene.getObjectByName('West approach turn board');
-      const projected = [-12, 12].flatMap((x) =>
-        [1.5, 8.5].map((y) =>
+      const projected = [-9, 9].flatMap((x) =>
+        [2.4, 7.6].map((y) =>
           board.localToWorld(board.position.clone().set(x, y, 0.45)).project(e.camera),
         ),
       );

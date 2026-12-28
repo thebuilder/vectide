@@ -253,7 +253,7 @@ export function addDamScenery(parent: T.Group, track: Track, lamps = damLamps(tr
   for (const sluice of track.sluices ?? []) parent.add(createSluice(sluice, track.accent));
 }
 
-/** The gate hangs in a frame on top of the training wall, with chevrons that say: under. */
+/** The gate hangs in a frame on top of the training wall, just into the water. */
 function createSluice(sluice: Sluice, accent: string) {
   const gate = new T.Group();
   gate.name = 'sluice';
@@ -269,46 +269,40 @@ function createSluice(sluice: Sluice, accent: string) {
     screw.position.set(side * width * 0.28, 8.5, 0);
     gate.add(screw);
   }
-  gate.add(diveSign(width, (thickness - 1.4) / 2 + 0.06, [4.7, 3], 0.9));
+  gate.add(diveGlow(width, (thickness - 1.4) / 2 + 0.06, 0xffc987));
   return gate;
 }
 
-/** Chevrons and a striped lip on both faces of anything that riders have to dive under. */
-export function diveSign(width: number, out: number, rows: number[], lip: number) {
-  const sign = new T.Group(),
-    amber = glowing(0xffbc57, 0.9);
-  amber.toneMapped = false;
-  const chevron = new T.Shape();
-  for (const [i, [x, y]] of [
-    [-2.1, 1.1],
-    [-2.1, 0.2],
-    [0, -1.1],
-    [2.1, 0.2],
-    [2.1, 1.1],
-    [0, -0.2],
-  ].entries())
-    if (i) chevron.lineTo(x, y);
-    else chevron.moveTo(x, y);
-  chevron.closePath();
-  const arrow = new T.ShapeGeometry(chevron);
-  for (const face of [-1, 1]) {
-    const front = new T.Group();
-    front.rotation.y = face > 0 ? 0 : Math.PI;
-    for (const x of [-4.6, 0, 4.6])
-      for (const y of rows) {
-        const mark = new T.Mesh(arrow, amber);
-        mark.position.set(x, y, out);
-        front.add(mark);
-      }
-    // Striped lip, just above the water, so the gap below reads from far away.
-    for (let i = 0; i < 8; i++) {
-      const stripe = new T.Mesh(new T.BoxGeometry(width / 8, 0.8, 0.12), i % 2 ? dark : amber);
-      stripe.position.set((i - 3.5) * (width / 8), lip, out);
-      front.add(stripe);
-    }
-    sign.add(front);
+/**
+ * The way under is for riders to find, so nothing points at it. The water below only glows a
+ * little where light comes through from the other side.
+ */
+export function diveGlow(width: number, out: number, color: T.ColorRepresentation) {
+  const glow = new T.Group(),
+    strip = new T.PlaneGeometry(width * 0.86, 1.5, 12, 4),
+    at = strip.getAttribute('position'),
+    tint = new T.Color(color),
+    colors: number[] = [];
+  for (let i = 0; i < at.count; i++) {
+    const side = 1 - Math.abs(at.getX(i)) / (width * 0.43),
+      low = 0.5 - at.getY(i) / 1.5,
+      light = 0.34 * T.MathUtils.smoothstep(side, 0, 0.6) * low * low;
+    colors.push(tint.r * light, tint.g * light, tint.b * light);
   }
-  return sign;
+  strip.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  const material = new T.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    side: T.DoubleSide,
+  });
+  for (const face of [-1, 1]) {
+    const light = new T.Mesh(strip, material);
+    light.position.set(0, 0.45, face * out);
+    glow.add(light);
+  }
+  return glow;
 }
 
 export const noiseGLSL = `

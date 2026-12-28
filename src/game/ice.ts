@@ -4,7 +4,7 @@ import { auroraUniforms } from './aurora';
 import { CALVING, calvingAt } from './calving';
 import { iceGLSL, noGlint } from './ice-shader';
 import type { Landform, Sluice } from './course-layout';
-import { diveSign, noiseGLSL } from './dam';
+import { diveGlow, noiseGLSL } from './dam';
 import { DriftIce, type Pancake } from './drift-ice';
 import { clamp, seededRandom, swell } from './math';
 import type { Racer } from './physics';
@@ -333,7 +333,7 @@ function createBridge(sluice: Sluice, material: T.Material) {
     depths.push(clamp(bite * 0.7 - 0.1, 0, 0.6));
   }
   bridge.add(new T.Mesh(paint(positions, depths, height), material));
-  bridge.add(diveSign(width, (thickness - 1) / 2 + 0.06, [2.15], 0.55));
+  bridge.add(diveGlow(width, (thickness - 1) / 2 + 0.06, 0x7fe6d0));
   return bridge;
 }
 

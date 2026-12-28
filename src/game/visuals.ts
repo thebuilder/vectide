@@ -189,6 +189,10 @@ export function* worldSteps(track: Track): Steps<World> {
     yield;
   }
   const decks = track.ramps.map((r) => {
+    const hidden = track.sluices?.some(
+        (s) => Math.hypot(r.x - s.x, r.z - s.z) < 70 && r.tx * s.tx + r.tz * s.tz > 0.9,
+      ),
+      slab = hidden ? (courseStyle(track.id).docks === 'ice' ? 0x4b8299 : 0x5a544c) : undefined;
     const geo = new T.BufferGeometry();
     const w = r.width / 2,
       l = r.length / 2,
@@ -207,13 +211,13 @@ export function* worldSteps(track: Track): Steps<World> {
     geo.computeVertexNormals();
     const ramp = outlined(
       geo,
-      0xffbc57,
-      new T.MeshStandardMaterial({ color: 0x382934, side: T.DoubleSide, roughness: 0.6 }),
+      slab ?? 0xffbc57,
+      new T.MeshStandardMaterial({ color: slab ?? 0x382934, side: T.DoubleSide, roughness: 0.6 }),
     );
     ramp.rotation.y = Math.atan2(r.tx, r.tz);
     ramp.position.set(r.x, r.baseHeight, r.z);
     ramps.add(ramp);
-    const deck = createRampDeck(r);
+    const deck = createRampDeck(r, slab);
     ramp.add(deck);
     return deck;
   });
@@ -362,7 +366,7 @@ export function* worldSteps(track: Track): Steps<World> {
     ...gates,
     ...turbines,
     ...moving,
-    ...guidance.lights,
+    ...guidance.boards,
     musicVisuals.group,
   ]);
   if (dolphins) group.add(dolphins.waterEffects);
@@ -424,7 +428,7 @@ export function* worldSteps(track: Track): Steps<World> {
       waterMaterial.uniforms.uMusic.value.set(bands.low, bands.mid, bands.high);
       dolphins?.update(t, player, racers, surface);
       dragon?.update(t, player, bands, music, reducedMotion);
-      if (player) guidance.update(player);
+      if (player) guidance.update(t, player, reducedMotion);
       boat?.update(t);
       dam?.update(t, reducedMotion);
       glacier?.update(t, player, surface, racers, reducedMotion);

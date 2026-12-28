@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Group, Mesh, Object3D, Raycaster, Vector3 } from 'three';
+import { Group, Mesh, Raycaster, Vector3 } from 'three';
 import { addCourseGuidance, signPoint } from '../src/game/course-guidance';
 import { createRacer } from '../src/game/physics';
 import { addTerrain } from '../src/game/terrain-visuals';
@@ -57,7 +57,7 @@ for (const [index, gateName, boardName] of [
         : [gate.tx, gate.tz];
       for (const side of [-1, 0, 1]) {
         const target = board.localToWorld(
-          new Vector3(side * (definition.width ?? 24) * 0.29, definition.height ?? 5, 0.46),
+          new Vector3(side * (definition.width ?? 24) * 0.21, definition.height ?? 5, 0.36),
         );
         const toward = target.clone().sub(eye);
         const horizontal = Math.hypot(toward.x, toward.z);
@@ -98,10 +98,10 @@ it('shows only ice straight ahead after the first hairpin', () => {
   expect(new Vector3(1, 0, 0).dot(new Vector3(gate.tx, 0, gate.tz))).toBeGreaterThan(0.9);
 });
 
-it.each(TRACKS)('lights only the signs of the bend ahead on $name', (track) => {
+it.each(TRACKS)('raises only the signs of the bend ahead on $name', (track) => {
   const world = new Group(),
     guidance = addCourseGuidance(world, track),
-    lit = (name: string) => world.getObjectByName(name)!.getObjectByName('Arrows')!.visible,
+    up = (name: string) => world.getObjectByName(name)!.visible,
     n = track.points.length;
   for (const sign of track.turnSigns ?? []) {
     const at = signPoint(sign, track);
@@ -114,21 +114,29 @@ it.each(TRACKS)('lights only the signs of the bend ahead on $name', (track) => {
     ] as const) {
       const index = (at + Math.round((metres / track.length) * n) + n) % n,
         next = track.gates.findIndex((gate) => gate.routeIndex! > index);
-      guidance.update({ ...track.points[index], nextGate: Math.max(0, next) });
-      expect(lit(sign.name), `${sign.name} at ${metres} m`).toBe(shown);
+      guidance.update(0, { ...track.points[index], nextGate: Math.max(0, next) }, true);
+      expect(up(sign.name), `${sign.name} at ${metres} m`).toBe(shown);
     }
   }
 });
 
-it('keeps the arrows out of the merged scenery, so they really go dark', () => {
+it('really hides the other signs in the finished world, and raises them in time', () => {
   const track = TRACKS[4],
     world = createWorld(track),
-    signs: Object3D[] = [];
-  world.update(0, { ...createRacer(track, 0), x: 0, z: -20, nextGate: 1 });
-  world.group.traverse((object) => void (object.name === 'Arrows' && signs.push(object)));
-  expect(signs).toHaveLength(track.turnSigns!.length);
-  for (const sign of signs) expect(sign.children.length).toBeGreaterThan(0);
-  expect(signs.filter((sign) => sign.visible)).toHaveLength(1);
+    rider = { ...createRacer(track, 0), x: 0, z: -20, nextGate: 1 },
+    shown = () => track.turnSigns!.map((s) => world.group.getObjectByName(s.name)!.visible);
+  for (const sign of track.turnSigns!)
+    expect(world.group.getObjectByName(sign.name)!.children.length).toBeGreaterThan(1);
+  world.update(0, rider);
+  expect(shown()).toEqual([true, false, false, false]);
+  Object.assign(rider, { x: 56, z: -60, nextGate: 2 });
+  world.update(0.1, rider);
+  const next = world.group.getObjectByName('Second hairpin board')!;
+  expect(next.visible).toBe(true);
+  expect(next.position.y).toBeLessThan(-5);
+  for (let t = 0.1; t < 1.5; t += 0.1) world.update(t, rider);
+  expect(next.position.y).toBeGreaterThan(2);
+  expect(shown()).toEqual([false, true, false, false]);
   world.dispose();
 });
 
@@ -136,15 +144,15 @@ it('never shows a right turn on the way to the left hairpin on Ice Floes', () =>
   const track = TRACKS[4],
     world = new Group(),
     guidance = addCourseGuidance(world, track);
-  const lit = (x: number, z: number, nextGate: number) => {
-    guidance.update({ x, z, nextGate });
+  const up = (x: number, z: number, nextGate: number) => {
+    guidance.update(0, { x, z, nextGate }, true);
     return track
       .turnSigns!.map((sign) => sign.name)
-      .filter((name) => world.getObjectByName(name)!.getObjectByName('Arrows')!.visible);
+      .filter((name) => world.getObjectByName(name)!.visible);
   };
-  expect(lit(0, -20, 1)).toEqual(['First hairpin board']);
-  expect(lit(56, -40, 3)).toEqual(['Second hairpin board']);
-  expect(lit(112, -40, 4)).toEqual(['Third hairpin board']);
+  expect(up(0, -20, 1)).toEqual(['First hairpin board']);
+  expect(up(56, -40, 3)).toEqual(['Second hairpin board']);
+  expect(up(112, -40, 4)).toEqual(['Third hairpin board']);
 });
 
 it('keeps every next Storm checkpoint ahead and unobscured by terrain', () => {
