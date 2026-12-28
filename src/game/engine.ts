@@ -407,7 +407,21 @@ export class Engine {
     this.crash = 0;
     this.struck = 0;
     this.presentation.clear();
+    // Building a craft takes a while, so nobody in the lobby is rebuilt when someone else joins.
+    const kept = new Map(this.lobby ? this.jets.map((j) => [j.userData.look as string, j]) : []),
+      look = (r: Racer) => `${r.id} ${r.color}`;
+    this.racers =
+      this.network?.racers ??
+      (this.lobby
+        ? createLobbyRacers(this.track, this.lobby.members)
+        : Array.from({ length: { race: 6, trial: 1, school: 2 }[this.mode] }, (_, i) =>
+            Object.assign(createRacer(this.track, i, this.gridSlot(i)), {
+              color: fieldColor(i, this.riderColor),
+            }),
+          ));
+    const looks = new Set(this.racers.map(look));
     this.jets.forEach((j) => {
+      if (kept.has(j.userData.look) && looks.has(j.userData.look)) return;
       this.scene.remove(j);
       const materials = new Set<T.Material>();
       j.traverse((o) => {
@@ -421,17 +435,11 @@ export class Engine {
       });
       materials.forEach((m) => m.dispose());
     });
-    this.racers =
-      this.network?.racers ??
-      (this.lobby
-        ? createLobbyRacers(this.track, this.lobby.members)
-        : Array.from({ length: { race: 6, trial: 1, school: 2 }[this.mode] }, (_, i) =>
-            Object.assign(createRacer(this.track, i, this.gridSlot(i)), {
-              color: fieldColor(i, this.riderColor),
-            }),
-          ));
     this.jets = this.racers.map((r) => {
+      const same = kept.get(look(r));
+      if (same) return same;
       const jet = createJet(r.color, r.id + 1);
+      jet.userData.look = look(r);
       this.scene.add(jet);
       return jet;
     });

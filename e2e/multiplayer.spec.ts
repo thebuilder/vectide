@@ -165,6 +165,13 @@ test('twelve real WebRTC clients race, reject a thirteenth and late joins, and d
       expect(box!.y + box!.height).toBeLessThanOrEqual(667);
     }
     await host.screenshot({ path: 'artifacts/multiplayer-twelve-mobile.png' });
+    // The host starts the race from a phone on its side too.
+    await host.setViewportSize({ width: 667, height: 375 });
+    for (const id of ['room-code', 'profile-name', 'room-courses', 'start-room']) {
+      const box = await host.locator(`#${id}`).boundingBox();
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(375);
+    }
     await host.setViewportSize({ width: 1280, height: 800 });
     await host.getByRole('button', { name: 'START RACE', exact: true }).click();
     await expect
