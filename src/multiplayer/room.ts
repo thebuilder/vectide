@@ -152,14 +152,9 @@ export class Room {
           connect();
           return;
         }
-        // Signaling can fail while established WebRTC data channels remain healthy.
-        if (
-          this.phase !== 'connecting' &&
-          ['network', 'server-error', 'socket-error', 'socket-closed', 'unavailable-id'].includes(
-            error.type,
-          )
-        )
-          return;
+        // Once the room is open, an error concerns signaling or one racer's handshake. Neither may
+        // end it for the others: signaling reconnects, and dead connections are dropped by themselves.
+        if (this.phase !== 'connecting') return;
         const reasons: Record<string, string> = {
           'peer-unavailable':
             'Room not found. Check the code. If it is correct, reload both browsers and have the host create a new room.',

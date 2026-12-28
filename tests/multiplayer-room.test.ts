@@ -268,6 +268,23 @@ describe('room ownership and lifecycle', () => {
     expect(line.open).toBe(false);
     expect(host.members).toHaveLength(2);
   });
+  it('keeps the room open when one racer cannot connect', async () => {
+    const { host, guest } = await pair(),
+      ended = vi.fn();
+    host.onEnd = guest.onEnd = ended;
+    const peer = mock.peers.get(`${ROOM_PREFIX}${host.code}`)!;
+    for (const type of ['webrtc', 'peer-unavailable']) peer.emit('error', { type });
+    expect(host.phase).toBe('lobby');
+    const next = room();
+    await next.open(false, 'NEXT', host.code);
+    await settle();
+    expect(host.members.map((m) => m.name)).toEqual(['HOST', 'GUEST', 'NEXT']);
+    host.start();
+    peer.emit('error', { type: 'webrtc' });
+    expect(['loading', 'racing']).toContain(host.phase);
+    expect(ended).not.toHaveBeenCalled();
+  });
+
   it('ends free ride if the host simulation stalls while signaling stays alive', async () => {
     const { host, guest } = await pair();
     guest.setRiding(true);

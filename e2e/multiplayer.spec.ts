@@ -379,7 +379,7 @@ test('lobby free ride synchronizes riders and moves everyone to a fresh race', a
     await guest.keyboard.down('w');
     await expect.poll(async () => (await state(guest)).speed).toBeGreaterThan(35);
     await expect
-      .poll(async () => (await state(host)).racers[1].z - start.player.z)
+      .poll(async () => start.player.x - (await state(host)).racers[1].x)
       .toBeGreaterThan(15);
     await guest.keyboard.up('w');
     expect((await state(host)).state).toBe('lobby');
