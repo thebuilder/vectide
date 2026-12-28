@@ -5,6 +5,7 @@ import { deckContact, shinLength } from './rider-pose';
 import { createRider, type RiderRig } from './rider';
 import { batchStatic } from './batch';
 import type { Racer } from './physics';
+import type { IdlePose } from './idle';
 import { JetExhaust } from './jet-exhaust';
 
 interface JetRig {
@@ -252,7 +253,13 @@ export function createJet(color: string, number = 1): T.Group {
   rigs.set(jet, { rider, handlebars, nozzle, exhaust });
   return jet;
 }
-export function animateJet(jet: T.Group, r: Racer, dt: number, throttle?: number): void {
+export function animateJet(
+  jet: T.Group,
+  r: Racer,
+  dt: number,
+  throttle?: number,
+  idle?: IdlePose,
+): void {
   const rig = rigs.get(jet);
   if (!rig) return;
   rig.exhaust.update(r, dt, throttle);
@@ -286,7 +293,7 @@ export function animateJet(jet: T.Group, r: Racer, dt: number, throttle?: number
     local(new T.Vector3(side * 0.52, 0, 0).applyMatrix4(rig.handlebars.matrix)),
   );
   const feet = [-1, 1].map((side) => local(deckContact(side)));
-  rig.rider.update(r, dt, grips, feet);
+  rig.rider.update(r, dt, grips, feet, idle);
 }
 
 /** Copy of contact errors and pose values for the existing read-only runtime diagnostics. */

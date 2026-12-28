@@ -11,7 +11,9 @@ import { PickupVisuals } from './pickup-visuals';
 import { Pickups } from './pickups';
 import { aiUsesItem } from './ai-items';
 import { NetworkRace } from '../multiplayer/race';
-import { createLobbyRacers, lobbyCamera } from '../multiplayer/lobby';
+import { createLobbyRacers, lobbyCamera, type Rect } from '../multiplayer/lobby';
+import { IdleRider, type Gesture } from './idle';
+import { Passersby } from './passersby';
 import { NEUTRAL, type Member } from '../multiplayer/protocol';
 import { fieldColor } from './colors';
 import { cancelTrickSetup } from './aerial';
@@ -120,6 +122,10 @@ export class Engine {
   private presentation = new RacerPresentation();
   private wake = new Wake();
   private spray = new VoxelSpray();
+  private passersby = new Passersby();
+  private idlers = new Map<number, IdleRider>();
+  /** Who has just joined the lobby, and when. They ride in from behind. */
+  private arrivals = new Map<number, number>();
   private pickupVisuals = new PickupVisuals();
   private cameraAnchor = new T.Vector3();
   private guideTarget = new T.Vector3();
@@ -254,11 +260,13 @@ export class Engine {
       this.world.group,
       this.spray.object,
       this.wake.object,
+      this.passersby.group,
       this.pickupVisuals.group,
       this.rain.object,
       this.airStream.object,
       this.shields.group,
     );
+    this.passersby.onSplash = (x, y, z, strength) => this.spray.burst(x, y - 0.25, z, strength);
     this.spray.onLanding = (id, strength) => {
       if (id === this.player.id) this.audio.landing(strength);
     };
@@ -446,6 +454,7 @@ export class Engine {
     const p = this.player;
     this.localSpout = new Spout(this.track);
     this.lifted = this.turning = false;
+    if (!menu && !this.lobby) this.passersby.clear();
     if (menu) {
       this.camera.fov = 62;
       this.camera.updateProjectionMatrix();
@@ -455,10 +464,68 @@ export class Engine {
       p.yaw = Math.PI / 4;
       p.y = waterHeight(p.x, p.z, this.visualTime, this.track) + restingHeight;
       this.camera.position.set(p.x - Math.sin(1.72) * 12, p.y + 4, p.z - Math.cos(1.72) * 12);
-    } else
-      this.camera.position.set(p.x - Math.sin(p.yaw) * 17, p.y + 8, p.z - Math.cos(p.yaw) * 17);
+    } else if (this.lobby) return;
+    else this.camera.position.set(p.x - Math.sin(p.yaw) * 17, p.y + 8, p.z - Math.cos(p.yaw) * 17);
     this.camTarget.set(p.x, p.y + 1, p.z);
     this.cameraAnchor.set(p.x, p.y, p.z);
+  }
+  /** The title holds a closer view until the first press. */
+  atTitle = false;
+  /** A nod from the waiting rider to what the player does in the menu. */
+  gesture(kind: Gesture) {
+    if (this.state !== 'menu' || this.reducedMotion.matches) return;
+    this.idlers.get(this.player.id)?.start(kind);
+    if (kind === 'wave') this.greeting = 2.2;
+  }
+  /** Seconds left of looking back at the player. */
+  private greeting = 0;
+  /** Riders who wait for something: on the title, in the lobby and on the grid during the flyover. */
+  private idlePose(r: Racer, dt: number) {
+    if (this.reducedMotion.matches || r.recovery.phase !== 'riding') return;
+    const docked = this.state === 'lobby' || this.state === 'freeride',
+      waiting =
+        this.state === 'menu' ||
+        this.state === 'flyover' ||
+        (docked && !this.network?.riding.has(r.id) && !this.arrivals.has(r.id));
+    let idler = this.idlers.get(r.id);
+    if (!idler) {
+      if (!waiting) return;
+      this.idlers.set(r.id, (idler = new IdleRider()));
+    }
+    const [newest] = [...this.arrivals.keys()].reverse(),
+      newcomer = this.racers.findIndex((other) => other.id === newest),
+      attention =
+        this.greeting > 0 && this.state === 'menu'
+          ? this.camera.position
+          : docked && newcomer >= 0 && newest !== r.id
+            ? this.jets[newcomer].position
+            : this.passersby.attention;
+    return idler.update(r, dt, waiting, this.state !== 'flyover', attention);
+  }
+  /** Moves a racer who has just joined back along the way they came from. */
+  private arrive(r: Racer, time: number, water: WaterProfile): Racer {
+    const since = this.arrivals.get(r.id);
+    if (since === undefined) return r;
+    const t = (time - since) / 2.4;
+    if (t < 0 || t >= 1 || this.reducedMotion.matches || this.network?.riding.has(r.id)) {
+      this.arrivals.delete(r.id);
+      return r;
+    }
+    const left = (1 - t) ** 2,
+      back = 30 * left,
+      speed = 25 * (1 - t),
+      [sin, cos] = [Math.sin(r.yaw), Math.cos(r.yaw)],
+      x = r.x - sin * back,
+      z = r.z - cos * back;
+    return {
+      ...r,
+      x,
+      z,
+      y: r.y + waterHeight(x, z, time, water) - waterHeight(r.x, r.z, time, water),
+      vx: sin * speed,
+      vz: cos * speed,
+      pitch: r.pitch + 0.1 * (1 - t),
+    };
   }
   /** Bring the craft into the gap in the setup panel, so the chosen color is in view. */
   showCraft = false;
@@ -498,6 +565,10 @@ export class Engine {
     const track = TRACKS[index];
     if (this.state !== 'menu') this.loadTrack(track);
     else this.wanted = track === this.track ? undefined : track;
+  }
+  /** Dolphins keep to the courses where they live. Riders practise everywhere. */
+  private localLife(): ('riders' | 'dolphins')[] {
+    return courseStyle(this.track.id).wildlife.length ? ['dolphins', 'riders'] : ['riders'];
   }
   private prepareCourses() {
     if (this.state !== 'menu' && this.state !== 'lobby') return;
@@ -555,6 +626,11 @@ export class Engine {
     const changed = this.state !== state || this.network !== practice;
     const rebuild =
       this.network !== practice || JSON.stringify(this.lobby?.members) !== JSON.stringify(members);
+    if (this.lobby && this.network === practice)
+      for (const { slot } of members)
+        if (!this.lobby.members.some((m) => m.slot === slot) && slot !== practice.localSlot)
+          this.arrivals.set(slot, this.visualTime);
+    if (this.network !== practice) this.arrivals.clear();
     this.network = practice;
     this.lobby = { members: structuredClone(members), slot: practice.localSlot };
     this.state = state;
@@ -577,30 +653,48 @@ export class Engine {
       this.cameraAnchor.set(this.player.x, this.player.y, this.player.z);
       this.audio.setScene(state === 'freeride' ? 'freeride' : 'title');
     }
-    if (state === 'lobby') this.frameLobby();
+    if (state === 'lobby') this.frameLobby(changed ? 1 : 0);
     if (changed) this.onUpdate(this.snapshot());
   }
-  private frameLobby() {
+  /** The lobby's panels, which the riders keep clear of. */
+  lobbyPanels: Rect[] = [];
+  private lobbyView?: { key: string; view: ReturnType<typeof lobbyCamera> };
+  private lobbyShift = { x: 0, y: 0 };
+  /** @param follow how far the camera moves to where it belongs, 1 for at once */
+  private frameLobby(follow = 1) {
     if (!this.lobby || this.state !== 'lobby') return;
+    const count = this.racers.length,
+      screen = { width: innerWidth, height: innerHeight },
+      key = JSON.stringify([count, screen, this.lobbyPanels]);
+    if (this.lobbyView?.key !== key)
+      this.lobbyView = { key, view: lobbyCamera(this.track, count, screen, this.lobbyPanels) };
+    const { position, target, shift } = this.lobbyView.view,
+      still = this.reducedMotion.matches,
+      sway = still ? 0 : Math.sin(this.visualTime * 0.11) * 0.06,
+      [sin, cos] = [Math.sin(sway), Math.cos(sway)],
+      dx = position.x - target.x,
+      dz = position.z - target.z;
+    if (still) follow = 1;
+    this.camera.position.lerp(
+      this.eye.set(target.x + dx * cos - dz * sin, position.y, target.z + dx * sin + dz * cos),
+      follow,
+    );
+    this.camTarget.lerp(this.eye.set(target.x, target.y, target.z), follow);
+    this.lobbyShift.x += (shift.x - this.lobbyShift.x) * follow;
+    this.lobbyShift.y += (shift.y - this.lobbyShift.y) * follow;
     this.camera.fov = 62;
-    // Leave the lower part of a phone screen free for the room controls.
-    if (innerWidth <= 700)
-      this.camera.setViewOffset(
-        innerWidth,
-        innerHeight,
-        0,
-        innerHeight * 0.17,
-        innerWidth,
-        innerHeight,
-      );
-    else this.camera.clearViewOffset();
-    this.camera.updateProjectionMatrix();
-    const view = lobbyCamera(this.track, this.racers.length, this.camera.aspect);
-    this.camera.position.set(view.position.x, view.position.y, view.position.z);
-    this.camTarget.set(view.target.x, view.target.y, view.target.z);
+    this.camera.setViewOffset(
+      innerWidth,
+      innerHeight,
+      this.lobbyShift.x,
+      this.lobbyShift.y,
+      innerWidth,
+      innerHeight,
+    );
     this.camera.lookAt(this.camTarget);
     this.camera.updateMatrixWorld();
   }
+  private eye = new T.Vector3();
   lobbyLabels() {
     if (!this.lobby) return [];
     return this.racers.map((r, index) => {
@@ -1191,6 +1285,28 @@ export class Engine {
         this.network?.renderRacer(r, dt) ?? (interpolate ? this.presentation.render(r, alpha) : r),
     );
     const p = rendered[this.racers.indexOf(this.player)];
+    const waitingRoom = this.state === 'menu' || this.state === 'lobby',
+      lively = waitingRoom && !this.reducedMotion.matches,
+      outlook = this.eye.subVectors(this.camTarget, this.camera.position),
+      passersby = this.passersby;
+    this.greeting = Math.max(0, this.greeting - dt);
+    if (this.arrivals.size)
+      rendered.forEach((r, i) => {
+        rendered[i] = this.arrive(r, renderTime, this.track);
+      });
+    if (lively)
+      passersby.update(
+        dt,
+        renderTime,
+        p,
+        Math.atan2(outlook.x, outlook.z),
+        this.track,
+        this.track,
+        this.state === 'menu' ? this.localLife() : ['dolphins'],
+        // Clear of the riders at the back of a full lobby, and of whoever joins from behind them.
+        this.state === 'menu' ? 0 : 16,
+      );
+    else if (passersby.passing) passersby.clear();
     const control = this.input();
     this.audio.transport(this.state === 'paused', dt);
     this.itemSounds.update(this.network?.items ?? this.items, this.player, this.state === 'racing');
@@ -1243,14 +1359,17 @@ export class Engine {
       jet.rotation.set(0, r.yaw + r.air.yaw, 0);
       jet.rotateX(-r.pitch - r.air.pitch);
       jet.rotateZ(r.roll);
-      const throttle = ['menu', 'flyover', 'countdown'].includes(this.state)
-        ? 0
+      const idle = this.idlePose(r, this.state === 'paused' ? 0 : dt);
+      const throttle = ['menu', 'flyover', 'countdown', 'lobby'].includes(this.state)
+        ? this.arrivals.has(r.id)
+          ? 0.8
+          : (idle?.rev ?? 0)
         : r.finished
           ? 0.65
           : r.id === p.id
             ? control.throttle * (1 - control.brake)
             : undefined;
-      animateJet(jet, r, this.state === 'paused' ? 0 : dt, throttle);
+      animateJet(jet, r, this.state === 'paused' ? 0 : dt, throttle, idle);
     });
     this.ghostCraft?.update(
       renderTime - (this.visualTime - this.time),
@@ -1266,31 +1385,34 @@ export class Engine {
     if (this.state === 'menu') {
       // Look across the islands toward the sunset instead of the empty outer sea.
       const portrait = this.camera.aspect < 1;
-      const a =
-        (portrait ? 1.4 : 1.72) +
-        (this.reducedMotion.matches ? 0 : Math.sin(renderTime * 0.1) * 0.06);
+      // It drifts a little, never the same way twice, and holds still with reduced motion.
+      const drift = (rate: number, reach: number, phase = 0) =>
+        this.reducedMotion.matches ? 0 : Math.sin(renderTime * rate + phase) * reach;
+      const near = this.atTitle ? 0.78 : 1 + drift(0.061, 0.09, 2);
+      const a = (portrait ? 1.4 : 1.72) + drift(0.1, 0.06) + drift(0.043, 0.05, 1);
       // Leave the menu's left column clear. Portrait looks farther ahead from above,
       // placing the rider on the open water between the logo and the buttons, under the sunset.
-      const offset = portrait ? 2.6 : this.camera.aspect * 3.2;
+      const offset = (portrait ? 2.6 : this.camera.aspect * 3.2) * near;
       const x = p.x + Math.cos(a) * offset,
         z = p.z - Math.sin(a) * offset,
-        distance = portrait ? 22 : 12,
+        distance = (portrait ? 22 : 12) * near,
         lead = portrait ? 36 : 0,
         // Setup covers the lower half of a phone, so the rider moves up toward the horizon.
         lower = portrait ? 3.5 * this.craftShift : 0;
       const desired = new T.Vector3(
         x - Math.sin(a) * distance,
-        p.y + (portrait ? 9 - lower : 4),
+        p.y + (portrait ? 9 * near - lower : 4 * near + drift(0.083, 0.45)),
         z - Math.cos(a) * distance,
       );
       this.camera.position.lerp(desired, this.reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 2));
       this.camTarget.set(
         x + Math.sin(a) * lead,
-        p.y + (portrait ? -3.3 - lower : 1),
+        p.y + (portrait ? -4.1 - lower : 1),
         z + Math.cos(a) * lead,
       );
       this.frameMenu(dt);
-    } else if (this.state !== 'lobby') {
+    } else if (this.state === 'lobby') this.frameLobby(1 - Math.exp(-dt * 2.5));
+    else {
       const framing = this.rideCamera.update(
           this.state === 'paused' ? 0 : dt,
           p,
@@ -1359,7 +1481,7 @@ export class Engine {
         this.camera.position.z - gate.position.z,
       );
     });
-    if (this.state === 'racing' || this.state === 'finished' || this.lobby) {
+    if (this.state === 'racing' || this.state === 'finished' || this.lobby || lively) {
       for (const float of this.world.floats())
         if (float.slap)
           this.spray.burst(float.x + float.dx, float.y, float.z + float.dz, float.slap);
@@ -1367,8 +1489,9 @@ export class Engine {
         this.spray.burst(x, waterHeight(x, z, renderTime, itemSurface), z, 0.1 + strength * 0.35);
         if (racer === p.id && this.state === 'racing') this.audio.knock(strength * 0.6);
       }
-      this.spray.update(dt, rendered, this.track, renderTime, itemSurface, p.id);
-      this.wake.update(rendered, renderTime, itemSurface);
+      const afloat = [...rendered, ...passersby.racers];
+      this.spray.update(dt, afloat, this.track, renderTime, itemSurface, p.id);
+      this.wake.update(afloat, renderTime, itemSurface);
     }
     this.audio.update(
       Math.hypot(p.vx, p.vz),
@@ -1398,6 +1521,7 @@ export class Engine {
   dispose() {
     this.wake.dispose();
     this.spray.dispose();
+    this.passersby.dispose();
     cancelAnimationFrame(this.frameId);
     this.stopScan();
     window.removeEventListener('resize', this.resize);

@@ -18,6 +18,7 @@ import {
   type RiderPose,
 } from './rider-pose';
 import type { Racer } from './physics';
+import type { IdlePose } from './idle';
 
 interface Limb {
   upper: T.Mesh;
@@ -32,7 +33,13 @@ export interface RiderRig {
   legs: Limb[];
   arms: Limb[];
   pose: RiderPose;
-  update: (r: Racer, dt: number, grips: T.Vector3[], deckFeet?: T.Vector3[]) => void;
+  update: (
+    r: Racer,
+    dt: number,
+    grips: T.Vector3[],
+    deckFeet?: T.Vector3[],
+    idle?: IdlePose,
+  ) => void;
 }
 function material(color: T.ColorRepresentation, roughness = 0.6, metalness = 0.05) {
   return new T.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
@@ -268,14 +275,18 @@ export function createRider(color: string, number: number): RiderRig {
     legs,
     arms,
     pose,
-    update(r, dt, grips, deckFeet) {
+    update(r, dt, grips, deckFeet, idle) {
       stepRiderPose(pose, r, dt);
       // Sit the hips over the saddle and reach forward from the waist.
-      const forward = pose.forward + 0.19;
+      const forward = pose.forward + 0.19 - (idle?.rise ?? 0);
       const hipHeight = 1.2 - pose.compression;
       const hipDepth = -0.534 - Math.max(0, pose.forward - 0.12) * 0.12 - r.lean * 0.12;
-      body.position.set(pose.lean, hipHeight, hipDepth);
-      body.rotation.set(forward, r.steer * 0.12, -pose.lean * 0.9 - r.roll * 0.2);
+      body.position.set(pose.lean + (idle?.side ?? 0), hipHeight, hipDepth);
+      body.rotation.set(
+        forward,
+        r.steer * 0.12 + (idle?.twist ?? 0),
+        -pose.lean * 0.9 - r.roll * 0.2 - (idle?.side ?? 0) * 0.5,
+      );
       const recovery = r.recovery;
       const detached = recovery.phase !== 'riding';
       const mount =
@@ -310,7 +321,12 @@ export function createRider(color: string, number: number): RiderRig {
         return swim.lerp(target, mount);
       });
       const handTarget = (i: number) => {
-        if (!detached) return grips[i];
+        if (!detached) {
+          const away = idle?.hands[i];
+          return away?.amount
+            ? grips[i].clone().lerp(new T.Vector3(away.x, away.y, away.z), away.amount)
+            : grips[i];
+        }
         const side = i === 0 ? -1 : 1;
         const swim = new T.Vector3(
           side * (0.48 + Math.sin(recovery.elapsed * 5 + side) * 0.08),
@@ -335,7 +351,12 @@ export function createRider(color: string, number: number): RiderRig {
         ]),
       );
       body.updateMatrix();
-      head.rotation.set(-forward * 0.52, 0, -body.rotation.z * 0.35);
+      head.rotation.set(
+        -forward * 0.52 + (idle?.headPitch ?? 0),
+        idle?.headYaw ?? 0,
+        -body.rotation.z * 0.35 + (idle?.headRoll ?? 0),
+        'YXZ',
+      );
       for (let i = 0; i < 2; i++) {
         const side = i === 0 ? -1 : 1,
           leg = legs[i],

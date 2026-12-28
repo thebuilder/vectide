@@ -85,6 +85,18 @@ export function setupMultiplayer(
       }
     }
   };
+  /** Tells the camera which part of the screen the riders have to themselves. */
+  const measurePanels = () => {
+    engine.lobbyPanels = [
+      ...lobby.querySelectorAll('.room-code-panel, #room-courses, .lobby-panel'),
+    ]
+      .map((panel) => panel.getBoundingClientRect())
+      .filter((box) => box.width && box.height)
+      .map(({ left, top, right, bottom }) => ({ left, top, right, bottom }));
+  };
+  const panels = new ResizeObserver(measurePanels);
+  for (const panel of [lobby, ...lobby.querySelectorAll('.room-code-panel, .lobby-bottom')])
+    panels.observe(panel);
   const refresh = () => {
     const inLobby = room.phase === 'lobby';
     lobby.hidden = !inLobby;
@@ -100,6 +112,7 @@ export function setupMultiplayer(
       dialog.close();
       el('menu').hidden = true;
       const wasPracticing = engine.state === 'freeride';
+      measurePanels();
       engine.showLobby(room.practice!, room.members);
       lobby.querySelector<HTMLElement>('.lobby-bottom')!.hidden = practicing;
       document.body.classList.toggle('playing', practicing);
