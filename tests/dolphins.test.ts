@@ -3,6 +3,8 @@ import { VoxelSpray } from '../src/game/spray';
 import { createDolphins } from '../src/game/dolphins';
 import { seededRandom } from '../src/game/math';
 import { nearestPoint, TRACKS } from '../src/game/tracks';
+import { openWater } from '../src/game/open-water';
+import { MAX_SWIMMERS, Whitewater } from '../src/game/whitewater';
 import { polygonContact } from '../src/game/hull-contact';
 import { waterHeight } from '../src/game/water';
 import { aiInput, createRacer, stepRacer, updateProgress } from '../src/game/physics';
@@ -16,7 +18,7 @@ function meet(pod: ReturnType<typeof createDolphins>, r: ReturnType<typeof creat
   Object.assign(r, a, { vx: ((b.x - a.x) / span) * 20, vz: ((b.z - a.z) / span) * 20 });
 }
 it('breaches on approach, departs, and resets for another lap or race', () => {
-  const pod = createDolphins(track, seededRandom(3)),
+  const pod = createDolphins(track, undefined, seededRandom(3)),
     r = createRacer(track, 0);
   const shown = () => pod.group.children.filter((a) => a.visible).length;
   pod.update(0, r);
@@ -43,7 +45,7 @@ it('breaches on approach, departs, and resets for another lap or race', () => {
 it('waits in another part of the course every lap, in a new order every race', () => {
   const orders = new Set<string>();
   for (let seed = 0; seed < 12; seed++) {
-    const pod = createDolphins(track, seededRandom(seed)),
+    const pod = createDolphins(track, undefined, seededRandom(seed)),
       r = createRacer(track, 0);
     const places = [1, 2, 3, 4].map((lap) => {
       r.lap = lap;
@@ -60,10 +62,11 @@ it('waits in another part of the course every lap, in a new order every race', (
 });
 
 it.each([1, 2, 3, 4, 5, 6, 7, 8])(
-  'makes short breaches beside a moving rider, clear of shore, in meeting %i',
+  'makes short breaches beside a moving rider, clear of shore, ramps and buoys, in meeting %i',
   (seed) => {
-    const pod = createDolphins(track, seededRandom(seed * 977)),
+    const pod = createDolphins(track, undefined, seededRandom(seed * 977)),
       r = createRacer(track, 0);
+    const clear = openWater(track);
     pod.update(0, r);
     const initial = pod.group.children.map(() => null as null | { x: number; z: number });
     const previousPositions = pod.group.children.map(() => null as null | { x: number; z: number });
@@ -97,6 +100,7 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])(
         const clearance = Math.hypot(x - r.x, z - r.z);
         expect(clearance).toBeGreaterThan(6);
         expect(clearance).toBeLessThan(40);
+        expect(clear(x, z), `${x.toFixed()}, ${z.toFixed()} at ${t.toFixed(1)}`).toBe(true);
         const bounds = [
           { x: x - 2, z: z - 2 },
           { x: x + 2, z: z - 2 },
@@ -107,8 +111,10 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])(
           expect(polygonContact(bounds, land.outline), land.name).toBeNull();
       }
     }
-    expect(firstBreach.every((frame) => frame >= 0)).toBe(true);
-    expect(longestBreach.every((frames) => frames > 5 && frames < 72)).toBe(true);
+    // One of them may never find a jump with clear water all the way.
+    const breached = longestBreach.filter((_, i) => firstBreach[i] >= 0);
+    expect(breached.length).toBeGreaterThanOrEqual(2);
+    expect(breached.every((frames) => frames > 5 && frames < 72)).toBe(true);
     pod.group.children.forEach((animal, i) => {
       expect(initial[i]).not.toBeNull();
       expect(
@@ -158,27 +164,39 @@ it('arches the spine through the jump without sharing pose state or moving fins 
 });
 
 it('leaves swimming foam and splashes at actual takeoff and re-entry', () => {
-  const burst = vi.spyOn(VoxelSpray.prototype, 'burst');
+  const splash = vi.spyOn(VoxelSpray.prototype, 'splash');
   const foam = vi.spyOn(VoxelSpray.prototype, 'foamTrail');
   try {
-    const pod = createDolphins(track, seededRandom(3)),
+    const water = new Whitewater(),
+      sounds: string[] = [],
+      pod = createDolphins(track, water, seededRandom(3)),
       r = createRacer(track, 0);
+    pod.onSound = (sound) => sounds.push(sound);
+    let wakes = 0;
     pod.update(0, r);
     meet(pod, r);
     expect(foam).not.toHaveBeenCalled();
-    expect(burst).not.toHaveBeenCalled();
+    expect(splash).not.toHaveBeenCalled();
     for (let frame = 0; frame < 180; frame++) {
       r.x += r.vx / 60;
       r.z += r.vz / 60;
+      water.update(frame / 60);
       pod.update(frame / 60, r);
+      wakes = Math.max(wakes, ...water.swimmers.map((s) => s.w));
     }
     expect(foam).toHaveBeenCalled();
-    expect(burst.mock.calls.some((call) => call[3] === 0.08)).toBe(true);
-    expect(burst.mock.calls.some((call) => call[3] === 0.15)).toBe(true);
-    expect(pod.waterEffects.instanceMatrix.count).toBe(384);
-    const count = burst.mock.calls.length;
+    const landings = splash.mock.calls.filter((call) => call[6]).length;
+    expect(landings).toBeGreaterThan(0);
+    expect(splash.mock.calls.length).toBeGreaterThan(landings);
+    // Only falling back in is loud, and both leave foam on the sea.
+    expect(sounds.filter((s) => s === 'splash')).toHaveLength(landings);
+    expect(water.count.value).toBeGreaterThan(1);
+    expect(wakes).toBeGreaterThan(0.5);
+    const count = splash.mock.calls.length;
     for (let frame = 1800; frame < 1980; frame++) pod.update(frame / 60, r);
-    expect(burst.mock.calls.length).toBe(count);
+    expect(splash.mock.calls.length).toBe(count);
+    expect(water.swimmers).toHaveLength(MAX_SWIMMERS);
+    expect(water.swimmers.every((s) => s.w === 0)).toBe(true);
   } finally {
     vi.restoreAllMocks();
   }

@@ -1,3 +1,5 @@
+import type { Point } from './tracks';
+
 /** Everything about a course besides its map: light, scenery, music, pickups and records. */
 export interface CourseStyle {
   /** Glow around the sun or moon, its face, and the light it leaves on the water. */
@@ -28,6 +30,7 @@ export interface CourseStyle {
     | 'dam'
     | 'glacier'
     | 'aurora'
+    | 'orcas'
     | 'starlings'
   )[];
   song: { name: string; url: string };
@@ -46,6 +49,8 @@ export interface CourseStyle {
   };
   /** Stretches of the lap with room for dolphins beside a rider. They meet you in one of them. */
   wildlife: [from: number, to: number][];
+  /** Where the orcas swim on each kind of visit, and the share of the lap that calls them. */
+  orcas?: { cue: number } & Record<'far' | 'near' | 'breach', [Point, Point]>;
   /** Share of the lap where the landmark stands. */
   landmark: number;
   /** A change that makes laps faster or slower starts new records for that course. */
@@ -142,7 +147,23 @@ const STYLES: Record<string, CourseStyle> = {
     skyline: 13,
     ridge: 0x5c7488,
     docks: 'ice',
-    showpieces: ['glacier', 'aurora'],
+    showpieces: ['glacier', 'aurora', 'orcas'],
+    // The way home looks straight at the gap between the ice, over calm water.
+    orcas: {
+      cue: 0.815,
+      far: [
+        { x: -76, z: 178 },
+        { x: -80, z: 114 },
+      ],
+      near: [
+        { x: -41, z: 172 },
+        { x: -49, z: 114 },
+      ],
+      breach: [
+        { x: -45, z: 171 },
+        { x: -53, z: 114 },
+      ],
+    },
     song: { name: 'Blue Lead', url: '/music/blue-lead.mp3' },
     pickups: {
       rows: [0.06, 0.24, 0.39, 0.57, 0.9],

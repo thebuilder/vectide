@@ -49,17 +49,32 @@ it('steers toward the rider actual position instead of replaying the same path',
   expect(b.vx).toBeGreaterThan(0);
 });
 
-it('steers away from a blocked water path and separates from nearby swimmers', () => {
-  const a = swimmer(),
-    neighbor = swimmer(-2),
-    r = rider(0, 0);
-  for (let frame = 0; frame < 240; frame++) {
-    steerDolphin(a, [a, neighbor], [r], (x, z) => z < 25 || x > 5, frame / 60, 1 / 60);
+it.each([
+  ['in time without slowing down', -5, 15],
+  ['even when it notices far too late', 16, 0],
+])('swims around what lies in its way, %s', (_, start, slowest) => {
+  const a = Object.assign(swimmer(), { z: start }),
+    r = Object.assign(rider(0, 12), { z: start - 16 }),
+    // An island ahead that leaves open water only on the rider's side.
+    clear = (x: number, z: number, spare = 0) => z < 25 - spare || z > 40 + spare || x > 5 + spare;
+  for (let frame = 0; frame < 420; frame++) {
+    r.z += r.vz / 60;
+    steerDolphin(a, [a], [r], clear, frame / 60, 1 / 60);
     a.x += a.vx / 60;
     a.z += a.vz / 60;
-    expect(a.z < 25 || a.x > 5).toBe(true);
+    expect(clear(a.x, a.z)).toBe(true);
+    expect(Math.hypot(a.vx, a.vz)).toBeGreaterThan(slowest);
   }
-  expect(a.x).toBeGreaterThan(5);
+  expect(a.z).toBeGreaterThan(80);
+});
+
+it('keeps some distance from nearby swimmers', () => {
+  const a = swimmer(),
+    neighbor = swimmer(-2);
+  steerDolphin(a, [a, neighbor], [rider(0, 0)], () => true, 1, 0.1);
+  const alone = swimmer();
+  steerDolphin(alone, [alone], [rider(0, 0)], () => true, 1, 0.1);
+  expect(a.vx).toBeGreaterThan(alone.vx);
 });
 
 it('keeps takeoff velocity fixed in the air and leaves when no rider remains nearby', () => {

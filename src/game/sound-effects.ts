@@ -104,13 +104,18 @@ export class SoundEffects {
     this.rush(900, 240, 0.12, 0.2 * level);
   }
   /** Dolphins only have recordings, and stay silent without them. */
-  dolphin(sound: 'dolphin' | 'breach', distance: number) {
-    const near = Math.max(0, 1 - distance / 45);
-    this.sample(
-      sound,
-      (sound === 'breach' ? 0.3 : 0.16) * near * near,
-      0.94 + Math.random() * 0.12,
-    );
+  dolphin(sound: 'dolphin' | 'splash', distance: number) {
+    const near = Math.max(0, 1 - distance / 45) ** 2,
+      rate = 0.94 + Math.random() * 0.12;
+    // A light body hits the water with the same slap as a hull, only smaller and higher.
+    if (sound === 'splash') this.sample('landing', 0.24 * near, 1.45 * rate);
+    else this.sample('dolphin', 0.16 * near, rate);
+  }
+  /** A breath across the water, or seven tons falling back into it. */
+  orca(sound: 'blow' | 'crash', distance: number) {
+    const near = Math.max(0, 1 - distance / 130) ** 2;
+    if (sound === 'blow') this.sample('surface', 0.2 * near, 0.72 + Math.random() * 0.1);
+    else this.sample('landing', 0.55 * near, 0.55);
   }
   /** Distance rolls the crack off and leaves the rumble. */
   thunder(distance: number) {

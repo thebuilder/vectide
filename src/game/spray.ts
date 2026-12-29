@@ -6,7 +6,7 @@ import { waterHeight, type WaterProfile } from './water';
 
 /** A droplet's long axis follows its velocity in view space. Once it
  * splashes down the same instance becomes a horizontal foam patch. */
-function sprayMaterial(swimmer: boolean) {
+function sprayMaterial() {
   return new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -21,7 +21,7 @@ function sprayMaterial(swimmer: boolean) {
       varying vec3 vTint;
       void main() {
         vUv = uv * 2. - 1.;
-        vOpacity = clamp(aLife / .14,0.,1.);
+        vOpacity = clamp(aLife / (aFoam > 1.5 ? 1. : .14),0.,1.);
         vFoam = aFoam;
         vSeed = fract(float(gl_InstanceID)*.61803);
         vWidth = length(instanceMatrix[0].xyz);
@@ -57,10 +57,6 @@ function sprayMaterial(swimmer: boolean) {
       void main(){
         float r = length(vUv);
         float mist = 1.-smoothstep(.05,1.,r);
-        ${
-          swimmer
-            ? 'gl_FragColor=vec4(.63,.88,.84,mist*vOpacity*.58);'
-            : `
         float core = 1.-smoothstep(.09,.34,r);
         float halo = 1.-smoothstep(.28,.65,r);
         // Each wide sheet contains fine, broken streaks. Keep a soft veil
@@ -81,9 +77,12 @@ function sprayMaterial(swimmer: boolean) {
         float drop = mix(.66*core+.09*halo+.03*mist,sheet,smoothstep(.15,.23,vWidth));
         float foam = .13*mist + .07*halo;
         vec3 tint = mix(vTint,vec3(.77,.94,1.),.45)*.82;
-        gl_FragColor = vec4(tint, mix(drop,foam,vFoam)*vOpacity);
-        `
+        if (vFoam > 1.5) {
+          // Behind a swimmer it is thicker, and thins out slowly.
+          foam = .36*mist;
+          tint = vec3(.66,.88,.9);
         }
+        gl_FragColor = vec4(tint, mix(drop,foam,min(vFoam,1.))*vOpacity);
       }`,
   });
 }
@@ -110,20 +109,13 @@ export class VoxelSpray {
   private blue = new T.Color('#87dfcf');
   activeCount = 0;
 
-  constructor(
-    private readonly capacity = 4200,
-    private readonly style: 'hull' | 'swimmer' = 'hull',
-  ) {
+  constructor(private readonly capacity = 4200) {
     this.positions = new Float32Array(capacity * 3);
     this.velocities = new Float32Array(capacity * 3);
     this.life = new Float32Array(capacity);
     this.sizes = new Float32Array(capacity);
     this.foam = new Uint8Array(capacity);
-    this.object = new T.InstancedMesh(
-      new T.PlaneGeometry(1, 1),
-      sprayMaterial(style === 'swimmer'),
-      this.capacity,
-    );
+    this.object = new T.InstancedMesh(new T.PlaneGeometry(1, 1), sprayMaterial(), this.capacity);
     this.object.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.object.frustumCulled = false;
     this.object.renderOrder = 1;
@@ -165,8 +157,7 @@ export class VoxelSpray {
       const theta = Math.random() * Math.PI * 2;
       const speed = (5 + Math.random() * 14) * Math.sqrt(strength);
       this.foam[i] = 0;
-      this.life[i] =
-        this.style === 'swimmer' ? 0.4 + Math.random() * 0.35 : 0.9 + Math.random() * 0.8;
+      this.life[i] = 0.9 + Math.random() * 0.8;
       this.sizes[i] = (0.12 + Math.random() * 0.35) * (0.5 + strength * 0.5);
       this.positions[j] = x + Math.sin(theta) * 0.7;
       this.positions[j + 1] = y + 0.4;
@@ -175,6 +166,74 @@ export class VoxelSpray {
       this.velocities[j + 1] = (4 + Math.random() * 12) * Math.sqrt(strength);
       this.velocities[j + 2] = Math.cos(theta) * speed;
       this.object.setColorAt(i, n % 4 ? this.white : this.blue);
+    }
+  }
+  /**
+   * An animal breaks the surface: water is thrown up around it, carried along its way, and foam
+   * stays behind. Coming down throws up more than going out. The size is 1 for a dolphin.
+   */
+  splash(x: number, y: number, z: number, vx: number, vz: number, size = 1, down = false) {
+    const speed = Math.max(1, Math.hypot(vx, vz)),
+      fx = vx / speed,
+      fz = vz / speed,
+      force = Math.sqrt(size),
+      water = Math.round((down ? 170 : 100) * force),
+      foam = Math.round((down ? 22 : 12) * force);
+    for (let n = 0; n < water + foam; n++) {
+      const i = this.cursor++ % this.capacity,
+        j = i * 3,
+        theta = Math.random() * Math.PI * 2,
+        along = Math.cos(theta),
+        across = Math.sin(theta),
+        // Most of it stays low. A few drops go twice as high.
+        fan = Math.random() ** 1.6,
+        flat = n >= water,
+        mist = !flat && n % 3 === 0,
+        from = (flat ? Math.random() * (down ? 1.5 : 1) : 0.35 + Math.random() * 0.3) * size,
+        out = (flat ? 1.8 : down ? 1 + fan * 2.6 : 0.5 + fan * 1.5) * force,
+        carry = flat ? 0.12 : (down ? 0.2 : 0.4) + Math.random() * 0.3;
+      this.foam[i] = flat ? 2 : 0;
+      this.life[i] =
+        (flat
+          ? (down ? 1.6 : 1.1) + Math.random() * 1.6
+          : mist
+            ? 0.3 + Math.random() * 0.3
+            : 0.6 + Math.random() * 0.6) * force;
+      this.sizes[i] =
+        (flat
+          ? 0.25 + Math.random() * 0.35
+          : mist
+            ? 0.55 + Math.random() * 0.6
+            : 0.09 + Math.random() * 0.15) * force;
+      // The hole a body leaves is longer than it is wide.
+      this.positions[j] = x + fx * along * from * 1.7 + fz * across * from;
+      this.positions[j + 1] = y;
+      this.positions[j + 2] = z + fz * along * from * 1.7 - fx * across * from;
+      this.velocities[j] = vx * carry + (fx * along + fz * across) * out;
+      this.velocities[j + 1] = flat ? 0 : (1.6 + (down ? 6.4 : 4.6) * (1 - fan * 0.6)) * force;
+      this.velocities[j + 2] = vz * carry + (fz * along - fx * across) * out;
+      this.object.setColorAt(i, n % 5 ? this.white : this.blue);
+    }
+  }
+  /** A whale breathing out: a tall plume of mist that hangs for a moment. */
+  blow(x: number, y: number, z: number, vx: number, vz: number, size = 1) {
+    const force = Math.sqrt(size);
+    for (let n = 0; n < Math.round(46 * force); n++) {
+      const i = this.cursor++ % this.capacity,
+        j = i * 3,
+        rise = Math.random(),
+        theta = Math.random() * Math.PI * 2,
+        out = (0.2 + rise * 0.9) * Math.random();
+      this.foam[i] = 0;
+      this.life[i] = (0.55 + rise * 0.65) * force;
+      this.sizes[i] = (0.35 + rise * 0.75) * force;
+      this.positions[j] = x;
+      this.positions[j + 1] = y;
+      this.positions[j + 2] = z;
+      this.velocities[j] = vx * 0.6 + Math.sin(theta) * out;
+      this.velocities[j + 1] = (3 + rise * 5.5) * force;
+      this.velocities[j + 2] = vz * 0.6 + Math.cos(theta) * out;
+      this.object.setColorAt(i, this.white);
     }
   }
   /** Water running off a body in the air. It keeps part of the body's speed and falls behind. */
@@ -213,14 +272,14 @@ export class VoxelSpray {
     }
   }
   /** A small surface trail for swimmers and torpedoes, without a hull's powered spray. */
-  foamTrail(x: number, z: number, vx: number, vz: number) {
+  foamTrail(x: number, z: number, vx: number, vz: number, lasts = 0.18) {
     const speed = Math.max(1, Math.hypot(vx, vz));
     for (let n = 0; n < 2; n++) {
       const side = Math.random() * 2 - 1;
       const i = this.cursor++ % this.capacity,
         j = i * 3;
-      this.foam[i] = 1;
-      this.life[i] = 0.18 + Math.random() * 0.18;
+      this.foam[i] = lasts > 0.3 ? 2 : 1;
+      this.life[i] = lasts * (1 + Math.random());
       this.sizes[i] = 0.2 + Math.random() * 0.14;
       this.positions[j] = x - (vx / speed) * 1.2 + (vz / speed) * side * 0.5;
       this.positions[j + 2] = z - (vz / speed) * 1.2 - (vx / speed) * side * 0.5;
@@ -469,7 +528,7 @@ export class VoxelSpray {
         }
       }
       const fade = Math.min(1, this.life[i] * 4),
-        size = this.sizes[i] * (this.foam[i] || this.style === 'swimmer' ? fade : 1);
+        size = this.sizes[i] * (this.foam[i] ? fade : 1);
       this.dummy.position.fromArray(this.positions, j);
       if (this.foam[i]) {
         this.dummy.rotation.set(0, i, 0);
@@ -481,8 +540,7 @@ export class VoxelSpray {
           vy = this.velocities[j + 1],
           vz = this.velocities[j + 2];
         const horizontal = Math.hypot(vx, vz);
-        const stretch =
-          this.style === 'hull' ? Math.min(3.8, 1 + Math.hypot(horizontal, vy) * 0.23) : 1;
+        const stretch = Math.min(3.8, 1 + Math.hypot(horizontal, vy) * 0.23);
         this.dummy.rotation.set(-Math.atan2(vy, horizontal), Math.atan2(vx, vz), i, 'YXZ');
         this.dummy.scale.set(size, size, size * stretch);
       }

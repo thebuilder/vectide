@@ -19,6 +19,8 @@ import { box, dark, glowing, outlined } from './geometry';
 import { finish, type Steps } from './steps';
 import { terrainSteps } from './terrain-visuals';
 import { createDolphins } from './dolphins';
+import { createOrcas } from './orcas';
+import { Whitewater } from './whitewater';
 import { createCargoBoat } from './cargo-boat';
 import { createLightDragon } from './light-dragon';
 import { createLightning } from './lightning';
@@ -44,9 +46,12 @@ export interface World {
   gates: T.Group[];
   ramps: T.Group;
   turbines: T.Group[];
+  /** Foam that splashes leave on the sea. */
+  whitewater: Whitewater;
   dolphins?: ReturnType<typeof createDolphins>;
   lightning?: ReturnType<typeof createLightning>;
   glacier?: ReturnType<typeof createGlacier>;
+  orcas?: ReturnType<typeof createOrcas>;
   /** How strongly a lightning strike lights the scene right now, from 0 to 1. */
   flash: () => number;
   /** The floats of every gate on show. */
@@ -79,7 +84,8 @@ export function* worldSteps(track: Track): Steps<World> {
   const sky = createSky(track);
   group.add(sky);
   const musicWater = new MusicWater();
-  const waterMaterial = createWaterMaterial(track, musicWater);
+  const whitewater = new Whitewater();
+  const waterMaterial = createWaterMaterial(track, musicWater, whitewater);
   const water = new T.Mesh(seaGrid, waterMaterial);
   water.frustumCulled = false;
   water.renderOrder = -1;
@@ -349,7 +355,7 @@ export function* worldSteps(track: Track): Steps<World> {
   group.add(musicVisuals.group);
   yield;
   // Each course has its own showpiece.
-  const dolphins = showpieces.includes('dolphins') ? createDolphins(track) : undefined;
+  const dolphins = showpieces.includes('dolphins') ? createDolphins(track, whitewater) : undefined;
   const dragon = showpieces.includes('dragon') ? createLightDragon(track) : undefined;
   const boat = showpieces.includes('boat') ? createCargoBoat(track) : undefined;
   const spout = showpieces.includes('waterspout') ? createWaterspout(track) : undefined,
@@ -359,10 +365,18 @@ export function* worldSteps(track: Track): Steps<World> {
   const dam = showpieces.includes('dam') ? createDam(track) : undefined;
   const glacier = showpieces.includes('glacier') ? createGlacier(track, waterMaterial) : undefined;
   if (glacier) glacier.group.add(yield* iceBlockSteps(track));
+  const orcas = showpieces.includes('orcas') ? createOrcas(track, whitewater) : undefined;
   const estuary = showpieces.includes('starlings') ? createEstuary(track) : undefined;
-  const moving: T.Object3D[] = [dolphins, dragon, boat, spout, dam, glacier, estuary].flatMap(
-    (piece) => piece?.group ?? [],
-  );
+  const moving: T.Object3D[] = [
+    dolphins,
+    dragon,
+    boat,
+    spout,
+    dam,
+    glacier,
+    orcas,
+    estuary,
+  ].flatMap((piece) => piece?.group ?? []);
   if (lightning) moving.push(lightning.object);
   if (moving.length) group.add(...moving);
   let flash = 0;
@@ -378,7 +392,7 @@ export function* worldSteps(track: Track): Steps<World> {
     ...guidance.boards,
     musicVisuals.group,
   ]);
-  if (dolphins) group.add(dolphins.waterEffects);
+  for (const animals of [dolphins, orcas]) if (animals) group.add(animals.waterEffects);
   const pulseMaterials = new Map<T.MeshStandardMaterial, number>();
   const outlines = new Map<T.LineBasicMaterial, { color: T.Color; opacity: number }>();
   group.traverse((object) => {
@@ -399,12 +413,14 @@ export function* worldSteps(track: Track): Steps<World> {
     group,
     water,
     waterMaterial,
+    whitewater,
     gates,
     ramps,
     turbines,
     dolphins,
     lightning,
     glacier,
+    orcas,
     flash: () => flash,
     floats: afloat,
     update(
@@ -442,6 +458,7 @@ export function* worldSteps(track: Track): Steps<World> {
       boat?.update(t);
       dam?.update(t, reducedMotion);
       glacier?.update(t, player, surface, racers, reducedMotion);
+      orcas?.update(t, player, racers, surface, reducedMotion);
       estuary?.update(t, surface, reducedMotion);
       // The curtains brighten with the bass.
       if (glacier) updateAurora(t, bands.low, reducedMotion);
@@ -452,6 +469,7 @@ export function* worldSteps(track: Track): Steps<World> {
       }
       spout?.update(t, spoutAt, flash, reducedMotion);
       if (spout) trail.update(t, spoutAt);
+      whitewater.update(t);
       waterMaterial.uniforms.uTime.value = t;
       water.position.x = Math.floor(eye.x / CELL) * CELL;
       water.position.z = Math.floor(eye.z / CELL) * CELL;

@@ -3,6 +3,7 @@ import { createDolphinModel } from './dolphin-model';
 import { poseDolphin } from './dolphin-pose';
 import { animateJet, createJet } from './jets';
 import { angle, clamp, createRacer, restingHeight, stepRacer, type Racer } from './physics';
+import { openWater } from './open-water';
 import type { Point, Track } from './tracks';
 import { waterHeight, type WaterProfile } from './water';
 
@@ -11,6 +12,9 @@ const FIRST_ID = 40;
 const GAP: [number, number] = [11, 21];
 /** Half the way they cover, from out of view to out of view. */
 const REACH = 78;
+/** Half the way the pod covers, and the meters between one dolphin and the next. */
+const SPAN = REACH * 0.42,
+  LANES = 3.4;
 const DOLPHIN = { speed: 8.5, lift: 5.4, rest: 1.5 };
 
 interface Dolphin {
@@ -27,7 +31,7 @@ export class Passersby {
   readonly group = new T.Group();
   /** Out on the water right now, for their wake and spray. */
   racers: Racer[] = [];
-  onSplash?: (x: number, y: number, z: number, strength: number) => void;
+  onSplash?: (x: number, y: number, z: number, vx: number, vz: number, down: boolean) => void;
   private jets: T.Group[] = [];
   private pod: Dolphin[] = [];
   private act?: {
@@ -56,7 +60,7 @@ export class Passersby {
     const { position } = this.pod[0].mesh;
     return act.age > 0.8 ? { x: position.x, y: position.y, z: position.z } : undefined;
   }
-  /** Send them off now, for pictures and tests. */
+  /** Send them off now. Dolphins stay away from a view where something stands in their way. */
   send(
     kind: 'riders' | 'dolphins',
     stage: Point,
@@ -69,6 +73,11 @@ export class Passersby {
     this.act = { kind, age: 0, way, from: { x: stage.x, z: stage.z }, view };
     this.previous = kind;
     if (kind === 'dolphins') {
+      const near = this.freeLane(15 + farther + this.random() * 7, track);
+      if (near === undefined) {
+        this.act = undefined;
+        return;
+      }
       if (!this.pod.length) {
         const model = createDolphinModel();
         this.pod = [0, 1, 2].map((i) => {
@@ -80,9 +89,8 @@ export class Passersby {
           return { mesh, lane: 0, lag: 0, above: false };
         });
       }
-      const near = 15 + farther + this.random() * 7;
       this.pod.forEach((d, i) => {
-        d.lane = near + i * 3.4;
+        d.lane = near + i * LANES;
         d.lag = i * (0.5 + this.random() * 0.5);
         d.above = false;
       });
@@ -110,6 +118,20 @@ export class Passersby {
         vz: Math.cos(yaw) * 24,
       });
     });
+  }
+  /** How far out the pod can cross with open water all the way, starting from where it would like to. */
+  private freeLane(wanted: number, track: Track) {
+    const clear = openWater(track);
+    return [0, 4, -4, 8, 12, 16]
+      .map((aside) => Math.max(15, wanted + aside))
+      .find((near) => {
+        for (let along = -SPAN - 6; along <= SPAN + 6; along += 2)
+          for (let i = 0; i < 3; i++) {
+            const { x, z } = this.at(along, near + i * LANES);
+            if (!clear(x, z, 1.5)) return false;
+          }
+        return true;
+      });
   }
   /** A point along their way, and so far beyond the rider. */
   private at(along: number, beyond: number): Point {
@@ -184,33 +206,34 @@ export class Passersby {
   private swim(age: number, time: number, water: WaterProfile) {
     const { view, way } = this.act!,
       { speed, lift, rest } = DOLPHIN,
+      yaw = view + (way * Math.PI) / 2,
       flight = (2 * lift) / 9.81,
-      span = REACH * 0.42,
       beat = flight + rest;
     let gone = true;
     for (const d of this.pod) {
-      const along = (age - d.lag) * speed - span,
+      const along = (age - d.lag) * speed - SPAN,
         { x, z } = this.at(along, d.lane + Math.sin(along * 0.08 + d.lane) * 1.2),
         sea = waterHeight(x, z, time, water),
         phase = (((age - d.lag) % beat) + beat) % beat,
-        jumping = phase < flight && Math.abs(along) < span,
+        jumping = phase < flight && Math.abs(along) < SPAN,
         // Under the surface between jumps, and deeper at both ends of the way.
         dip = Math.sin(clamp((phase - flight) / rest, 0, 1) * Math.PI) * 1.1,
         height = jumping ? lift * phase - 4.905 * phase * phase : -dip,
         rate = jumping
           ? lift - 9.81 * phase
           : -Math.cos(clamp((phase - flight) / rest, 0, 1) * Math.PI) * lift;
-      d.mesh.visible = Math.abs(along) < span + 6;
-      if (along < span + 6) gone = false;
+      d.mesh.visible = Math.abs(along) < SPAN + 6;
+      if (along < SPAN + 6) gone = false;
       if (!d.mesh.visible) {
         d.above = false;
         continue;
       }
       d.mesh.position.set(x, sea - 0.45 + height, z);
-      d.mesh.rotation.set(-Math.atan2(rate, speed), view + (way * Math.PI) / 2, 0);
+      d.mesh.rotation.set(-Math.atan2(rate, speed), yaw, 0);
       poseDolphin(d.mesh as T.Group, jumping ? phase : flight + 1, flight, age * 5 + d.lane);
       const above = height > 0.5;
-      if (above !== d.above) this.onSplash?.(x, sea, z, above ? 0.08 : 0.16);
+      if (above !== d.above)
+        this.onSplash?.(x, sea, z, Math.sin(yaw) * speed, Math.cos(yaw) * speed, !above);
       d.above = above;
     }
     if (gone) this.clear();

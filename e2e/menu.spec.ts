@@ -17,7 +17,7 @@ test('the keyboard leads from the title to a race, and choices survive a reload'
       const { audio } = (window as any).__testEngine;
       return `${audio.context?.state} ${audio.status.samples}`;
     });
-  await expect.poll(audio, { timeout: 15_000 }).toBe('running 16');
+  await expect.poll(audio, { timeout: 15_000 }).toBe('running 15');
   await page.keyboard.press('Enter');
   await expect(page.locator('#menu-home')).toBeHidden();
   await expect(page.locator('#course [value="0"]')).toBeFocused();

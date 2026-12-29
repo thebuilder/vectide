@@ -253,8 +253,11 @@ export class RaceAudio {
   knock(strength: number) {
     if (this.enabled && !this.suspended) this.effects?.knock(strength);
   }
-  dolphin(sound: 'dolphin' | 'breach', distance: number) {
+  dolphin(sound: 'dolphin' | 'splash', distance: number) {
     if (this.enabled && !this.suspended) this.effects?.dolphin(sound, distance);
+  }
+  orca(sound: 'blow' | 'crash', distance: number) {
+    if (this.enabled && !this.suspended) this.effects?.orca(sound, distance);
   }
   thunder(distance: number) {
     if (this.enabled && !this.suspended) this.effects?.thunder(distance);
