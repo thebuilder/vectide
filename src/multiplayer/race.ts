@@ -13,6 +13,7 @@ import {
   advanceFinishLap,
   collideRacers,
   createRacer,
+  floatAt,
   recoverRacer,
   stepRacer,
   updateProgress,
@@ -73,6 +74,7 @@ export class NetworkRace {
     this.racers = members.map((m) =>
       Object.assign(createRacer(track, m.slot), { name: m.name, color: COLORS[m.color] }),
     );
+    if (!track.practiceRadius) for (const r of this.racers) floatAt(r, track, this.tick * STEP);
   }
   syncLobby(members: Member[], riding: number[]) {
     if (!this.track.practiceRadius) return;
