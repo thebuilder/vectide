@@ -2,6 +2,7 @@ import { polygonContact } from './hull-contact';
 import type { Point, Obstacle, Gate } from './tracks';
 import type { WaveZone } from './water';
 import type { Current } from './current';
+import type { RivalLane } from './rival-lanes';
 export interface Landform {
   name: string;
   kind: 'island' | 'dock' | 'rock' | 'marsh';
@@ -113,8 +114,9 @@ const beside = (land: Landform, tunnel: Sluice, side: 1 | -1): Landform => {
 };
 /** A low jump in front of an opening. A dive needs the height, and starts where this one lands. */
 const kicker = ({ x, z, tx, tz, thickness }: Sluice): number[] => {
+  // Far enough back that a fast rider still comes down in front of the opening.
   // It starts deep enough that no trough bares the front edge, which would stop a craft dead.
-  const back = thickness / 2 + 47;
+  const back = thickness / 2 + 50;
   return [x - tx * back, z - tz * back, tx, tz, 22, 4.5, 11, -2.6];
 };
 /** Lined up on the start gate, past the end of the floe that everyone else rides around. */
@@ -192,7 +194,7 @@ export const COURSE_LAYOUTS = {
       { name: 'Start / finish', at: [0, 0], width: 40 },
       { name: 'Crescent turn', at: [105, -140], width: 48 },
       { name: 'Reef entrance', at: [270, 30], width: 64 },
-      { name: 'Outer reef', at: [218, 155], width: 64 },
+      { name: 'Outer reef', at: [240, 165], width: 50 },
       { name: 'Lagoon turn', at: [27.5, 167.5], width: 48 },
     ],
     route: [
@@ -206,10 +208,13 @@ export const COURSE_LAYOUTS = {
       [220, -24],
       [250, 5],
       [273, 40],
-      [282, 77],
-      [278, 110],
-      [227.5, 150],
-      [165, 170],
+      [283, 77],
+      [283, 115],
+      [264, 150],
+      // Straight again well before the first of the two jumps.
+      [230, 168],
+      [190, 170],
+      [150, 170],
       [95, 170],
       [27.5, 167.5],
       [0, 135],
@@ -285,12 +290,12 @@ export const COURSE_LAYOUTS = {
     zones: [
       zone('Start bay rollers', 0.0, -32.5, 0, 1, 125.0, 85.0, 0.35, 1.1, 26, 4),
       zone('Island lee', 97.5, -47.5, 0, 1, 100.0, 75.0, 0.8, 0),
-      zone('Reef wave channel', 283, 80, -0.1, -Math.sqrt(0.99), 110, 110, 0.2, 2.7, 30, 5),
+      zone('Reef wave channel', 283, 76, -0.1, -Math.sqrt(0.99), 100, 110, 0.2, 2.7, 30, 5),
       zone('Jump straight', 142.5, 168.5, 1, 0, 210.0, 77.5, 0.88, 0),
       zone('Inner lagoon', -32.5, 77.5, 0, 1, 130.0, 95.0, 0.9, 0),
     ],
     rampCenters: [
-      [205, 170],
+      [194, 170],
       [105, 170],
       [-3, -27.5, 0, -1],
     ],
@@ -325,8 +330,8 @@ export const COURSE_LAYOUTS = {
       { name: 'Container turn', at: [148.5, -90], width: 44 },
       { name: 'Inner basin', at: [139, 14], width: 32, facePrevious: true },
       { name: 'Harbor mouth', at: [256.5, 78.75], width: 80 },
-      { name: 'Cargo south passage', at: [175, 170], width: 100 },
-      { name: 'Southwest basin', at: [50, 143], width: 44, facePrevious: true },
+      { name: 'Cargo south passage', at: [207, 161], width: 100 },
+      { name: 'Southwest basin', at: [50, 143], width: 52, facePrevious: true },
       { name: 'West breakwater', at: [-69.75, 63], width: 44 },
     ],
     route: [
@@ -372,8 +377,9 @@ export const COURSE_LAYOUTS = {
       zone('South basin', 166.5, 167.4, 1, 0, 157.5, 72, 0.9, 0),
       zone('West basin', -31.5, 90, 0, 1, 126, 90, 0.85, 0),
     ],
-    // Inside the bend, 11 m off the racing line. It costs about a second, less with a clean landing boost.
-    rampCenters: [[-44, 102, -0.5, -0.866, 16, 7, 10]],
+    // Along the straight in the south basin, on its outside. It costs no time worth
+    // mentioning, and a flip off it is a gain.
+    rampCenters: [[156, 178.5, -1, 0, 16, 7, 10]],
   },
   storm: {
     turnSigns: [
@@ -385,7 +391,7 @@ export const COURSE_LAYOUTS = {
     checkpoints: [
       { name: 'Start / finish', at: [-112, -45], width: 40 },
       { name: 'West approach', at: [-112, 35], width: 56, facePrevious: true },
-      { name: 'Cross-swell reef', at: [32, 106], width: 40 },
+      { name: 'Cross-swell reef', at: [32, 106], width: 56 },
       // Let the shore fit span the channel between the breakwater and offshore ridge.
       { name: 'East channel', at: [205, 35], width: 180 },
       { name: 'Signal east turn', at: [175, -79], width: 56, facePrevious: true },
@@ -406,13 +412,14 @@ export const COURSE_LAYOUTS = {
       [123, -111],
       [68, -142],
       [8, -115],
-      [-52, -83],
-      [-95, -60],
-      [-112, -60],
+      [-45, -98],
+      [-88, -80],
+      [-106, -67],
+      [-112, -54],
     ],
     land: [
       island('Signal island', 85, -30, 120, 100, 14, 'rock'),
-      island('East breakwater', 142, 20, 34, 46, 5, 'rock'),
+      island('East breakwater', 140.5, 20, 34, 46, 5, 'rock'),
       island('Cross-swell reef', 25, 170, 36, 30, 6, 'rock'),
       // Keep the first sector's sightline open across the inside of the sweep.
       island('Western reef', -15, 40, 32, 36, 6, 'rock'),
@@ -428,8 +435,8 @@ export const COURSE_LAYOUTS = {
       zone('West wave train', -50, 70, 1, 0.45, 108, 66, 0.1, 1.4, 29, 5),
       zone('Departure lee', -112, -16, 0, 1, 180, 65, 0.9, 0),
     ],
-    // Inside the home sweep, with calm water beside it for anyone who rides past.
-    rampCenters: [[4, -102, -0.848, 0.53, 16, 7, 10]],
+    // Outside the home sweep, far enough from the big waves to line it up. It points at the finish.
+    rampCenters: [[-30, -116, -0.9, 0.43, 16, 7, 10]],
   },
   spillway: {
     turnSigns: [
@@ -590,11 +597,7 @@ export const COURSE_LAYOUTS = {
       zone('Return swell', 190, 125, -1, 0, 110, 70, 0.2, 1.4, 62, 8.5),
       zone('Last corner', 50, 112, -1, 0, 190, 90, 0.8, 0),
     ],
-    rampCenters: [
-      // On the way out of the open water, over the last big swell.
-      [222, 85, -0.8, 0.6, 20, 6, 12],
-      kicker(TUNNEL),
-    ],
+    rampCenters: [kicker(TUNNEL)],
   },
   estuary: {
     turnSigns: [
@@ -759,6 +762,20 @@ export const COURSE_LAYOUTS = {
         [256, 194],
       ]),
     ],
+    lanes: [
+      {
+        // Out in the ebb, over the ramp and through the far opening of the bridge.
+        gates: [1, 2],
+        path: [
+          [-18, -30],
+          [-27, -90],
+          [-28, -258],
+          [-2, -334],
+          [48, -388],
+          [112, -414],
+        ].map(([x, z]) => ({ x, z })),
+      },
+    ],
     rampCenters: [
       // In the current, on the way to the far opening of the bridge.
       [-28, -165, 0, -1, 20, 7, 12],
@@ -785,6 +802,7 @@ export const COURSE_LAYOUTS = {
     turnSigns: CourseTurnSign[];
     sluices?: Sluice[];
     currents?: Current[];
+    lanes?: RivalLane[];
   }
 >;
 

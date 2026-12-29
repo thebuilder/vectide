@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { gatePointClear } from '../src/game/course-layout';
-import { pickupRows } from '../src/game/pickups';
+import { pickupRows, Pickups } from '../src/game/pickups';
+import { courseStyle } from '../src/game/course-style';
 import { aiInput, createRacer, crossesGate, stepRacer, updateProgress } from '../src/game/physics';
 import { TRACKS, type Point } from '../src/game/tracks';
 import { waveZoneWeight } from '../src/game/water';
@@ -58,7 +59,6 @@ it.each([
 
 it.each([
   { track: palm, row: 1, from: 'Crescent turn', to: 'Reef entrance' },
-  { track: palm, row: 2, from: 'Crescent turn', to: 'Reef entrance' },
   { track: palm, row: 4, from: 'Lagoon turn', to: 'Start / finish' },
   { track: port, row: 1, from: 'Container turn', to: 'Inner basin' },
   { track: port, row: 3, from: 'Cargo south passage', to: 'Southwest basin' },
@@ -85,17 +85,18 @@ it.each([
 );
 
 it.each(TRACKS)('keeps pickups within reach of both racing speeds on $name', (track) => {
-  const boxes = pickupRows(track);
+  const items = new Pickups(track, true),
+    { boxes } = items;
   for (const difficulty of ['normal', 'expert'] as const) {
     const r = createRacer(track, 1);
-    const distances = Array<number>(5).fill(Infinity);
+    const distances = Array<number>(courseStyle(track.id).pickups.rows.length).fill(Infinity);
     let retries = 0;
     let lastAir = 0;
     for (let frame = 0; frame < 120 * 90 && !r.finished; frame++) {
       const previous = { x: r.x, z: r.z };
       const nextGate = r.nextGate;
       const approaching = r.approachingGate;
-      const input = aiInput(r, track, [r], difficulty);
+      const input = aiInput(r, track, [r], difficulty, 0, items.aim(r, [r]));
       if (!approaching && r.approachingGate) retries++;
       stepRacer(r, input, track, frame / 120, 1 / 120);
       if (r.wet === 0) lastAir = frame / 120;
@@ -114,7 +115,7 @@ it.each(TRACKS)('keeps pickups within reach of both racing speeds on $name', (tr
     // An expert can sail wide of one row after a big jump.
     const reached = distances.filter((distance) => distance < 5).length;
     expect(reached, `${difficulty} ${distances.map(Math.round)}`).toBeGreaterThanOrEqual(
-      difficulty === 'normal' ? 5 : 4,
+      distances.length - (difficulty === 'normal' ? 0 : 1),
     );
   }
 });

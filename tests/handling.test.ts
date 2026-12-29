@@ -1,12 +1,15 @@
 import { expect, it } from 'vitest';
 import { createRacer, stepRacer, type Input } from '../src/game/physics';
+import { GLIDE_RELIEF } from '../src/game/glide';
 import { TRACKS, type Track } from '../src/game/tracks';
 import { waterHeight } from '../src/game/water';
 
 const dt = 1 / 120;
 const full: Input = { throttle: 1, steer: 0, brake: 0, lean: 0 };
 const flat: Track = { ...TRACKS[0], wave: 0, waveZones: [], land: [], obstacles: [], ramps: [] };
-const cruise = Math.sqrt(21 / 0.03);
+const cruise = Math.sqrt(21 / 0.03),
+  /** After a few seconds of clean riding, see glide.ts. */
+  gliding = cruise / Math.sqrt(1 - GLIDE_RELIEF);
 const speed = (r: ReturnType<typeof createRacer>) => Math.hypot(r.vx, r.vz);
 function rider(velocity = 0) {
   const r = createRacer(flat, 0);
@@ -25,7 +28,7 @@ it('launches quickly but builds the upper speed range over several seconds', () 
   expect(half).toBeLessThan(0.8);
   expect(almost).toBeGreaterThan(2.5);
   expect(almost).toBeLessThan(3.3);
-  expect(speed(r)).toBeCloseTo(cruise, 1);
+  expect(speed(r)).toBeCloseTo(gliding, 1);
 });
 it('covers ground as quickly as the indicated speed and tracks the bow under power', () => {
   const r = rider();

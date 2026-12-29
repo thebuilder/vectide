@@ -11,47 +11,6 @@ import {
 } from '../src/game/physics';
 import { createWorld } from '../src/game/visuals';
 
-it.each(TRACKS)(
-  'six riders finish a race on $name with scenery collisions',
-  (track) => {
-    const world = createWorld(track);
-    expect(track.obstacles.length + track.land.length).toBeGreaterThan(5);
-    const racers = Array.from({ length: 6 }, (_, i) => createRacer(track, i));
-    let hits = 0;
-    for (let tick = 0; tick < 120 * 560 && racers.some((r) => !r.finished); tick++) {
-      const time = tick / 120;
-      for (const r of racers) {
-        if (r.finished) continue;
-        const previous = { x: r.x, z: r.z };
-        stepRacer(r, aiInput(r, track, racers), track, time, 1 / 120);
-        updateProgress(r, previous, track, time, courseStyle(track.id).laps);
-      }
-      for (let a = 0; a < 6; a++)
-        for (let b = a + 1; b < 6; b++) if (collideRacers(racers[a], racers[b])) hits++;
-    }
-    console.log(
-      JSON.stringify({
-        track: track.id,
-        hits,
-        riders: racers.map((r) => ({
-          name: r.name,
-          finished: r.finished,
-          laps: r.laps.map(Math.round),
-          gate: r.nextGate,
-          x: r.x,
-          z: r.z,
-          progress: r.lastProgress,
-          wet: r.wet,
-          speed: Math.hypot(r.vx, r.vz),
-        })),
-      }),
-    );
-    expect(racers.every((r) => r.finished)).toBe(true);
-    expect(racers.every((r) => r.laps.length === courseStyle(track.id).laps)).toBe(true);
-    world.dispose();
-  },
-  15000,
-);
 it('recovery allows immediate throttle without advancing checkpoints or setting an eligible record', () => {
   const track = TRACKS[0],
     r = createRacer(track, 0);

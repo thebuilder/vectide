@@ -34,7 +34,16 @@ export interface CourseStyle {
   /** Laps in a race, so every race takes about as long. */
   laps: number;
   /** Pickup rows as fractions of the lap, how many lanes each has, and the meters between them. */
-  pickups: { rows: number[]; lanes: number; spacing: number; wideRows: number[] };
+  pickups: {
+    rows: number[];
+    lanes: number;
+    spacing: number;
+    wideRows: number[];
+    /** Rows with open water in the middle and two crates on each side, so riders have to pick one. */
+    splitRows?: number[];
+    /** Channels so narrow that a rival who leaves the line for a crate ends up against a wall. */
+    keepLine?: boolean;
+  };
   /** Stretches of the lap with room for dolphins beside a rider. They meet you in one of them. */
   wildlife: [from: number, to: number][];
   /** Share of the lap where the landmark stands. */
@@ -57,7 +66,7 @@ const PORT: CourseStyle = {
   pickups: { rows: [0.13, 0.3, 0.5, 0.71, 0.96], lanes: 3, spacing: 5, wideRows: [2] },
   wildlife: [],
   landmark: 0.46,
-  records: 'v17',
+  records: 'v18',
 };
 const STYLES: Record<string, CourseStyle> = {
   palms: {
@@ -70,14 +79,20 @@ const STYLES: Record<string, CourseStyle> = {
     ridge: 0x48273f,
     showpieces: ['dolphins'],
     song: { name: 'Sapphire Wake', url: '/music/sapphire-wake.mp3' },
-    pickups: { rows: [0.125, 0.25, 0.4, 0.595, 0.92], lanes: 5, spacing: 5, wideRows: [] },
+    pickups: {
+      rows: [0.123, 0.245, 0.4, 0.572, 0.921],
+      lanes: 5,
+      spacing: 5,
+      wideRows: [],
+      splitRows: [2],
+    },
     wildlife: [
       [0.18, 0.31],
       [0.5, 0.58],
       [0.82, 0.95],
     ],
-    landmark: 0.4,
-    records: 'v13',
+    landmark: 0.3927,
+    records: 'v14',
   },
   harbor: PORT,
   storm: {
@@ -91,12 +106,12 @@ const STYLES: Record<string, CourseStyle> = {
     showpieces: ['boat', 'waterspout', 'lightning'],
     song: { name: 'Chrome Horizon', url: '/music/chrome-horizon.mp3' },
     pickups: {
-      rows: [0.235, 0.405, 0.565, 0.725, 0.955],
+      rows: [0.066, 0.235, 0.405, 0.565, 0.735],
       lanes: 3,
       spacing: 5,
       wideRows: [0, 1, 2, 3, 4],
     },
-    records: 'v18',
+    records: 'v19',
   },
   spillway: {
     ...PORT,
@@ -116,7 +131,7 @@ const STYLES: Record<string, CourseStyle> = {
       spacing: 5,
       wideRows: [0, 1, 2, 3, 4],
     },
-    records: 'v2',
+    records: 'v3',
   },
   floes: {
     ...PORT,
@@ -134,8 +149,9 @@ const STYLES: Record<string, CourseStyle> = {
       lanes: 3,
       spacing: 5,
       wideRows: [3, 4],
+      keepLine: true,
     },
-    records: 'v1',
+    records: 'v2',
   },
   estuary: {
     ...PORT,
@@ -151,8 +167,8 @@ const STYLES: Record<string, CourseStyle> = {
     showpieces: ['starlings'],
     song: { name: 'Daybreak Tide', url: '/music/daybreak-tide.mp3' },
     laps: 2,
-    pickups: { rows: [0.06, 0.23, 0.54, 0.71, 0.9], lanes: 3, spacing: 5, wideRows: [] },
-    records: 'v2',
+    pickups: { rows: [0.06, 0.23, 0.37, 0.54, 0.71, 0.9], lanes: 3, spacing: 5, wideRows: [] },
+    records: 'v3',
   },
   school: {
     ...PORT,
@@ -165,7 +181,17 @@ const STYLES: Record<string, CourseStyle> = {
   practice: { ...PORT, skyline: 8, ridge: 0x243b55, showpieces: [] },
 };
 export const courseStyle = (id: string): CourseStyle => STYLES[id] ?? PORT;
+/** How far each crate of a row stands from the middle of the route, in lanes. */
+export function rowLanes({ lanes, splitRows }: CourseStyle['pickups'], row: number): number[] {
+  if (splitRows?.includes(row)) return [-2.8, -1.8, 1.8, 2.8];
+  return Array.from({ length: lanes }, (_, lane) => lane - (lanes - 1) / 2);
+}
 /** Lengths a set of pickups can have, which is all an online guest needs to check. */
 export const PICKUP_COUNTS = [
-  ...new Set([0, ...Object.values(STYLES).map(({ pickups: p }) => p.rows.length * p.lanes)]),
+  ...new Set([
+    0,
+    ...Object.values(STYLES).map(({ pickups: p }) =>
+      p.rows.reduce((sum, _, row) => sum + rowLanes(p, row).length, 0),
+    ),
+  ]),
 ];

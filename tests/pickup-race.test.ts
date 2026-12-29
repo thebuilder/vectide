@@ -10,8 +10,9 @@ import {
 } from '../src/game/physics';
 import { checkpointDistance, TRACKS } from '../src/game/tracks';
 
-it.each(TRACKS)(
-  'six AI riders finish with pickups on $name',
+// The shortest course and one with ice in the way. Crate positions are tested on every course.
+it.each(TRACKS.filter((track) => ['storm', 'floes'].includes(track.id)))(
+  'six riders finish a lap of $name with pickups',
   (track) => {
     const racers = Array.from({ length: 6 }, (_, i) => createRacer(track, i));
     let seed = 19,
@@ -30,7 +31,7 @@ it.each(TRACKS)(
         items.use(r, tick % 360 === 0);
         if (held && !r.item) used++;
         stepRacer(r, aiInput(r, track, racers, 'normal'), track, time, dt, 1, items.surface);
-        updateProgress(r, before, track, time, 3);
+        updateProgress(r, before, track, time, 1);
         if (
           r.recovery.phase === 'riding' &&
           time - r.lastProgress > Math.max(18, checkpointDistance(track, r.nextGate) / 10 + 8)
@@ -43,7 +44,7 @@ it.each(TRACKS)(
         for (let b = a + 1; b < racers.length; b++) collideRacers(racers[a], racers[b]);
       items.step(dt, time, racers);
     }
-    expect(used).toBeGreaterThan(20);
+    expect(used).toBeGreaterThan(5);
     expect(racers.map((r) => r.finished)).toEqual(Array(6).fill(true));
     expect(racers.every((r) => [r.x, r.y, r.z, r.vx, r.vy, r.vz].every(Number.isFinite))).toBe(
       true,

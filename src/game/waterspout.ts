@@ -15,6 +15,31 @@ const axisGLSL = `
          + vec2(26., 14.)*h*h;
   }`;
 
+/** Points of the foam it leaves behind, and how long the foam lasts, in seconds. */
+export const SPOUT_TRAIL = 12;
+export const FOAM_LIFE = 9;
+const TRAIL_STEP = 11;
+
+/** Where the column has been: x, z and seconds since, the newest first. */
+export class SpoutTrail {
+  readonly points: T.Vector3[] = Array.from({ length: SPOUT_TRAIL }, () => new T.Vector3());
+  private past: { x: number; z: number; time: number }[] = [];
+  update(time: number, { x, z }: Point) {
+    const last = this.past[0];
+    // A new race or another course starts with clean water.
+    if (last && (time < last.time || Math.hypot(x - last.x, z - last.z) > 60)) this.past = [];
+    if (!this.past.length || Math.hypot(x - this.past[0].x, z - this.past[0].z) > TRAIL_STEP) {
+      this.past.unshift({ x, z, time });
+      this.past.length = Math.min(this.past.length, SPOUT_TRAIL - 1);
+    } else if (this.past.length === 1) this.past[0].time = time;
+    this.points[0].set(x, z, 0);
+    for (let i = 1; i < SPOUT_TRAIL; i++) {
+      const p = this.past[i - 1] ?? this.past.at(-1)!;
+      this.points[i].set(p.x, p.z, time - p.time);
+    }
+  }
+}
+
 /** A column of spray and cloud between the storm and the sea. `spout.ts` moves it. */
 export function createWaterspout(track: Track) {
   const group = new T.Group();

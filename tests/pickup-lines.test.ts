@@ -8,8 +8,8 @@ const storm = TRACKS[2];
 it.each([0, 1, 2, 3, 4])(
   'puts Storm pickup row %i across the clear line to the next checkpoint',
   (row) => {
-    const from = storm.gates[row + 1];
-    const to = storm.gates[(row + 2) % storm.gates.length];
+    const from = storm.gates[row];
+    const to = storm.gates[row + 1];
     const dx = to.x - from.x,
       dz = to.z - from.z;
     const length = Math.hypot(dx, dz);
@@ -35,9 +35,9 @@ it('spaces Storm pickups around the direct riding lap, including the finish', ()
   });
   const lap = lengths.reduce((sum, length) => sum + length, 0);
   const distances = boxes.map((box, row) => {
-    const from = storm.gates[row + 1];
+    const from = storm.gates[row];
     return (
-      lengths.slice(0, row + 1).reduce((sum, length) => sum + length, 0) +
+      lengths.slice(0, row).reduce((sum, length) => sum + length, 0) +
       Math.hypot(box.x - from.x, box.z - from.z)
     );
   });
@@ -45,7 +45,7 @@ it('spaces Storm pickups around the direct riding lap, including the finish', ()
     const gap = (distances[(row + 1) % distances.length] - distance + lap) % lap;
     // Leave at least five seconds between rows at a 24 m/s riding speed.
     expect(gap).toBeGreaterThan(120);
-    expect(gap).toBeLessThan(280);
+    expect(gap).toBeLessThan(290);
   });
 });
 

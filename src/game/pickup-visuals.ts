@@ -133,7 +133,7 @@ export class PickupVisuals {
       const proximity = viewer
         ? 1 - T.MathUtils.smoothstep(Math.hypot(box.x - viewer.x, box.z - viewer.z), 65, 100)
         : 1;
-      mesh.visible = (available || animation.amount > 0) && proximity > 0;
+      mesh.visible = (available || animation.amount > 0) && proximity > 0.02;
       mesh.scale.setScalar(reducedMotion ? 1 : Math.max(0.001, animation.amount));
       mesh.rotation.y = !available && !reducedMotion ? progress * Math.PI * 2 : 0;
       for (const child of mesh.children) {

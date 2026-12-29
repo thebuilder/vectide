@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './game';
 
-test('recorded sounds keep the balance the synthesized ones had', async ({ page }) => {
-  await page.goto('/e2e/fixtures/handling.html');
+test('recorded sounds keep their balance and stay under the music', async ({ page }) => {
+  await page.goto('/');
   const audio = await page.evaluate(async () => {
     const paths = ['engine-audio', 'sound-effects', 'samples'].map((n) => `/src/game/${n}.ts`);
     const [{ EngineAudio }, { SoundEffects }, { SampleBank, SAMPLES }] = await Promise.all(
@@ -55,7 +55,6 @@ test('recorded sounds keep the balance the synthesized ones had', async ({ page 
       cues,
     };
   });
-  console.log('Recorded audio levels:', audio);
   expect(audio.loaded).toBe(audio.total);
   // The old buzz measured 0.077. The motor must stay a bed under the music.
   expect(audio.cruise).toBeLessThan(0.077 * 0.25);

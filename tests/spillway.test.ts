@@ -36,7 +36,7 @@ it('gives every course a complete style, a song and both card pictures', () => {
     const style = courseStyle(id);
     expect(existsSync(`public${style.song.url}`), id).toBe(true);
     expect(style.showpieces.length, id).toBeGreaterThan(0);
-    expect(style.pickups.rows, id).toHaveLength(5);
+    expect(style.pickups.rows.length, id).toBeGreaterThanOrEqual(5);
     songs.add(style.song.url);
     expect(COURSE_SHOTS, 'scripts/course-shots.ts').toHaveProperty(id);
     for (const picture of [id, `${id}-lines`])

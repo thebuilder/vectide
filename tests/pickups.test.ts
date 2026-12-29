@@ -9,7 +9,7 @@ import {
   projectileHeight,
 } from '../src/game/pickups';
 import { createRacer, racePosition, stepRacer } from '../src/game/physics';
-import { TRACKS } from '../src/game/tracks';
+import { nearestPoint, TRACKS } from '../src/game/tracks';
 import { waterHeight, waveZoneWeight } from '../src/game/water';
 const track = TRACKS[0];
 const drive = { throttle: 1, steer: 0, brake: 0, lean: 0 };
@@ -32,15 +32,55 @@ describe('race pickups', () => {
       expect(box.x).toBeGreaterThan(track.ramps[0].x);
     }
   });
-  it('places five clear rows with room for each course', () => {
+  it('places clear rows with room for each course', () => {
     for (const t of TRACKS) {
       const boxes = pickupRows(t),
-        lanes = t.id === 'palms' ? 5 : 3;
-      expect(boxes).toHaveLength(5 * lanes);
-      expect(new Set(boxes.map((b) => `${b.x},${b.z}`)).size).toBe(5 * lanes);
-      for (let row = 0; row < 5; row++)
-        expect(boxes.filter((b) => b.row === row)).toHaveLength(lanes);
+        lanes = t.id === 'palms' ? 5 : 3,
+        rows = t.id === 'estuary' ? 6 : 5;
+      expect(new Set(boxes.map((b) => `${b.x},${b.z}`)).size).toBe(boxes.length);
+      for (let row = 0; row < rows; row++)
+        expect(boxes.filter((b) => b.row === row)).toHaveLength(
+          t.id === 'palms' && row === 2 ? 4 : lanes,
+        );
+      expect(boxes.every((b) => b.row < rows)).toBe(true);
     }
+  });
+  it('splits a Palm row, so the middle of the course holds no crate', () => {
+    const row = pickupRows(track).filter((box) => box.row === 2);
+    for (const box of row) {
+      const line = track.points[nearestPoint(track, box)];
+      expect(Math.hypot(box.x - line.x, box.z - line.z)).toBeGreaterThan(6);
+    }
+  });
+  it('sends rivals at the back to a free crate, and leaves the front to race', () => {
+    const { items, racers } = setup(),
+      row = items.boxes.filter((box) => box.row === 0),
+      gate = nearestPoint(track, row[2]),
+      from = track.points[gate - 30],
+      [r, other] = racers;
+    const yaw = Math.atan2(row[2].x - from.x, row[2].z - from.z);
+    for (const racer of racers)
+      Object.assign(racer, from, {
+        yaw,
+        wet: 1,
+        passed: 1,
+        nextGate: 1,
+        vx: Math.sin(yaw) * 25,
+        vz: Math.cos(yaw) * 25,
+      });
+    other.passed = 2;
+    other.nextGate = 2;
+    Object.assign(other, track.gates[1]);
+    expect(items.aim(r, racers)).toBe(row[2]);
+    other.passed = 0;
+    expect(items.aim(r, racers)).toBeUndefined();
+    other.passed = 2;
+    // Taken a moment ago, so it will not be back in time.
+    items.state.cooldowns[items.boxes.indexOf(row[2])] = RESPAWN;
+    expect(items.aim(r, racers)).not.toBe(row[2]);
+    items.state.cooldowns.fill(0);
+    r.item = 1;
+    expect(items.aim(r, racers)).toBeUndefined();
   });
   it('respects front and back exclusions while keeping random rewards', () => {
     const choices = (rank: number) =>
@@ -50,7 +90,7 @@ describe('race pickups', () => {
     expect(choices(3).size).toBe(7);
     for (let i = 0; i < 100; i++) expect([1, 2, 4, 5]).toContain(rollItem(2, 2, () => i / 100));
   });
-  it('collects one item, leaves neighboring boxes and respawns after seven seconds', () => {
+  it('collects one item, leaves neighboring boxes and respawns', () => {
     const { items, racers } = setup(),
       r = racers[0],
       box = items.boxes[0];
@@ -60,9 +100,9 @@ describe('race pickups', () => {
     expect(items.state.cooldowns[0]).toBe(RESPAWN);
     expect(items.state.cooldowns[1]).toBe(0);
     r.x += 100;
-    items.step(6, 6, racers);
+    items.step(RESPAWN - 1, RESPAWN - 1, racers);
     expect(items.state.cooldowns[0]).toBe(1);
-    items.step(1, 7, racers);
+    items.step(1, RESPAWN, racers);
     expect(items.state.cooldowns[0]).toBe(0);
   });
   it('uses press edges, and disabled items have no effects', () => {
@@ -340,9 +380,9 @@ it('a fast torpedo still detects direct contact between simulation positions', (
   expect(torpedo.kind).toBe(4);
 });
 
-it('spaces Palm rows around the course with only one on the final approach', async () => {
-  const { nearestPoint } = await import('../src/game/tracks');
-  const centers = pickupRows(track).filter((box, i) => i % 5 === 2);
+it('spaces Palm rows around the course with only one on the final approach', () => {
+  const boxes = pickupRows(track),
+    centers = [0, 1, 2, 3, 4].map((row) => boxes.filter((box) => box.row === row)[1]);
   const positions = centers.map((box) => nearestPoint(track, box));
   for (const [i, index] of positions.entries()) {
     const next = positions[(i + 1) % positions.length];

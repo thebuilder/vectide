@@ -1,4 +1,4 @@
-import { courseStyle } from './course-style';
+import { courseStyle, rowLanes } from './course-style';
 import { fitGateToShore, gatePointClear } from './course-layout';
 import { angle, clamp, racePosition, rampSurface, type Racer } from './physics';
 import type { Track } from './tracks';
@@ -19,7 +19,10 @@ export const ITEMS = [
   { name: 'WAKE EMITTER', description: 'Sends a wave behind you', color: '#b890ff' },
   { name: 'SHIELD', description: 'Takes the next hit for you', color: '#8ec5ff' },
 ] as const;
-export const RESPAWN = 7;
+/** Short enough that a leader does not empty a row for everyone behind. */
+export const RESPAWN = 4;
+/** Meters from which rivals start to steer for a crate. */
+const AIM_RANGE = 50;
 export const ITEM_REVEAL_SECONDS = 0.8;
 export const SHIELD_SECONDS = 8;
 export const MINE_TOSS_SECONDS = 0.55;
@@ -49,7 +52,8 @@ export interface PickupState {
 export function pickupRows(track: Track): Pickup[] {
   if (track.practiceRadius) return [];
   // Item rows belong to the route, independently of how many checkpoints it needs.
-  const { rows, lanes, spacing: apart, wideRows } = courseStyle(track.id).pickups;
+  const style = courseStyle(track.id).pickups,
+    { rows, lanes, spacing: apart, wideRows } = style;
   return rows.flatMap((fraction, row) => {
     const pointIndex = Math.round(fraction * track.points.length),
       p = track.points[pointIndex],
@@ -70,9 +74,9 @@ export function pickupRows(track: Track): Pickup[] {
       wideRows.includes(row) ? apart + 1 : apart,
       (gate.width - 8) / (lanes - 1),
     );
-    const points = Array.from({ length: lanes }, (_, lane) => ({
-      x: gate.x - gate.tz * (lane - (lanes - 1) / 2) * spacing,
-      z: gate.z + gate.tx * (lane - (lanes - 1) / 2) * spacing,
+    const points = rowLanes(style, row).map((lane) => ({
+      x: gate.x - gate.tz * lane * spacing,
+      z: gate.z + gate.tx * lane * spacing,
       row,
     }));
     if (
@@ -146,6 +150,7 @@ export class Pickups {
   }
   private readonly torpedoContact: ReturnType<typeof createTorpedoCollider>;
   private readonly glacier: boolean;
+  private readonly keepLine: boolean;
   private nextId = 1;
   private wakeClock = new Map<number, number>();
   constructor(
@@ -155,8 +160,37 @@ export class Pickups {
   ) {
     this.torpedoContact = createTorpedoCollider(track);
     this.glacier = courseStyle(track.id).showpieces.includes('glacier');
+    this.keepLine = !!courseStyle(track.id).pickups.keepLine;
     this.boxes = enabled ? pickupRows(track) : [];
     this.state = { cooldowns: this.boxes.map(() => 0), effects: [] };
+  }
+  /**
+   * The crate a rival rides for: free by the time they get there, and not taken by someone closer.
+   * Only the rear half of the field does this. With everyone at it, rivals spread over the lanes
+   * instead of racing each other, and they are armed all the time.
+   */
+  aim(r: Racer, racers: readonly Racer[]): Pickup | undefined {
+    if (!this.enabled || this.keepLine || r.item || r.wet === 0 || r.onRamp) return;
+    const speed = Math.max(8, Math.hypot(r.vx, r.vz)),
+      ahead = (q: Racer, box: Pickup) =>
+        (box.x - q.x) * Math.sin(q.yaw) + (box.z - q.z) * Math.cos(q.yaw);
+    let best: Pickup | undefined,
+      least = Infinity;
+    this.boxes.forEach((box, index) => {
+      const along = ahead(r, box);
+      if (along < 4 || along > AIM_RANGE || this.state.cooldowns[index] > along / speed) return;
+      const side = Math.abs((box.x - r.x) * Math.cos(r.yaw) - (box.z - r.z) * Math.sin(r.yaw));
+      // Close to the line they ride anyway.
+      if (side > along * 0.2) return;
+      const contested = racers.some((q) => {
+        if (q === r || q.item || !canUseItem(q)) return false;
+        const lead = ahead(q, box);
+        return lead > 0 && lead < along && Math.hypot(box.x - q.x, box.z - q.z) < lead * 1.05;
+      });
+      const cost = side + (contested ? 12 : 0);
+      if (cost < least) [least, best] = [cost, box];
+    });
+    if (best && racePosition(r, racers, this.track) > racers.length / 2) return best;
   }
   use(r: Racer, pressed: boolean) {
     const edge = pressed && !r.itemPressed;

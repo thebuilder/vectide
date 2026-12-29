@@ -1,5 +1,6 @@
 import type { Sluice } from './course-layout';
 import { submerged } from './dive';
+import { clamp } from './math';
 import type { Racer } from './physics';
 import type { Point } from './tracks';
 
@@ -16,6 +17,29 @@ export function sluiceOutline({ x, z, tx, tz, width, thickness }: Sluice): Point
     [t, -w],
     [-t, -w],
   ].map(([along, side]) => ({ x: x + tx * along - tz * side, z: z + tz * along + tx * side }));
+}
+/** Room for the humps and the snow on top, and for the edge of the picture. */
+const CLEARANCE = 1.9,
+  /** Meters over which the camera climbs before the edge, and comes down after it. */
+  CLIMB = 13;
+/**
+ * How far the chase camera has to rise so it goes over the ice or the steel while the rider goes
+ * under it. It would fly straight through otherwise.
+ */
+export function overSluice(
+  camera: { x: number; y: number; z: number },
+  sluices: readonly Sluice[] = [],
+): number {
+  let lift = 0;
+  for (const { x, z, tx, tz, width, thickness, height } of sluices) {
+    const dx = camera.x - x,
+      dz = camera.z - z,
+      along = Math.max(0, Math.abs(dx * tx + dz * tz) - thickness / 2 - 1),
+      side = Math.max(0, Math.abs(dz * tx - dx * tz) - width / 2 - 1),
+      near = clamp(1 - Math.hypot(along, side) / CLIMB, 0, 1);
+    lift = Math.max(lift, (height + CLEARANCE - camera.y) * near * near * (3 - 2 * near));
+  }
+  return lift;
 }
 /**
  * A craft under the gate is held down until it is through, so a dive that ends a moment early
