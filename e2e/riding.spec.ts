@@ -10,6 +10,32 @@ const player = (page: Page) =>
 const giveItem = (page: Page) =>
   page.evaluate(() => Object.assign((window as any).__testEngine.player, { item: 4 }));
 
+test('with automatic throttle W and S lean and Space brakes', async ({ page, game }) => {
+  await game.start({ mode: 'race' });
+  await page.keyboard.press('Escape');
+  await page.locator('#pause-help').click();
+  await expect(page.locator('.control-lean dt')).toHaveText('C SHIFT');
+  await page.locator('#auto-throttle').click();
+  await expect(page.locator('.control-lean dt')).toHaveText('W S');
+  await expect(page.locator('.control-throttle dt')).toHaveText('AUTO');
+  await page.locator('#close-help').click();
+  await page.locator('#resume').click();
+  await game.run(3);
+  expect((await player(page)).speed).toBeGreaterThan(10);
+  const input = () => page.evaluate(() => (window as any).__testEngine.input());
+  await page.keyboard.down('w');
+  expect(await input()).toMatchObject({ throttle: 1, brake: 0, lean: -1 });
+  await page.keyboard.up('w');
+  await page.keyboard.down('s');
+  expect(await input()).toMatchObject({ throttle: 1, brake: 0, lean: 1 });
+  await page.keyboard.up('s');
+  await page.keyboard.down('Space');
+  expect(await input()).toMatchObject({ throttle: 0, brake: 1, lean: 0 });
+  expect(await page.evaluate(() => localStorage.getItem('vectide:rider'))).toContain(
+    '"autoThrottle":true',
+  );
+});
+
 test('the keyboard rides, uses an item and pauses', async ({ page, game }) => {
   await game.start({ mode: 'race' });
   await page.keyboard.down('w');
@@ -112,6 +138,19 @@ test.describe('on a phone', () => {
     for (const key of ['stick', 'brake', 'flip'])
       await expect(page.locator(`[data-touch-key="${key}"]`)).toHaveClass(/held/);
     expect((await input()).steer).toBeGreaterThan(0.3);
+    // In a stunt a crooked pull is a flip and nothing else.
+    await touch('touchMove', [{ ...stick, x: stick.x - 16, y: stick.y + 34 }, brake, flip]);
+    await expect.poll(async () => (await input()).lean).toBeGreaterThan(0.5);
+    expect(
+      await page.evaluate(() => {
+        const e = (window as any).__testEngine;
+        e.stuntStick.read(0, 0, true);
+        e.player.air.armed = true;
+        const { steer, lean } = e.input();
+        e.player.air.armed = false;
+        return { steer: Math.abs(steer), lean };
+      }),
+    ).toEqual({ steer: 0, lean: 1 });
     await game.run(4);
     expect((await player(page)).speed).toBeLessThan(3);
     // A call or a notification takes the fingers away without lifting them.

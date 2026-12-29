@@ -790,6 +790,29 @@ dialog dd {
   transform: translate(var(--stick-x, 0px), var(--stick-y, 0px));
   pointer-events: none;
 }
+/* During a stunt the thumb runs on one rail at a time: up and down flips, sideways spins. */
+.touch-stick:is([data-stunt='ready'], [data-stunt='spin']) .stick-axis,
+.touch-stick:is([data-stunt='ready'], [data-stunt='flip']) .stick-axis::after {
+  background: var(--phosphor);
+}
+.touch-stick[data-stunt='flip'] .stick-axis,
+.touch-stick[data-stunt='spin'] .stick-axis::after {
+  background: none;
+}
+.touch-stick[data-stunt='flip'] .stick-axis::after {
+  width: 5px;
+  margin-left: -2px;
+}
+.touch-stick[data-stunt='spin'] .stick-axis {
+  height: 5px;
+  margin-top: -2px;
+}
+.touch-stick[data-stunt='flip'] .stick-thumb {
+  transform: translateY(var(--stick-y, 0px));
+}
+.touch-stick[data-stunt='spin'] .stick-thumb {
+  transform: translateX(var(--stick-x, 0px));
+}
 #touch-controls .touch-stick.held {
   background: #0b2025b3;
 }

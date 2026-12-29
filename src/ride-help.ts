@@ -1,4 +1,4 @@
-import { choice, onChoice, showChoice } from './choice';
+import { choice, onChoice, showChoice, toggle } from './choice';
 import './ride-help.css';
 
 /** One control: the key or button it lives on for each device, and what it does. */
@@ -9,8 +9,9 @@ const control = (
   gamepad: string,
   action: string,
   note = '',
+  auto = keyboard,
 ) =>
-  `<div class="control control-${name}"><dt data-keyboard="${keyboard}" data-touch="${touch}" data-gamepad="${gamepad}">${keyboard}</dt><dd>${action}${note && `<small>${note}</small>`}</dd></div>`;
+  `<div class="control control-${name}"><dt data-keyboard="${keyboard}" data-touch="${touch}" data-gamepad="${gamepad}" data-auto="${auto}">${keyboard}</dt><dd>${action}${note && `<small>${note}</small>`}</dd></div>`;
 
 const move = (title: string, drawing: string, text: string) =>
   `<li><svg viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">${drawing}</svg><h3>${title}</h3><p>${text}</p></li>`;
@@ -35,22 +36,23 @@ export const rideHelp = `
   <div class="help-body">
     <section id="help-controls">
       <dl>
-        ${control('throttle', 'W', 'AUTOMATIC', 'RT', 'Throttle')}
+        ${control('throttle', 'W', 'AUTOMATIC', 'RT', 'Throttle', '', 'AUTO')}
         ${control('steer', 'A D', 'STICK', 'LEFT STICK', 'Steer')}
-        ${control('brake', 'S', 'BRAKE', 'LT', 'Brake', 'Hold in a turn to drift')}
-        ${control('lean', 'SHIFT C', 'STICK', 'LEFT STICK', 'Lean', 'Back and forward')}
+        ${control('brake', 'S', 'BRAKE', 'LT', 'Brake', 'Hold in a turn to drift', 'SPACE')}
+        ${control('lean', 'C SHIFT', 'STICK', 'LEFT STICK', 'Lean', 'Forward and back', 'W S')}
         ${control('stunt', 'E', 'STUNT', 'RB', 'Stunt', 'Hold before a jump')}
         ${control('item', 'Q', 'USE', 'LB', 'Use a pickup')}
         ${control('reset', 'R', 'RESET', 'X', 'Back to the last gate')}
+        <div class="control auto-throttle"><dt>${toggle('auto-throttle', 'auto-throttle-label', false)}</dt><dd><span id="auto-throttle-label">Auto throttle</span><small>W and S lean instead</small></dd></div>
       </dl>
       <p class="help-objective">Ride between each pair of glowing buoys, in order. The amber chevrons point to the next one.</p>
     </section>
     <ul id="help-moves" hidden>
-      ${move('Start boost', `<path d="M8 36V6m48 30V6M8 9h48" stroke-dasharray="6 4"/>${craft(32, 24, 0)}`, 'Open the throttle right on GO. On a phone, hold BRAKE and let go on GO.')}
+      ${move('Start boost', `<path d="M8 36V6m48 30V6M8 9h48" stroke-dasharray="6 4"/>${craft(32, 24, 0)}`, 'Open the throttle, or let go of the brake, right on GO.')}
       ${move('Drift', `<path d="M8 36C8 14 24 8 58 8" stroke-dasharray="4 4"/>${craft(19, 17, 75)}`, 'Hold the brake while you steer. The tail swings out and you turn tighter.')}
       ${move('Tight carve', `<path d="M12 38C12 16 22 8 56 8" stroke-dasharray="4 4"/>${craft(18, 20, 32)}`, 'Lean forward while you steer. The bow bites and the turn gets tighter.')}
       ${move('Slipstream', `${craft(48, 20, 90)}<path d="M38 15H20m18 5H20m18 5H20" stroke-dasharray="7 3"/>${craft(10, 20, 90)}`, 'Follow close behind a rival. After a second their wake pulls you past top speed.')}
-      ${move('Big air', `${SEA}<path d="M10 28C20 6 44 6 54 28" stroke-dasharray="4 4"/>${craft(32, 12, 90)}`, 'Lean back just before a crest or ramp to jump higher. Match the slope you land on.')}
+      ${move('Big air', `${SEA}<path d="M10 28C20 6 44 6 54 28" stroke-dasharray="4 4"/>${craft(32, 12, 90)}`, 'Lean back before a crest or ramp to jump higher. Steer in the air to aim your landing.')}
       ${move('Dive', `${SEA}<path d="M4 6C14 2 20 38 34 38S50 16 60 8" stroke-dasharray="4 4"/>${craft(56, 11, 62)}`, 'Lean forward as you come down from a real jump and hold it. You go under, below mines and waves. Let go to leap out, or pull back to jump higher.')}
       ${move('Flip and spin', `${SEA}<path d="M32 4a11 11 0 1 1-10 6m0 0-1-6m1 6 6-1"/>${craft(32, 15, 135)}`, 'Hold stunt, let go in the air, then lean to flip or steer to spin. Let go of the stick to level out.')}
       ${move('Landing boost', `${SEA}<path d="M4 6 22 24"/>${craft(32, 26, 90)}<path d="m46 20 6 6-6 6m8-12 6 6-6 6"/>`, 'Land a flip or full spin facing forward for a boost. More turns make it longer. Upside down throws you off.')}

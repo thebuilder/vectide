@@ -162,6 +162,14 @@ body .control-lean.control-lean dt::before {
     transform: translateY(-17px);
   }
 }
+/* Only a keyboard has a choice. The stick already leans on touch and gamepad. */
+body:not([data-input='keyboard']) .auto-throttle {
+  display: none;
+}
+#help-dialog .auto-throttle dt {
+  border: 0;
+  background: none;
+}
 #help-dialog .help-objective {
   margin: 16px 0 0;
   color: #cfe0d9;

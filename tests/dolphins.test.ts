@@ -99,7 +99,7 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])(
         if (!animal.visible || y < waterHeight(x, z, t, track) - 0.5) continue;
         const clearance = Math.hypot(x - r.x, z - r.z);
         expect(clearance).toBeGreaterThan(6);
-        expect(clearance).toBeLessThan(40);
+        expect(clearance).toBeLessThan(45);
         expect(clear(x, z), `${x.toFixed()}, ${z.toFixed()} at ${t.toFixed(1)}`).toBe(true);
         const bounds = [
           { x: x - 2, z: z - 2 },

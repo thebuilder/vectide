@@ -107,7 +107,7 @@ app.innerHTML = `
 <div id="lap-split" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="course-intro" hidden><svg viewBox="-6 -6 212 172" fill="none" aria-hidden="true"><path id="course-intro-map" pathLength="1"/></svg><p id="course-intro-round"></p><h2 id="course-intro-name"></h2><p id="course-intro-laps"></p><p id="course-intro-skip" data-keyboard="Any key to skip" data-touch="Tap to skip" data-gamepad="Any button to skip">Any key to skip</p></div>
 <div id="countdown" hidden aria-live="polite"></div>
-<p id="start-tip" hidden data-keyboard="Press W on GO for a faster start" data-touch="Hold BRAKE and let go on GO for a faster start" data-gamepad="Press RT on GO for a faster start">Press W on GO for a faster start</p>
+<p id="start-tip" hidden data-keyboard="Press W on GO for a faster start" data-auto="Hold SPACE and let go on GO for a faster start" data-touch="Hold BRAKE and let go on GO for a faster start" data-gamepad="Press RT on GO for a faster start">Press W on GO for a faster start</p>
 <dialog id="pause-dialog"><h2 id="pause-title">Paused</h2><p id="pause-note"></p><div class="pause-volume">${volumeSlider('sounds-volume', 'Sounds')}${volumeSlider('music-volume', 'Music')}</div><button autofocus id="resume" class="primary">RESUME <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button><button id="restart" class="secondary">RESTART RACE</button><button id="exit" class="quiet">BACK TO COURSES</button><button id="pause-help" class="quiet">CONTROLS</button></dialog>
 ${rideHelp}
 ${schoolHud}
@@ -172,6 +172,15 @@ pickupsToggle.addEventListener('checkedchange', (event) => {
   engine.pickupsEnabled = event.detail.value;
   showBests();
 });
+const autoThrottle = toggleElement('auto-throttle');
+engine.autoThrottle = !!settings.autoThrottle;
+autoThrottle.checked = engine.autoThrottle;
+controls.showKeys();
+autoThrottle.addEventListener('checkedchange', (event) => {
+  engine.autoThrottle = event.detail.value;
+  saveSettings({ autoThrottle: engine.autoThrottle });
+  controls.showKeys();
+});
 /** The controls line covers the first straight, then clears the view. */
 const HELP_SECONDS = 12;
 const threatHud = new ThreatHud($('threat'));
@@ -187,7 +196,11 @@ engine.onFrame = (now) => {
   controls.poll(now);
   courseIntro.update();
   threatHud.update(engine.threat);
-  schoolCard.update(engine.school, ['countdown', 'racing'].includes(engine.state));
+  schoolCard.update(
+    engine.school,
+    ['countdown', 'racing'].includes(engine.state),
+    engine.autoThrottle,
+  );
   if (engine.school?.complete && ['countdown', 'racing'].includes(engine.state)) {
     engine.endSchool();
     $<HTMLDialogElement>('school-done').showModal();

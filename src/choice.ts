@@ -37,8 +37,8 @@ export function onChoice(id: string, pick: (value: string) => void) {
   });
 }
 
-export const toggle = (id: string, labelledBy: string) =>
-  `<ui-switch id="${id}" class="switch" aria-labelledby="${labelledBy}" default-checked><ui-switch-thumb></ui-switch-thumb></ui-switch>`;
+export const toggle = (id: string, labelledBy: string, on = true) =>
+  `<ui-switch id="${id}" class="switch" aria-labelledby="${labelledBy}" ${on ? 'default-checked' : ''}><ui-switch-thumb></ui-switch-thumb></ui-switch>`;
 
 export const toggleElement = (id: string) =>
   document.getElementById(id) as HTMLElementTagNameMap['ui-switch'];
