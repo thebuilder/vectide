@@ -1,8 +1,8 @@
 import { clamp } from './math';
 import type { Racer } from './physics';
 
-/** How fast the path turns at full lock, in radians per second. About half of what water allows. */
-const TURN = 0.6;
+/** How fast the path turns at full lock, in radians per second. About a quarter of what water allows. */
+const TURN = 0.3;
 /** Short hops between waves stay as they are. Control comes in over this stretch of airtime. */
 const FROM = 0.2,
   FULL = 0.5;
