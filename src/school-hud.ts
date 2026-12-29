@@ -18,20 +18,24 @@ const TITLES = {
   item: 'Pickups',
   start: 'Start boost',
 };
-const CUES: Record<Cue, Record<Device, string>> = {
+/** `auto` replaces the keyboard text when the throttle is automatic. */
+const CUES: Record<Cue, Record<Device, string> & { auto?: string }> = {
   steer: {
     keyboard: `Hold ${k('W')} to ride. Steer with ${k('A')} and ${k('D')} and pass between the buoys.`,
+    auto: `The throttle is automatic. Steer with ${k('A')} and ${k('D')} and pass between the buoys.`,
     touch: `The throttle is automatic. Slide the ${k('STICK')} to steer between the buoys.`,
     gamepad: `Hold ${k('RT')} to ride. Steer with the ${k('LEFT STICK')} and pass between the buoys.`,
   },
   drift: {
     keyboard: `Hold ${k('S')} while you steer into a turn. The tail swings out.`,
+    auto: `Hold ${k('SPACE')} while you steer into a turn. The tail swings out.`,
     touch: `Hold ${k('BRAKE')} while you steer into a turn. The tail swings out.`,
     gamepad: `Hold ${k('LT')} while you steer into a turn. The tail swings out.`,
   },
   jump: same('Line up with the ramp on the far straight and hold your speed.'),
   'jump-lean': {
     keyboard: `Lean back. Hold ${k('SHIFT')}`,
+    auto: `Lean back. Hold ${k('S')}`,
     touch: `Pull the ${k('STICK')} down`,
     gamepad: `Pull the ${k('LEFT STICK')} down`,
   },
@@ -50,11 +54,13 @@ const CUES: Record<Cue, Record<Device, string>> = {
   },
   'flip-lean': {
     keyboard: `Hold ${k('SHIFT')} to flip`,
+    auto: `Hold ${k('S')} to flip`,
     touch: `Pull the ${k('STICK')} down to flip`,
     gamepad: `Pull the ${k('LEFT STICK')} down to flip`,
   },
   'flip-level': {
     keyboard: `Let go of ${k('SHIFT')} and land`,
+    auto: `Let go of ${k('S')} and land`,
     touch: `Let go of the ${k('STICK')} and land`,
     gamepad: `Let go of the ${k('LEFT STICK')} and land`,
   },
@@ -62,11 +68,13 @@ const CUES: Record<Cue, Record<Device, string>> = {
   dive: same('Same ramp. Push the bow down in the air and hold it into the water.'),
   'dive-hold': {
     keyboard: `Lean forward. Hold ${k('C')} into the water`,
+    auto: `Lean forward. Hold ${k('W')} into the water`,
     touch: `Push the ${k('STICK')} up and hold it into the water`,
     gamepad: `Push the ${k('LEFT STICK')} up and hold it into the water`,
   },
   'dive-release': {
     keyboard: `Let go of ${k('C')} to leap out`,
+    auto: `Let go of ${k('W')} to leap out`,
     touch: `Let go of the ${k('STICK')} to leap out`,
     gamepad: `Let go of the ${k('LEFT STICK')} to leap out`,
   },
@@ -80,6 +88,7 @@ const CUES: Record<Cue, Record<Device, string>> = {
   },
   start: {
     keyboard: `Let go of ${k('W')}. Press it again right on GO.`,
+    auto: `Hold ${k('SPACE')}. Let go right on GO.`,
     touch: `Hold ${k('BRAKE')}. Let go right on GO.`,
     gamepad: `Let go of ${k('RT')}. Press it again right on GO.`,
   },
@@ -104,11 +113,11 @@ export class SchoolHud {
   private steps = [...this.card.querySelectorAll<HTMLElement>('.school-steps i')];
   private shown = '';
 
-  update(school: School | undefined, active: boolean) {
+  update(school: School | undefined, active: boolean, autoThrottle: boolean) {
     this.card.hidden = !school || !active || school.complete;
     if (!school || this.card.hidden) return;
     const device = (document.body.dataset.input ?? 'keyboard') as Device,
-      next = [school.cue, school.praised, device].join();
+      next = [school.cue, school.praised, device, autoThrottle].join();
     this.steps.forEach((step, i) => {
       const done = i + 1 < school.number ? 1 : i + 1 === school.number ? school.progress : 0;
       step.style.setProperty('--done', String(Math.min(1, done)));
@@ -117,7 +126,9 @@ export class SchoolHud {
     this.shown = next;
     this.title.textContent = TITLES[school.lesson];
     this.count.textContent = `${school.number} / ${LESSONS.length}`;
-    this.cue.innerHTML = school.praised ? 'Got it' : CUES[school.cue][device];
+    const texts = CUES[school.cue],
+      auto = device === 'keyboard' && autoThrottle ? texts.auto : undefined;
+    this.cue.innerHTML = school.praised ? 'Got it' : (auto ?? texts[device]);
     this.card.dataset.kind = school.praised ? 'done' : NOW.test(school.cue) ? 'now' : 'read';
   }
 }

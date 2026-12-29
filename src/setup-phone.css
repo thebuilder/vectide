@@ -172,3 +172,14 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
 }
+/* A keyboard adds the auto throttle switch. A window the size of a phone has no room for it. */
+@media (max-width: 459px), (max-height: 500px) and (orientation: landscape) {
+  #race-setup .setup-option.keyboard-only {
+    display: none;
+  }
+}
+@media (min-width: 460px) and (max-width: 700px) and (min-height: 501px) {
+  body[data-input='keyboard'] #race-setup .setup-options {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+}

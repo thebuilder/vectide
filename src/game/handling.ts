@@ -30,8 +30,8 @@ export function calculateHandling(
   const moving = clamp((speed - 4) / 14, 0, 1);
   // Boost only the rising face's existing launch force, never flat-water lift.
   const waveLift = waterTrim * clamp(slope * 3, 0, 1) * moving * Math.max(0, buoyancy - 9.81) * 0.8;
-  // Flight assistance expires, remains weaker than gravity, and costs speed.
-  const airControl = airborne ? moving * clamp(1 - r.body.airtime / 1.2, 0, 1) : 0;
+  // Gliding expires, remains weaker than gravity, and costs speed. Coming down sooner always works.
+  const airControl = airborne ? moving * (trim > 0 ? clamp(1 - r.body.airtime / 1.2, 0, 1) : 1) : 0;
   const airLift = trim * (trim > 0 ? 3.8 : 5.5) * airControl;
   // Follow the arc on the way up, then present the planing surface on descent.
   // Lean can override this trim. Stunts keep their independent rotation.

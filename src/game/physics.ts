@@ -10,6 +10,7 @@ import { TOW_RELIEF, towFrom } from './slipstream';
 import { GLIDE_RELIEF, stepGlide } from './glide';
 import { laneFor, lanePoint } from './rival-lanes';
 import { aiStunt } from './ai-stunts';
+import { steerInAir } from './air-control';
 import { rivalDrive } from './rival-pace';
 import { collideTerrain } from './terrain-collision';
 import { createRiderLoad, stepRiderLoad, type RiderLoad } from './rider-load';
@@ -258,7 +259,7 @@ export function stepRacer(
   r.vz *= retained;
   r.vy += (force + handling.waveLift + handling.airLift - 9.81) * dt;
   r.y += r.vy * dt;
-  // Set up the landing bank in flight without steering the velocity vector.
+  // Set up the landing bank in flight.
   const airBank = r.body.airtime > 0 && !stunt;
   const targetBank = -r.body.side * (airBank ? 0.54 : 0.82);
   if (diving) {
@@ -282,6 +283,7 @@ export function stepRacer(
     handling.steering *
     grip;
   r.yaw += turnRate * dt;
+  steerInAir(r, dt);
   stepGlide(r, input, speed, turnRate, dt);
   // Knocks from walls, rivals and explosions. Water stops the spin; air barely slows it.
   r.yaw += r.yawVelocity * dt;
@@ -543,6 +545,8 @@ export function secondsBehind(r: Racer, ahead: Racer, track: Track): number {
   return ((raceProgress(ahead, track) - raceProgress(r, track)) * track.length) / (16 * 25);
 }
 export type Difficulty = 'easy' | 'normal' | 'expert';
+/** Rivals only correct a little in flight, so air control stays the player's to use. */
+const RIVAL_AIR_STEER = 0.2;
 export function aiInput(
   r: Racer,
   track: Track,
@@ -571,7 +575,7 @@ export function aiInput(
     const direct = Math.hypot(gate.x - r.x, gate.z - r.z),
       along = ((track.points.length - beyondGate) * track.length) / track.points.length;
     // With a straight run ahead, aim at the gate itself. A big swell can carry a craft most of the
-    // way there, and nothing steers in the air.
+    // way there, and little steers in the air.
     const lane = laneFor(r, track.lanes, difficulty),
       ahead = lane && lanePoint(lane, r, Math.max(8, speed * 1.1));
     if (ahead) target = ahead;
@@ -602,7 +606,7 @@ export function aiInput(
         avoidance += clamp(side / 5, -1, 1) * 0.12;
     }
   const turn = angle(desired - r.yaw),
-    steer = clamp(turn * 2.4 + avoidance, -1, 1);
+    steer = clamp(turn * 2.4 + avoidance, -1, 1) * (r.body.airtime > 0.1 ? RIVAL_AIR_STEER : 1);
   const pace = rivalDrive(difficulty, effort);
   let targetSpeed =
     pace.cruise +

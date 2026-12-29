@@ -404,7 +404,8 @@ kbd {
   clip-path: inset(0 var(--empty, 100%) 0 0);
 }
 .race-help kbd + kbd,
-.race-help kbd:not(:first-child) {
+.race-help kbd:not(:first-child),
+.race-help .keyboard-only kbd {
   margin-left: 18px;
 }
 .race-help {
@@ -420,6 +421,10 @@ kbd {
   transition:
     opacity 0.6s,
     visibility 0.6s;
+}
+/* Auto throttle is a keyboard choice. The stick already leans on touch and gamepad. */
+body:not([data-input='keyboard']) .keyboard-only.keyboard-only.keyboard-only {
+  display: none;
 }
 .race-help.done {
   opacity: 0;
@@ -789,6 +794,29 @@ dialog dd {
   background: #86fadd55;
   transform: translate(var(--stick-x, 0px), var(--stick-y, 0px));
   pointer-events: none;
+}
+/* During a stunt the thumb runs on one rail at a time: up and down flips, sideways spins. */
+.touch-stick:is([data-stunt='ready'], [data-stunt='spin']) .stick-axis,
+.touch-stick:is([data-stunt='ready'], [data-stunt='flip']) .stick-axis::after {
+  background: var(--phosphor);
+}
+.touch-stick[data-stunt='flip'] .stick-axis,
+.touch-stick[data-stunt='spin'] .stick-axis::after {
+  background: none;
+}
+.touch-stick[data-stunt='flip'] .stick-axis::after {
+  width: 5px;
+  margin-left: -2px;
+}
+.touch-stick[data-stunt='spin'] .stick-axis {
+  height: 5px;
+  margin-top: -2px;
+}
+.touch-stick[data-stunt='flip'] .stick-thumb {
+  transform: translateY(var(--stick-y, 0px));
+}
+.touch-stick[data-stunt='spin'] .stick-thumb {
+  transform: translateX(var(--stick-x, 0px));
 }
 #touch-controls .touch-stick.held {
   background: #0b2025b3;

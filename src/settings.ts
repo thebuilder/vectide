@@ -8,6 +8,8 @@ export interface RiderSettings {
   difficulty: Difficulty;
   /** Set after the first start boost, which hides the tip. */
   startLearned?: true;
+  /** On a keyboard: full throttle by itself, W and S lean and Space brakes. */
+  autoThrottle?: boolean;
 }
 
 export function loadSettings(): RiderSettings {
@@ -22,6 +24,7 @@ export function loadSettings(): RiderSettings {
         ? saved.difficulty
         : 'normal',
       ...(saved?.startLearned === true && { startLearned: true }),
+      ...(saved?.autoThrottle === true && { autoThrottle: true }),
     };
   } catch {
     return { difficulty: 'normal' };

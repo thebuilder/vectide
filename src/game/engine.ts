@@ -17,6 +17,7 @@ import { Passersby } from './passersby';
 import { NEUTRAL, type Member } from '../multiplayer/protocol';
 import { fieldColor } from './colors';
 import { cancelTrickSetup } from './aerial';
+import { StuntStick } from './stunt-stick';
 import * as T from 'three';
 import { ScanIntro } from './intro';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -950,25 +951,36 @@ export class Engine {
     this.audio.tone(180);
   }
   readonly touchInput: Input = { throttle: 0, brake: 0, steer: 0, lean: 0 };
+  readonly stuntStick = new StuntStick();
+  /** On a keyboard: ride at full throttle without a key, which frees W and S for leaning. */
+  autoThrottle = false;
   private input(): Input {
     if (
       this.state === 'lobby' ||
       (this.network && (this.onlineMenuOpen || document.hidden || !document.hasFocus()))
     )
       return NEUTRAL;
-    const touch = document.body.dataset.input === 'touch' ? this.touchInput : undefined;
+    const device = document.body.dataset.input,
+      touch = device === 'touch' ? this.touchInput : undefined,
+      auto = device === 'keyboard' && this.autoThrottle;
+    const stick = this.stuntStick.read(
+      touch?.steer ?? 0,
+      touch?.lean ?? 0,
+      !!touch && this.player.air.armed,
+    );
+    const key = (...codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0),
+      ahead = key('KeyW', 'ArrowUp'),
+      back = key('KeyS', 'ArrowDown');
     const autoThrottle =
-      !!touch &&
-      !touch.brake &&
+      (touch ? !touch.brake : auto && !key('Space')) &&
       this.player.recovery.phase === 'riding' &&
       ['racing', 'freeride', 'countdown'].includes(this.state);
-    const key = (...codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0);
     const pad = navigator.getGamepads?.().find((p) => p?.connected);
     const axis = pad?.axes[0] ?? 0;
     return {
-      throttle: Math.max(Number(autoThrottle), key('KeyW', 'ArrowUp'), pad?.buttons[7]?.value ?? 0),
+      throttle: Math.max(Number(autoThrottle), auto ? 0 : ahead, pad?.buttons[7]?.value ?? 0),
       steer: clamp(
-        (touch?.steer ?? 0) +
+        stick.steer +
           key('KeyA', 'ArrowLeft') -
           key('KeyD', 'ArrowRight') -
           (Math.abs(axis) > 0.12 ? axis : 0),
@@ -977,11 +989,15 @@ export class Engine {
       ),
       brake: Math.max(
         touch?.brake ?? 0,
-        key('KeyS', 'ArrowDown', 'Space'),
+        key('Space'),
+        auto ? 0 : back,
         pad?.buttons[6]?.value ?? 0,
       ),
       lean: clamp(
-        (touch?.lean ?? 0) + key('ShiftLeft', 'ShiftRight') - key('KeyC') + (pad?.axes[1] ?? 0),
+        stick.lean +
+          Math.max(key('ShiftLeft', 'ShiftRight'), auto ? back : 0) -
+          Math.max(key('KeyC'), auto ? ahead : 0) +
+          (pad?.axes[1] ?? 0),
         -1,
         1,
       ),

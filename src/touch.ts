@@ -97,6 +97,12 @@ export class TouchControls {
     const why = reset.querySelector('small');
     if (needsReset && why)
       why.textContent = missed ? 'Missed gate' : astray ? 'Off course' : 'Stuck';
+    const stick = this.root.querySelector<HTMLElement>('.touch-stick')!;
+    const stunt = riding && mounted && player.air.armed;
+    stick.dataset.stunt = stunt ? (this.engine.stuntStick.axis ?? 'ready') : '';
+    const label = stunt ? 'FLIP / SPIN' : 'STEER / LEAN';
+    if (stick.nextElementSibling!.textContent !== label)
+      stick.nextElementSibling!.textContent = label;
     this.root.style.setProperty('--charge', player.air.charge.toFixed(2));
     const driving =
       document.body.dataset.input === 'touch' &&

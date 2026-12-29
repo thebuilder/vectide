@@ -52,15 +52,16 @@ it('brief lift-off carries momentum while deliberate braking remains effective',
   expect(speed(coast) / cruise).toBeGreaterThan(0.94);
   expect(speed(brake) / cruise).toBeLessThan(0.75);
 });
-it('airborne throttle and steering cannot manufacture momentum', () => {
+it('airborne throttle and brake do nothing, and steering only turns the path', () => {
   for (const throttle of [0, 0.5, 1]) {
     const r = rider(20);
     r.y = 50;
     for (let i = 0; i < 120; i++)
       stepRacer(r, { ...full, throttle, brake: 1, steer: 1 }, flat, i * dt, dt);
-    expect(r.z).toBeCloseTo(20, 8);
     expect(speed(r)).toBeCloseTo(20, 8);
-    expect(r.yaw).toBe(0);
+    expect(r.yaw).toBeGreaterThan(0.3);
+    expect(r.yaw).toBeLessThan(0.6);
+    expect(Math.atan2(r.vx, r.vz)).toBeCloseTo(r.yaw, 8);
   }
 });
 

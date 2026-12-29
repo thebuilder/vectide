@@ -75,6 +75,7 @@ app.innerHTML = `
         })),
       )}</div>
       <div class="setup-option"><span id="pickups-heading">Pickups</span>${toggle('pickups-toggle', 'pickups-heading')}</div>
+      <div class="setup-option keyboard-only"><span id="setup-throttle-label">Auto throttle</span>${toggle('setup-throttle', 'setup-throttle-label', false)}</div>
       <div class="setup-option"><span aria-hidden="true">Color</span>${colorPicker('rider-color', 'Color')}</div>
     </div></div>
     <div class="launch-row">${choice('mode', 'Mode', 'mode-switch', [
@@ -94,7 +95,7 @@ app.innerHTML = `
   <div id="notice" class="notice" role="status"></div>
   <div class="race-bottom"><div class="map-wrap"><canvas id="map" width="220" height="190" aria-label="Course map"></canvas></div><div class="speed"><em id="tow" aria-hidden="true">Slipstream</em><strong id="speed">0</strong><span>km/h</span><div class="speed-bar"><i id="speed-fill"></i></div></div></div>
   <div id="online-race-status" hidden></div>
-  <div class="race-help" id="race-help"><kbd data-keyboard="R" data-touch="RESET button" data-gamepad="X">R</kbd> Reset <kbd data-keyboard="HOLD E" data-touch="HOLD STUNT" data-gamepad="HOLD RB">HOLD E</kbd> before a jump, let go in the air, then lean to flip</div>
+  <div class="race-help" id="race-help"><span id="ride-keys"><kbd data-keyboard="R" data-touch="RESET button" data-gamepad="X">R</kbd> Reset <span class="keyboard-only"><kbd>T</kbd> Auto throttle</span> <kbd data-keyboard="HOLD E" data-touch="HOLD STUNT" data-gamepad="HOLD RB">HOLD E</kbd> before a jump, let go in the air, then lean to flip</span><span id="throttle-note" role="status"></span></div>
 </section>
 <div id="touch-controls" aria-label="Touch driving controls">
  <button data-touch-key="reset" hidden>${RESET_ICON}<span>RESET</span><small></small></button>
@@ -107,7 +108,7 @@ app.innerHTML = `
 <div id="lap-split" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="course-intro" hidden><svg viewBox="-6 -6 212 172" fill="none" aria-hidden="true"><path id="course-intro-map" pathLength="1"/></svg><p id="course-intro-round"></p><h2 id="course-intro-name"></h2><p id="course-intro-laps"></p><p id="course-intro-skip" data-keyboard="Any key to skip" data-touch="Tap to skip" data-gamepad="Any button to skip">Any key to skip</p></div>
 <div id="countdown" hidden aria-live="polite"></div>
-<p id="start-tip" hidden data-keyboard="Press W on GO for a faster start" data-touch="Hold BRAKE and let go on GO for a faster start" data-gamepad="Press RT on GO for a faster start">Press W on GO for a faster start</p>
+<p id="start-tip" hidden data-keyboard="Press W on GO for a faster start" data-auto="Hold SPACE and let go on GO for a faster start" data-touch="Hold BRAKE and let go on GO for a faster start" data-gamepad="Press RT on GO for a faster start">Press W on GO for a faster start</p>
 <dialog id="pause-dialog"><h2 id="pause-title">Paused</h2><p id="pause-note"></p><div class="pause-volume">${volumeSlider('sounds-volume', 'Sounds')}${volumeSlider('music-volume', 'Music')}</div><button autofocus id="resume" class="primary">RESUME <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button><button id="restart" class="secondary">RESTART RACE</button><button id="exit" class="quiet">BACK TO COURSES</button><button id="pause-help" class="quiet">CONTROLS</button></dialog>
 ${rideHelp}
 ${schoolHud}
@@ -172,6 +173,33 @@ pickupsToggle.addEventListener('checkedchange', (event) => {
   engine.pickupsEnabled = event.detail.value;
   showBests();
 });
+// The same switch sits on the setup screen and under CONTROLS. T flips it while riding.
+const throttleSwitches = ['setup-throttle', 'auto-throttle'].map(toggleElement);
+let throttleNoteUntil = 0;
+function setAutoThrottle(on: boolean) {
+  engine.autoThrottle = on;
+  for (const control of throttleSwitches) control.checked = on;
+  controls.showKeys();
+}
+setAutoThrottle(!!settings.autoThrottle);
+for (const control of throttleSwitches)
+  control.addEventListener('checkedchange', (event) => {
+    setAutoThrottle(event.detail.value);
+    saveSettings({ autoThrottle: event.detail.value });
+  });
+window.addEventListener('keydown', (event) => {
+  if (event.code !== 'KeyT' || event.repeat || event.ctrlKey || event.metaKey || event.altKey)
+    return;
+  if (!['countdown', 'racing', 'freeride'].includes(engine.state) || engine.onlineMenuOpen) return;
+  if (document.querySelector('dialog[open]')) return;
+  const on = !engine.autoThrottle;
+  setAutoThrottle(on);
+  saveSettings({ autoThrottle: on });
+  throttleNoteUntil = performance.now() + 4000;
+  $('throttle-note').textContent = on
+    ? 'Auto throttle on. W and S lean, Space brakes.'
+    : 'Auto throttle off. W rides, S brakes, Shift and C lean.';
+});
 /** The controls line covers the first straight, then clears the view. */
 const HELP_SECONDS = 12;
 const threatHud = new ThreatHud($('threat'));
@@ -187,7 +215,11 @@ engine.onFrame = (now) => {
   controls.poll(now);
   courseIntro.update();
   threatHud.update(engine.threat);
-  schoolCard.update(engine.school, ['countdown', 'racing'].includes(engine.state));
+  schoolCard.update(
+    engine.school,
+    ['countdown', 'racing'].includes(engine.state),
+    engine.autoThrottle,
+  );
   if (engine.school?.complete && ['countdown', 'racing'].includes(engine.state)) {
     engine.endSchool();
     $<HTMLDialogElement>('school-done').showModal();
@@ -530,7 +562,13 @@ engine.onUpdate = (s) => {
     saveSettings({ startLearned: true });
   }
   $('tow').style.opacity = s.player.boost > 0 || s.player.finished ? '0' : s.player.tow.toFixed(2);
-  $('race-help').classList.toggle('done', s.time > HELP_SECONDS);
+  const throttleNote = performance.now() < throttleNoteUntil;
+  $('race-help').classList.toggle('done', s.time > HELP_SECONDS && !throttleNote);
+  // The note keeps its text while the line fades out.
+  if (throttleNote || s.time <= HELP_SECONDS) {
+    $('ride-keys').hidden = throttleNote;
+    $('throttle-note').hidden = !throttleNote;
+  }
   drawMap(s);
 };
 const courseIntro = new CourseIntro(engine);

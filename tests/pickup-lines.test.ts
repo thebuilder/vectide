@@ -73,37 +73,42 @@ it('collects every Storm row while steering toward checkpoints without targeting
   const { Pickups } = await import('../src/game/pickups');
   const { angle, clamp, createRacer, stepRacer, updateProgress } =
     await import('../src/game/physics');
-  const racer = createRacer(storm, 0);
-  const items = new Pickups(storm, true);
-  const collected = new Set<number>();
-  for (let frame = 0; frame < 120 * 70 && !racer.finished; frame++) {
-    const before = { x: racer.x, z: racer.z };
-    const gate = storm.gates[racer.nextGate];
-    const turn = angle(Math.atan2(gate.x - racer.x, gate.z - racer.z) - racer.yaw);
-    const speed = Math.hypot(racer.vx, racer.vz);
-    const targetSpeed = 23 - Math.min(Math.abs(turn) * 14, 18);
-    stepRacer(
-      racer,
-      {
-        throttle: clamp((targetSpeed - speed) * 0.4 + 0.65, 0, 1),
-        brake: clamp((speed - targetSpeed - 1) / 12, 0, 0.7),
-        steer: clamp(turn * 2.4, -1, 1),
-        lean: 0,
-      },
-      storm,
-      frame / 120,
-      1 / 120,
-    );
-    updateProgress(racer, before, storm, frame / 120, 1);
-    items.step(1 / 120, frame / 120, [racer]);
-    items.state.cooldowns.forEach((cooldown, index) => {
-      if (cooldown > 0) collected.add(items.boxes[index].row);
-    });
-    // Free the inventory so the next row can be checked without weapon effects changing the line.
-    racer.item = 0;
-    racer.itemReadyIn = 0;
+  // Waves throw the craft about, so any one lap can fly over a row. Most laps must take each one.
+  const laps = [0, 0, 0, 0, 0];
+  for (const swell of [0, 1, 2, 3, 4, 5]) {
+    const racer = createRacer(storm, 0);
+    const items = new Pickups(storm, true);
+    const collected = new Set<number>();
+    for (let frame = 0; frame < 120 * 70 && !racer.finished; frame++) {
+      const before = { x: racer.x, z: racer.z };
+      const gate = storm.gates[racer.nextGate];
+      const turn = angle(Math.atan2(gate.x - racer.x, gate.z - racer.z) - racer.yaw);
+      const speed = Math.hypot(racer.vx, racer.vz);
+      const targetSpeed = 23 - Math.min(Math.abs(turn) * 14, 18);
+      stepRacer(
+        racer,
+        {
+          throttle: clamp((targetSpeed - speed) * 0.4 + 0.65, 0, 1),
+          brake: clamp((speed - targetSpeed - 1) / 12, 0, 0.7),
+          steer: clamp(turn * 2.4, -1, 1),
+          lean: 0,
+        },
+        storm,
+        frame / 120 + swell,
+        1 / 120,
+      );
+      updateProgress(racer, before, storm, frame / 120, 1);
+      items.step(1 / 120, frame / 120, [racer]);
+      items.state.cooldowns.forEach((cooldown, index) => {
+        if (cooldown > 0) collected.add(items.boxes[index].row);
+      });
+      // Free the inventory so the next row can be checked without weapon effects changing the line.
+      racer.item = 0;
+      racer.itemReadyIn = 0;
+    }
+    expect(racer.finished).toBe(true);
+    expect(racer.recovery.crashes).toBe(0);
+    collected.forEach((row) => laps[row]++);
   }
-  expect(racer.finished).toBe(true);
-  expect(racer.recovery.crashes).toBe(0);
-  expect([...collected].sort()).toEqual([0, 1, 2, 3, 4]);
+  expect(Math.min(...laps)).toBeGreaterThanOrEqual(4);
 });

@@ -50,8 +50,14 @@ export class Controls {
     if (this.device === device) return;
     this.device = device;
     document.body.dataset.input = device;
-    document.querySelectorAll<HTMLElement>('[data-keyboard]').forEach((element) => {
-      element.textContent = element.dataset[device] ?? '';
+    this.showKeys();
+  }
+  /** Names every key and button for the device in use. Call it after changing what the keys do. */
+  showKeys() {
+    const device = this.device!;
+    document.querySelectorAll<HTMLElement>('[data-keyboard]').forEach(({ dataset }, i, all) => {
+      const auto = device === 'keyboard' && this.engine.autoThrottle ? dataset.auto : undefined;
+      all[i].textContent = auto ?? dataset[device] ?? '';
     });
   }
   private get navigating() {
