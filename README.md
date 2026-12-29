@@ -13,7 +13,7 @@ Open the local address printed by Vite. Enable hardware acceleration in your bro
 
 The title waits for any key, tap or gamepad button. Browsers only allow sound after a press, so music starts there. Mute with the sound button on the main menu or the speaker button elsewhere, and the game stays muted next time. Pick a course, how hard the rivals ride, pickups, and your craft color on the setup screen. Color and rivals are remembered, and an online room starts with the same color if nobody there uses it.
 
-A keyboard rider can switch on AUTO THROTTLE under CONTROLS, on the title screen or in the pause menu: W and S then lean and Space brakes. On phones the throttle is automatic. Slide the stick left and right to steer, up and down to lean. During a stunt the stick either flips or spins, whichever way it is pushed the most, so a crooked thumb does not do both. Hold BRAKE to slow down. Hold STUNT before a takeoff and let go in the air to flip or spin with the stick. RESET appears in amber after a missed gate or when you are stuck, and says which. The pause menu has separate volumes for sounds and music.
+A keyboard rider can switch on AUTO THROTTLE on the setup screen, under CONTROLS or with T while riding: W and S then lean and Space brakes. On phones the throttle is automatic. Slide the stick left and right to steer, up and down to lean. During a stunt the stick either flips or spins, whichever way it is pushed the most, so a crooked thumb does not do both. Hold BRAKE to slow down. Hold STUNT before a takeoff and let go in the air to flip or spin with the stick. RESET appears in amber after a missed gate or when you are stuck, and says which. The pause menu has separate volumes for sounds and music.
 
 ```sh
 pnpm check
@@ -28,6 +28,7 @@ pnpm build
 | A, D / Left, Right                 | Steer                                                   |
 | S / Down / Space                   | Brake                                                   |
 | Shift / C                          | Shift weight back / forward                             |
+| T                                  | Auto throttle on or off                                 |
 | W / S with AUTO THROTTLE on        | Shift weight forward / back; Space brakes               |
 | E                                  | Hold to prepare; release at takeoff, then lean or steer |
 | Gamepad RB                         | Hold to prepare; release at takeoff, then use the stick |

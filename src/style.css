@@ -404,7 +404,8 @@ kbd {
   clip-path: inset(0 var(--empty, 100%) 0 0);
 }
 .race-help kbd + kbd,
-.race-help kbd:not(:first-child) {
+.race-help kbd:not(:first-child),
+.race-help .keyboard-only kbd {
   margin-left: 18px;
 }
 .race-help {
@@ -420,6 +421,10 @@ kbd {
   transition:
     opacity 0.6s,
     visibility 0.6s;
+}
+/* Auto throttle is a keyboard choice. The stick already leans on touch and gamepad. */
+body:not([data-input='keyboard']) .keyboard-only.keyboard-only.keyboard-only {
+  display: none;
 }
 .race-help.done {
   opacity: 0;

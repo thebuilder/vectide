@@ -31,6 +31,13 @@ test('with automatic throttle W and S lean and Space brakes', async ({ page, gam
   await page.keyboard.up('s');
   await page.keyboard.down('Space');
   expect(await input()).toMatchObject({ throttle: 0, brake: 1, lean: 0 });
+  await page.keyboard.up('Space');
+  await page.keyboard.press('t');
+  expect(await input()).toMatchObject({ throttle: 0, brake: 0, lean: 0 });
+  await page.keyboard.press('t');
+  await game.run(0.2);
+  await expect(page.locator('#throttle-note')).toHaveText(/^Auto throttle on/);
+  await expect(page.locator('#setup-throttle')).toHaveAttribute('aria-checked', 'true');
   expect(await page.evaluate(() => localStorage.getItem('vectide:rider'))).toContain(
     '"autoThrottle":true',
   );

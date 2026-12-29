@@ -43,7 +43,7 @@ export const rideHelp = `
         ${control('stunt', 'E', 'STUNT', 'RB', 'Stunt', 'Hold before a jump')}
         ${control('item', 'Q', 'USE', 'LB', 'Use a pickup')}
         ${control('reset', 'R', 'RESET', 'X', 'Back to the last gate')}
-        <div class="control auto-throttle"><dt>${toggle('auto-throttle', 'auto-throttle-label', false)}</dt><dd><span id="auto-throttle-label">Auto throttle</span><small>W and S lean instead</small></dd></div>
+        <div class="control auto-throttle keyboard-only"><dt>${toggle('auto-throttle', 'auto-throttle-label', false)}</dt><dd><span id="auto-throttle-label">Auto throttle</span><small>T while riding</small></dd></div>
       </dl>
       <p class="help-objective">Ride between each pair of glowing buoys, in order. The amber chevrons point to the next one.</p>
     </section>
