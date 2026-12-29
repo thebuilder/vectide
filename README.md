@@ -107,20 +107,10 @@ The ICE endpoint must allow the game's origin and return the browser's standard
 keep permanent relay secrets on the endpoint's server. Configure and verify your
 relay before relying on multiplayer across restrictive networks.
 
-Run the independent WebRTC browser suite with `pnpm test:multiplayer`. It starts
-Vite on port 5184 and a local PeerServer on port 9001. It checks two fully rendered
-racers and a full host with eleven lightweight browser clients using the production transport and
-simulation, including room capacity, profile updates, countdown, driving and disconnects.
-Phone checks cover visible Host/Join actions and room controls. The
-regular browser suite still expects a running dev server; set `PLAYWRIGHT_BASE_URL`
-to use a different port. For native GPU testing on macOS, use
-`PLAYWRIGHT_GPU=metal pnpm test:multiplayer`. The regular suite also accepts
-`PLAYWRIGHT_CHANNEL=chromium` and `PLAYWRIGHT_GPU=metal`.
-
-Unit tests cover delayed and quantized snapshots, input replay, room authority,
-timeouts and a complete twelve-racer race. These local tests do not verify public
-PeerServer availability, TURN credentials, WAN performance, twelve physical devices,
-or browsers beyond Chromium.
+Unit tests cover delayed and quantized snapshots, input replay, room authority, timeouts and a
+twelve-racer race. The browser suite takes two real pages through a room, a race and back, on a
+local PeerServer. These local tests do not verify public PeerServer availability, TURN credentials,
+WAN performance, twelve physical devices, or browsers beyond Chromium.
 
 The [web-racing reference](https://github.com/MankyDanky/web-racing/blob/master/frontend/src/modules/multiplayer.js)
 uses a host relay and 20 Hz position broadcasts. Vectide uses its own authoritative
@@ -237,15 +227,21 @@ The chase camera moves closer and widens its field of view with speed, keeping t
 
 Unit and integration tests cover wave/mesh agreement, buoyancy stability in all sea states, airborne thrust, ramp takeoff and landing, directional gate admission, racer impulses, recovery, bounded catch-up, scenery clearance, and complete six-rider races on all courses without recovery.
 
-Rider tests cover wave and landing reactions, mirrored turn lean, frame-rate consistency, extreme contact reach, stable shin orientation, and upright posture. The browser suite also measures the rendered hand and foot contact errors during rough-water riding.
+Rider tests cover wave and landing reactions, mirrored turn lean, frame-rate consistency, extreme contact reach, stable shin orientation, and upright posture.
 
-The browser smoke suite uses the running local server:
+`pnpm test` runs them in under a minute. Anything that can be checked without a browser belongs there. The browser suite is for the rest: every course drawing without errors, the menus, keyboard, gamepad and touch, a finished cup round, the recorded sounds, the sea on the graphics card against the sea in the physics, and two players online. It takes about a minute and starts its own servers:
 
 ```sh
 pnpm test:browser
 ```
 
-Browser captures are in `artifacts/`. The showcase pass covers Chromium full laps and WebKit phone setup/checkpoint rotation. Physical phones, hardware gamepad feel, speaker/headphone balance and separate-network multiplayer still need hands-on verification. Before the First Credit loops on the title screen when sound is enabled. Starting a race switches to its fixed course song; returning to the title screen restores its theme. Sapphire Wake loops on Palm Circuit, Neon Slipway on Port Afterdark, Chrome Horizon on Storm Signal, Head of Water on Spillway, Blue Lead on Ice Floes, and Daybreak Tide on Estuary Run. Start Race enables audio when starting a race, and SOUND toggles music plus engine effects, with a speaker icon on mobile. A quiet low motor rumble and water rush follow speed, throttle, water contact and boost. Collecting an item plays a rising cue; torpedoes, mines, boosts and wake emitters have distinct activation sounds. These cues follow confirmed inventory changes for solo and multiplayer racers. A cyan energy plume extends from the stern nozzle under throttle, grows with speed and boost, and fades when coasting or braking. Pause freezes playback. A dedicated music analyser extracts bass, mid, and treble energy with adaptive peaks and smooth decay: nearby course lights, sun scale, bloom, wave-crest highlights and reflections respond without changing collision geometry or wave physics. The ocean keeps a steady base color. A gently filtered music signal adds a small response to existing surface glints and breaking foam, while the hull wake picks up subtle color changes. Three luminous traces wrap behind the skyline. A slow swell keeps their shape moving in silence. The live waveform, bass attacks and frequency bands modulate them during playback. Reduced motion leaves the traces still. Music never changes handling or checkpoint timing. Pause and mute clear the surface accents and let the wake fade; reduced-motion preferences disable the additional visual modulation. Music files load on demand.
+`e2e/game.ts` rides on a clock the test holds, so nothing depends on how fast the machine is, and only draws a frame when a test takes a picture. Menus, sound and online play run in real time. On macOS, `PLAYWRIGHT_GPU=metal` uses the real graphics card. No test measures the frame rate, because that only means something on a player's own device.
+
+Browser captures are in `artifacts/`. Physical phones, hardware gamepad feel, speaker/headphone balance and separate-network multiplayer still need hands-on verification.
+
+## Sound and music
+
+Before the First Credit loops on the title screen when sound is enabled. Starting a race switches to its fixed course song; returning to the title screen restores its theme. Sapphire Wake loops on Palm Circuit, Neon Slipway on Port Afterdark, Chrome Horizon on Storm Signal, Head of Water on Spillway, Blue Lead on Ice Floes, and Daybreak Tide on Estuary Run. Start Race enables audio when starting a race, and SOUND toggles music plus engine effects, with a speaker icon on mobile. A quiet low motor rumble and water rush follow speed, throttle, water contact and boost. Collecting an item plays a rising cue; torpedoes, mines, boosts and wake emitters have distinct activation sounds. These cues follow confirmed inventory changes for solo and multiplayer racers. A cyan energy plume extends from the stern nozzle under throttle, grows with speed and boost, and fades when coasting or braking. Pause freezes playback. A dedicated music analyser extracts bass, mid, and treble energy with adaptive peaks and smooth decay: nearby course lights, sun scale, bloom, wave-crest highlights and reflections respond without changing collision geometry or wave physics. The ocean keeps a steady base color. A gently filtered music signal adds a small response to existing surface glints and breaking foam, while the hull wake picks up subtle color changes. Three luminous traces wrap behind the skyline. A slow swell keeps their shape moving in silence. The live waveform, bass attacks and frequency bands modulate them during playback. Reduced motion leaves the traces still. Music never changes handling or checkpoint timing. Pause and mute clear the surface accents and let the wake fade; reduced-motion preferences disable the additional visual modulation. Music files load on demand.
 
 Visual references: [Afterglow](https://afterglow.thebuilder.dk/), [Vector Wars](https://github.com/thebuilder/vector-wars), [thebuilder.dk](https://github.com/thebuilder/thebuilder-dk). Gameplay reference: [MoeGamer's Wave Race 64 review](https://moegamer.net/2018/02/09/n64-essentials-wave-race-64/).
 
@@ -259,7 +255,7 @@ Vercel Web Analytics initializes once from the app entry point. Enable Web Analy
 
 ## Sounds
 
-The effects in `public/sounds` were generated with ElevenLabs, then trimmed, leveled and made to loop. They load after the first press. Until one has loaded, or if it fails, its synthesized version plays. The pickup chime is always synthesized. `e2e/recorded-audio.spec.ts` keeps the recordings within the levels the synthesized mix had.
+The effects in `public/sounds` were generated with ElevenLabs, then trimmed, leveled and made to loop. They load after the first press. Until one has loaded, or if it fails, its synthesized version plays. The pickup chime is always synthesized. `e2e/sound.spec.ts` keeps the recordings within the levels the synthesized mix had.
 
 | File          | ElevenLabs generation  |
 | ------------- | ---------------------- |

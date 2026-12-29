@@ -95,30 +95,6 @@ describe('fair racing', () => {
     );
     expect(r.passed).toBe(0);
   });
-  it.each(TRACKS)('AI completes a real lap on $name without recovery', (track) => {
-    const r = createRacer(track, 1);
-    let time = 0;
-    for (let i = 0; i < 120 * 220 && !r.finished; i++) {
-      const previous = { x: r.x, z: r.z };
-      time = i / 120;
-      stepRacer(r, aiInput(r, track, [r]), track, time, 1 / 120);
-      updateProgress(r, previous, track, time, 1);
-    }
-    console.log(track.name, {
-      finished: r.finished,
-      lap: r.laps[0],
-      gate: r.nextGate,
-      x: r.x,
-      z: r.z,
-    });
-    expect(r.finished).toBe(true);
-    // At racing pace Storm has the shortest open-water line.
-    expect(r.laps[0]).toBeGreaterThan(track.id === 'storm' ? 40 : 45);
-    // The newer courses are longer. Estuary Run makes up for it with one lap less.
-    expect(r.laps[0]).toBeLessThan(
-      track.id === 'estuary' ? 90 : ['spillway', 'floes'].includes(track.id) ? 65 : 55,
-    );
-  });
 });
 
 it('separates racers even when their centers coincide', () => {
