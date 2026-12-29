@@ -593,8 +593,9 @@ export const COURSE_LAYOUTS = {
     sluices: [TUNNEL],
     zones: [
       zone('Between the floes', 80, -50, 0, 1, 240, 190, 0.75, 0),
-      zone('Long swell', 240, 30, -0.29, 0.96, 190, 110, 0, 2.6, 62, 8.5),
-      zone('Return swell', 190, 125, -1, 0, 110, 70, 0.2, 1.4, 62, 8.5),
+      // Both run the way the riders go, so a crest throws them straight ahead and they land on a slope.
+      zone('Long swell', 212, -36, 0.62, 0.78, 150, 100, 0.6, 1.6, 42, 5),
+      zone('Return swell', 198, 100, -0.81, 0.58, 140, 90, 0.6, 1.6, 42, 5),
       zone('Last corner', 50, 112, -1, 0, 190, 90, 0.8, 0),
     ],
     rampCenters: [kicker(TUNNEL)],

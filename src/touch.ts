@@ -9,6 +9,8 @@ export class TouchControls {
   private steer = 0;
   private lean = 0;
   private held = new Map<number, string>();
+  /** The pointers above that are fingers. A mouse has no touch events to check against. */
+  private fingers = new Set<number>();
   constructor(
     private engine: Engine,
     private root: HTMLElement,
@@ -23,7 +25,8 @@ export class TouchControls {
       )
         return;
       const key = target.dataset.touchKey!;
-      if (key === 'stick' && this.stick) return;
+      // A new finger takes the stick over. The phone may never have told us that the last one left.
+      if (key === 'stick' && this.stick) this.held.delete(this.stick.pointer);
       event.preventDefault();
       target.setPointerCapture(event.pointerId);
       if (key === 'stick') {
@@ -45,6 +48,7 @@ export class TouchControls {
       }
       if (key === 'item') engine.useItem();
       this.held.set(event.pointerId, key);
+      if (event.pointerType === 'touch') this.fingers.add(event.pointerId);
       this.apply();
     });
     root.addEventListener('pointermove', (event) => {
@@ -58,6 +62,7 @@ export class TouchControls {
         cancelTrickSetup(engine.player);
       if (event.pointerId === this.stick?.pointer) this.resetStick();
       this.held.delete(event.pointerId);
+      this.fingers.delete(event.pointerId);
       this.apply();
     };
     root.addEventListener('pointerup', release);
@@ -65,6 +70,13 @@ export class TouchControls {
     root.addEventListener('lostpointercapture', release);
     root.addEventListener('contextmenu', (event) => event.preventDefault());
     root.addEventListener('selectstart', (event) => event.preventDefault());
+    // Phones sometimes lose the end of a touch, to a system gesture for one. Every touch event lists
+    // the fingers that are really on the screen, so whatever no finger holds any more is let go.
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const)
+      window.addEventListener(type, (event) => this.dropLost(event.touches), {
+        capture: true,
+        passive: true,
+      });
     window.addEventListener('blur', () => this.clear());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.clear();
@@ -123,6 +135,23 @@ export class TouchControls {
     this.root.style.setProperty('--stick-x', `${-this.steer * this.stick.radius}px`);
     this.root.style.setProperty('--stick-y', `${this.lean * this.stick.radius}px`);
   }
+  private dropLost(touches: TouchList) {
+    const live = new Set(
+      [...touches].map(
+        ({ target }) =>
+          (target as Element).closest?.<HTMLElement>('[data-touch-key]')?.dataset.touchKey,
+      ),
+    );
+    const lost = [...this.fingers].filter((pointer) => !live.has(this.held.get(pointer)));
+    if (!lost.length) return;
+    for (const pointer of lost) {
+      if (this.held.get(pointer) === 'flip') cancelTrickSetup(this.engine.player);
+      if (pointer === this.stick?.pointer) this.resetStick();
+      this.held.delete(pointer);
+      this.fingers.delete(pointer);
+    }
+    this.apply();
+  }
   private resetStick() {
     this.stick = undefined;
     this.steer = this.lean = 0;
@@ -133,6 +162,7 @@ export class TouchControls {
     if (this.held.size) cancelTrickSetup(this.engine.player);
     const pointers = [...this.held.keys()];
     this.held.clear();
+    this.fingers.clear();
     this.resetStick();
     this.root.querySelectorAll<HTMLElement>('[data-touch-key]').forEach((button) => {
       for (const pointer of pointers)

@@ -7,7 +7,7 @@ import { Pickups, type ItemEffect } from '../src/game/pickups';
 import { polygonContact } from '../src/game/hull-contact';
 import { overSluice, sluiceOutline } from '../src/game/sluice';
 import { nearestOnLeg, nearestPoint, TRACKS } from '../src/game/tracks';
-import { waterHeight } from '../src/game/water';
+import { waterHeight, waveZoneWeight } from '../src/game/water';
 import { pulseHeight } from '../src/game/water-pulses';
 
 const track = TRACKS.find((t) => t.id === 'floes')!,
@@ -288,4 +288,41 @@ describe('Ice Floes', () => {
       for (const b of large) near = Math.min(near, Math.hypot(b.x - p.x, b.z - p.z) - b.size);
     expect(near).toBeGreaterThan(6);
   });
+});
+
+it('has a swell that throws riders the way they are going, high enough for a flip', () => {
+  const swells = track.waveZones!.filter((z) => z.swell > 0);
+  let flips = 0,
+    landed = 0;
+  for (let phase = 0; phase < 6; phase++) {
+    const r = createRacer(track, 0);
+    let from: { crashes: number; landings: number } | undefined;
+    for (let f = 0; f < 120 * 80 && !r.finished; f++) {
+      const time = f / 120,
+        before = { x: r.x, z: r.z },
+        input = { ...aiInput(r, track, [r], 'expert') },
+        swell = swells.some((z) => waveZoneWeight(r.x, r.z, z) > 0.25);
+      // Lets go of the button on a big crest, and flips once.
+      if (r.air.armed && from)
+        Object.assign(input, { steer: 0, lean: Math.abs(r.air.pitch) < 5.5 ? 1 : 0 });
+      else if (swell) input.trick = r.body.airtime > 0.2 && r.vy > 3 ? 0 : 1;
+      stepRacer(r, input, track, time + phase * 2.1, 1 / 120);
+      updateProgress(r, before, track, time, 1);
+      if (swell && r.air.armed && !from) {
+        from = { crashes: r.recovery.crashes, landings: r.air.landings };
+        flips++;
+        const zone = swells.reduce((a, b) =>
+          waveZoneWeight(r.x, r.z, a) > waveZoneWeight(r.x, r.z, b) ? a : b,
+        );
+        const along = (r.vx * zone.tx + r.vz * zone.tz) / Math.hypot(r.vx, r.vz);
+        expect(along).toBeGreaterThan(Math.cos(0.6));
+      } else if (from && !r.air.armed) {
+        if (r.recovery.crashes === from.crashes && r.air.landings > from.landings) landed++;
+        from = undefined;
+      }
+    }
+    expect(r.finished).toBe(true);
+  }
+  expect(flips, `${landed} landed`).toBeGreaterThan(5);
+  expect(landed / flips).toBeGreaterThan(0.85);
 });

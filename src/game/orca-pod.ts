@@ -1,11 +1,11 @@
 import type { Racer } from './physics';
 import type { Point, Track } from './tracks';
-import { courseStyle } from './course-style';
+import { courseStyle, type OrcaPlace } from './course-style';
 
 export type OrcaKind = 'female' | 'male' | 'calf';
-/** What the pod does on a lap: far out at sea, up for air beside the course, or that and a leap. */
-export type OrcaAct = 'far' | 'near' | 'breach';
-const ACTS: OrcaAct[] = ['far', 'near', 'breach'];
+/** What the pod does on a lap: up for air beside the course, or that and a leap. */
+export type OrcaAct = 'swim' | 'breach';
+const ACTS: OrcaAct[] = ['breach', 'swim'];
 export const orcaAct = (lap: number) => ACTS[(Math.max(1, lap) - 1) % ACTS.length];
 
 /** They are drawn larger than life, like the dolphins. */
@@ -17,11 +17,14 @@ const SPEED = 6.3,
   LEAP_LASTS = 5,
   /** How deep they go when they have had enough, and how fast. */
   DEEP = 9,
-  /** Beside the course they show a little more of their backs. */
+  /** They show a little more of their backs. */
   SHOW = -0.7,
-  DIVE = 4,
-  /** A craft that will come this close within two seconds makes them dive. */
-  SHY = 22;
+  DIVE = 4;
+/**
+ * A craft that comes this close, or will within a second, makes them dive. Riders who turn away in
+ * time still see them.
+ */
+export const SHY = 12;
 
 export interface Orca extends Point {
   kind: OrcaKind;
@@ -46,35 +49,54 @@ const orca = (kind: OrcaKind, along: number, aside: number, breath: number): Orc
 export class OrcaPod {
   readonly animals = [
     orca('female', 0, 0, 0),
-    orca('calf', -1.5, -3.6, 3.7),
-    orca('male', -11, 5.5, 3),
+    orca('calf', -1.5, -2.8, 3.7),
+    orca('male', -11, 3.6, 3),
     orca('female', -17, -2.5, 2.2),
   ];
-  private act?: { kind: OrcaAct; start: number };
+  private act?: { kind: OrcaAct; start: number; place: OrcaPlace };
   /** Seconds since they came. */
   age = 0;
   private met = 0;
   private time = -Infinity;
-  private stage;
-  private cue: Point;
-  constructor(track: Track) {
-    this.stage = courseStyle(track.id).orcas!;
-    this.cue = track.points[Math.round(this.stage.cue * track.points.length)];
+  /** Where they come up, in the order of the laps. New for every race. */
+  places: OrcaPlace[] = [];
+  constructor(
+    private track: Track,
+    private random: () => number = Math.random,
+  ) {
+    this.shuffle();
+  }
+  private shuffle() {
+    const all = courseStyle(this.track.id).orcas!;
+    this.places = all
+      .map((place) => ({ place, at: this.random() }))
+      .sort((a, b) => a.at - b.at)
+      .map(({ place }) => place);
+  }
+  /** Where they come up on this lap. */
+  place(lap: number) {
+    return this.places[(Math.max(1, lap) - 1) % this.places.length];
   }
   get showing() {
     return this.act?.kind;
   }
   update(time: number, player: Racer, racers: readonly Racer[] = [player], calm = false) {
-    const { act: before, stage, cue } = this,
+    const before = this.act,
       dt = Math.min(0.1, Math.max(0, time - this.time)),
       lap = Math.max(1, player.lap);
-    if (time < this.time) this.act = undefined;
-    if (time < this.time) this.met = 0;
+    if (time < this.time) {
+      this.act = undefined;
+      this.met = 0;
+      this.shuffle();
+    }
     this.time = time;
+    const place = this.place(lap),
+      { points } = this.track,
+      cue = points[Math.round(place.cue * points.length)];
     if (lap !== this.met && Math.hypot(player.x - cue.x, player.z - cue.z) < 22) {
       this.met = lap;
       const kind = orcaAct(lap);
-      this.act = { kind: calm && kind === 'breach' ? 'near' : kind, start: time };
+      this.act = { kind: calm && kind === 'breach' ? 'swim' : kind, start: time, place };
     }
     const { act } = this;
     if (!act) {
@@ -82,7 +104,7 @@ export class OrcaPod {
       return;
     }
     const age = (this.age = time - act.start),
-      [from, to] = stage[act.kind],
+      { from, to } = act.place,
       length = Math.hypot(to.x - from.x, to.z - from.z),
       [dx, dz] = [(to.x - from.x) / length, (to.z - from.z) / length],
       lasts = length / SPEED;
@@ -96,15 +118,15 @@ export class OrcaPod {
       a.yaw = Math.atan2(dx, dz);
       a.leap = leaps ? age - LEAPS_AFTER : undefined;
       a.visible = leaps ? a.leap! >= 0 && a.leap! < LEAP_LASTS : age < lasts + 2.5;
-      // Nobody can steer in the air, so the leap waits for clear water instead.
+      // Nobody turns around in the air, so there is no leap when someone is that close.
       const wary = racers.some((r) =>
-        [0, 0.7, 1.4, 2].some((s) => Math.hypot(r.x + r.vx * s - a.x, r.z + r.vz * s - a.z) < SHY),
+        [0, 0.35, 0.7, 1].some((s) => Math.hypot(r.x + r.vx * s - a.x, r.z + r.vz * s - a.z) < SHY),
       );
       if (leaps) {
         if (a.leap! < 1.2 && wary) a.visible = false;
         continue;
       }
-      const goal = wary || age > lasts ? DEEP : act.kind === 'far' ? 0 : SHOW,
+      const goal = wary || age > lasts ? DEEP : SHOW,
         step = DIVE * dt * (wary ? 1.5 : 1);
       a.sink += Math.max(-step, Math.min(step, goal - a.sink));
     }

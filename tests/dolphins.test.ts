@@ -124,6 +124,23 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])(
   },
 );
 
+it('stays with the rider in a pack and comes back further on when it was not seen', () => {
+  const pod = createDolphins(track, undefined, seededRandom(5)),
+    racers = [0, 1, 2, 3, 4, 5].map((i) => createRacer(track, i)),
+    rider = racers[5];
+  rider.lap = 1;
+  pod.update(0, rider, racers);
+  const first = pod.place!;
+  meet(pod, rider);
+  pod.update(1, rider, racers);
+  expect(pod.place).toBeUndefined();
+  // The rider turns away before anything happens, so there is another chance on the same lap.
+  Object.assign(rider, { x: rider.x + 400, vx: 0, vz: 0 });
+  for (let t = 1; t < 25; t += 0.1) pod.update(t, rider, racers);
+  expect(pod.place).toBeDefined();
+  expect(pod.place).not.toEqual(first);
+});
+
 it('arches the spine through the jump without sharing pose state or moving fins off the body', async () => {
   const { Mesh, Vector3 } = await import('three');
   const { createDolphinModel } = await import('../src/game/dolphin-model');
