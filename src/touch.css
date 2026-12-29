@@ -52,7 +52,7 @@
 }
 #touch-controls [data-touch-key='flip'] {
   --size: 88px;
-  --rim: conic-gradient(#fff calc(var(--charge, 0) * 1turn), #86fadd66 0);
+  --rim: #86fadd66;
   font-size: 13px;
   color: var(--void);
   background: var(--phosphor);
@@ -62,6 +62,15 @@
   &.held {
     color: var(--phosphor);
     background: #0b2025e6;
+  }
+  &[data-stunt='open'],
+  &[data-stunt='loaded'],
+  &[data-stunt='on'] {
+    --rim: #fff;
+  }
+  /* A jump with room for a flip: now is the moment to press. */
+  &[data-stunt='open'] {
+    background: #fff;
   }
 }
 /* Only there when the rider needs it, so it can be loud. */

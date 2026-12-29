@@ -10,6 +10,7 @@ function prepared() {
   r.wet = 1;
   for (let i = 0; i < 30; i++) stepAerial(r, { ...neutral, trick: 1 }, 0.5, 1 / 120);
   r.wet = 0;
+  r.vy = 5;
   r.body.airtime = 0.1;
   stepAerial(r, neutral, 4, 1 / 120);
   expect(r.air.armed).toBe(true);

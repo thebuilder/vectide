@@ -95,7 +95,7 @@ app.innerHTML = `
   <div id="notice" class="notice" role="status"></div>
   <div class="race-bottom"><div class="map-wrap"><canvas id="map" width="220" height="190" aria-label="Course map"></canvas></div><div class="speed"><em id="tow" aria-hidden="true">Slipstream</em><strong id="speed">0</strong><span>km/h</span><div class="speed-bar"><i id="speed-fill"></i></div></div></div>
   <div id="online-race-status" hidden></div>
-  <div class="race-help" id="race-help"><span id="ride-keys"><kbd data-keyboard="R" data-touch="RESET button" data-gamepad="X">R</kbd> Reset <span class="keyboard-only"><kbd>T</kbd> Auto throttle</span> <kbd data-keyboard="HOLD E" data-touch="HOLD STUNT" data-gamepad="HOLD RB">HOLD E</kbd> before a jump, let go in the air, then lean to flip</span><span id="throttle-note" role="status"></span></div>
+  <div class="race-help" id="race-help"><span id="ride-keys"><kbd data-keyboard="R" data-touch="RESET button" data-gamepad="X">R</kbd> Reset <span class="keyboard-only"><kbd>T</kbd> Auto throttle</span> <kbd data-keyboard="HOLD E" data-touch="HOLD STUNT" data-gamepad="HOLD RB">HOLD E</kbd> in the air, then lean to flip</span><span id="throttle-note" role="status"></span></div>
 </section>
 <div id="touch-controls" aria-label="Touch driving controls">
  <button data-touch-key="reset" hidden>${RESET_ICON}<span>RESET</span><small></small></button>

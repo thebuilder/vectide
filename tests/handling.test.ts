@@ -59,7 +59,7 @@ it('airborne throttle and brake do nothing, and steering only turns the path', (
     for (let i = 0; i < 120; i++)
       stepRacer(r, { ...full, throttle, brake: 1, steer: 1 }, flat, i * dt, dt);
     expect(speed(r)).toBeCloseTo(20, 8);
-    expect(r.yaw).toBeGreaterThan(0.3);
+    expect(r.yaw).toBeGreaterThan(0.15);
     expect(r.yaw).toBeLessThan(0.6);
     expect(Math.atan2(r.vx, r.vz)).toBeCloseTo(r.yaw, 8);
   }

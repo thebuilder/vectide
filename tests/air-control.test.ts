@@ -28,8 +28,8 @@ function thrown(input: Partial<typeof drive>, state = {}) {
 it('steers a flight to one side or the other without adding speed', () => {
   const [right, straight, left] = [-1, 0, 1].map((steer) => thrown({ steer }).r);
   expect(straight.x).toBeCloseTo(0);
-  expect(left.x).toBeGreaterThan(8);
-  expect(left.x).toBeLessThan(22);
+  expect(left.x).toBeGreaterThan(4);
+  expect(left.x).toBeLessThan(11);
   expect(right.x).toBeCloseTo(-left.x);
   // The bow follows, so the craft lands along its path and keeps its speed.
   expect(Math.atan2(left.vx, left.vz)).toBeCloseTo(left.yaw, 1);

@@ -302,10 +302,10 @@ it('has a swell that throws riders the way they are going, high enough for a fli
         before = { x: r.x, z: r.z },
         input = { ...aiInput(r, track, [r], 'expert') },
         swell = swells.some((z) => waveZoneWeight(r.x, r.z, z) > 0.25);
-      // Lets go of the button on a big crest, and flips once.
+      // Holds the button over the swell, and flips once a jump is a stunt.
       if (r.air.armed && from)
         Object.assign(input, { steer: 0, lean: Math.abs(r.air.pitch) < 5.5 ? 1 : 0 });
-      else if (swell) input.trick = r.body.airtime > 0.2 && r.vy > 3 ? 0 : 1;
+      else input.trick = Number(swell);
       stepRacer(r, input, track, time + phase * 2.1, 1 / 120);
       updateProgress(r, before, track, time, 1);
       if (swell && r.air.armed && !from) {

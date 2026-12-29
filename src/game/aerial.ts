@@ -59,6 +59,13 @@ export function stuntBoost(turns: number, tilt: number, heading: number): number
 const wrap = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
 const TAU = Math.PI * 2;
 export const STUNT_MESSAGE_SECONDS = 2;
+/** Holding the button this long is enough. There is nothing to charge up. */
+export const STUNT_LOAD = 0.12;
+/** Seconds of flight that a flip takes. With less than this left, the button does nothing. */
+export const STUNT_ROOM = 0.8;
+/** Seconds until a craft this far above the water comes down, if the water stays where it is. */
+export const airLeft = (vy: number, clearance: number) =>
+  (vy + Math.sqrt(vy * vy + 19.62 * Math.max(0, clearance - 0.5))) / 9.81;
 /** Clear only takeoff intent; pausing must not release a queued stunt. */
 export function cancelTrickSetup(r: Racer): void {
   Object.assign(r.air, { held: false, charge: 0, queued: false, buffer: 0 });
@@ -75,7 +82,11 @@ function turnVelocity(velocity: number, input: number, rotation: number, dt: num
   if (Math.abs(error) < 0.44) return velocity + (-error * 70 - velocity * 17) * dt;
   return velocity * Math.exp(-dt * 8);
 }
-/** Load while supported, release near takeoff, then control the whole flight. */
+/**
+ * While the button is down, a jump with room for a flip is a stunt, whether the rider pressed it
+ * before takeoff or on the way up. It stays one until the landing. Letting go up to 0.3 seconds
+ * before takeoff still counts.
+ */
 export function stepAerial(r: Racer, input: Input, clearance: number, dt: number): void {
   const air = r.air,
     request = !!input.trick;
@@ -88,7 +99,7 @@ export function stepAerial(r: Racer, input: Input, clearance: number, dt: number
     if (request && (r.wet > 0 || r.onRamp || air.charge > 0))
       air.charge = Math.min(1, air.charge + dt);
     else if (!request && air.held) {
-      if (air.charge >= 0.12) {
+      if (air.charge >= STUNT_LOAD) {
         air.queued = true;
         air.buffer = 0.3;
       }
@@ -96,17 +107,16 @@ export function stepAerial(r: Racer, input: Input, clearance: number, dt: number
     }
     air.held = request;
     if (
-      air.queued &&
+      (request || air.queued) &&
       r.body.airtime > 0.025 &&
-      r.body.airtime < 0.4 &&
       clearance > 0.65 &&
+      airLeft(r.vy, clearance) > STUNT_ROOM &&
       !r.onRamp &&
       r.wet === 0
     ) {
       air.armed = true;
       cancelTrickSetup(r);
     }
-    if (r.body.airtime >= 0.4) cancelTrickSetup(r);
   }
   if (!air.armed || r.wet > 0 || r.onRamp || r.recovery.phase !== 'riding') return;
   // Normalize diagonal input so a stick and digital keys share the same rotation budget.

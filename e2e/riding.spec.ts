@@ -166,6 +166,8 @@ test.describe('on a phone', () => {
         return { steer: Math.abs(steer), lean };
       }),
     ).toEqual({ steer: 0, lean: 1 });
+    // Back to the middle, or the first wave would throw the craft into flip after flip.
+    await touch('touchMove', [stick, brake, flip]);
     await game.run(4);
     expect((await player(page)).speed).toBeLessThan(3);
     // A call or a notification takes the fingers away without lifting them.
@@ -203,6 +205,25 @@ test.describe('on a phone', () => {
     await item.tap();
     await game.run(0.1);
     expect((await player(page)).item).toBe(0);
+
+    // High above the water the button calls out, and pressing it there is not too late.
+    await page.evaluate(() => {
+      const { player } = (window as any).__testEngine;
+      Object.assign(player, { y: player.y + 9, vy: 7, wet: 0 });
+    });
+    await game.run(0.25);
+    const stunt = page.locator('[data-touch-key="flip"]');
+    await expect(stunt).toHaveAttribute('data-stunt', 'open');
+    await touch('touchStart', [flip]);
+    await game.run(0.1);
+    await expect(stunt).toHaveAttribute('data-stunt', 'on');
+    await touch('touchStart', [flip, stick]);
+    await touch('touchMove', [flip, { ...stick, y: stick.y + 40 }]);
+    await game.run(0.3);
+    expect(
+      await page.evaluate(() => (window as any).__testEngine.player.air.pitch),
+    ).toBeGreaterThan(0.5);
+    await touch('touchEnd');
     await page.locator('#pause').tap();
     await expect(page.locator('#resume')).toBeVisible();
   });

@@ -1,4 +1,4 @@
-import { cancelTrickSetup } from './game/aerial';
+import { cancelTrickSetup, STUNT_LOAD } from './game/aerial';
 import type { Engine, Snapshot } from './game/engine';
 import { offCourse } from './game/off-course';
 /** Pointer capture keeps the stick and action buttons independent during a drag. */
@@ -115,7 +115,15 @@ export class TouchControls {
     const label = stunt ? 'FLIP / SPIN' : 'STEER / LEAN';
     if (stick.nextElementSibling!.textContent !== label)
       stick.nextElementSibling!.textContent = label;
-    this.root.style.setProperty('--charge', player.air.charge.toFixed(2));
+    // The rim fills as soon as the button is loaded, and the button calls out in a jump with room.
+    const flip = this.root.querySelector<HTMLElement>('[data-touch-key="flip"]')!;
+    flip.dataset.stunt = stunt
+      ? 'on'
+      : player.air.charge >= STUNT_LOAD
+        ? 'loaded'
+        : riding && this.engine.stuntOpen
+          ? 'open'
+          : '';
     const driving =
       document.body.dataset.input === 'touch' &&
       mounted &&

@@ -85,7 +85,6 @@ export type Cue =
   | 'flip'
   | 'flip-hold'
   | 'flip-ride'
-  | 'flip-release'
   | 'flip-lean'
   | 'flip-level'
   | 'flip-again'
@@ -249,9 +248,10 @@ export class School {
         this.cue = turned < TURN - 0.75 ? 'flip-lean' : 'flip-level';
         this.pace = turned < 0.3 ? 0.2 : 0.6;
         this.progress = clamp(turned / TURN, 0, 0.95);
-      } else if (input.trick) {
-        this.cue = 'flip-release';
-        this.pace = 0.12;
+      } else if (!input.trick) {
+        // It is not too late to press it now.
+        this.cue = 'flip-hold';
+        this.pace = 0.2;
       }
       return;
     }
