@@ -78,17 +78,21 @@ it.each(places.map(({ name }, i) => [name, i] as const))(
   },
 );
 
-it('dives out of the way of a rider who leaves the course to meet it', () => {
+it.each([0, 1, 2])('dives when a rider leaves the course to meet it, at place %i', (place) => {
   const pod = new OrcaPod(track),
-    rider = createRacer(track, 0),
-    cue = track.points[Math.round(track.points.length * pod.place(2).cue)];
+    rider = createRacer(track, 0);
+  pod.places = [places[place]];
   rider.lap = 2;
-  Object.assign(rider, cue, { vx: 0, vz: 0 });
-  for (let time = 0; time < 3; time += 1 / 30) pod.update(time, rider);
+  Object.assign(rider, track.points[Math.round(track.points.length * places[place].cue)]);
+  Object.assign(rider, { vx: 0, vz: 0 });
+  for (let time = 0; time < 2; time += 1 / 30) pod.update(time, rider);
   expect(up(pod)).toHaveLength(4);
-  Object.assign(rider, { x: pod.animals[0].x + 10, z: pod.animals[0].z });
-  for (let time = 3; time < 4.5; time += 1 / 30) pod.update(time, rider);
-  expect(pod.animals[0].sink).toBeGreaterThan(4);
+  const [orca] = pod.animals;
+  for (let time = 2; time < 3.5; time += 1 / 30) {
+    Object.assign(rider, { x: orca.x + SHY - 2, z: orca.z });
+    pod.update(time, rider);
+  }
+  expect(orca.sink).toBeGreaterThan(4);
 });
 
 it('stays in the water with reduced motion and starts over in a new race', () => {

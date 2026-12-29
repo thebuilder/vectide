@@ -172,8 +172,8 @@ const STYLES: Record<string, CourseStyle> = {
       {
         name: 'Along the pack ice, before the tunnel',
         cue: 0.725,
-        from: { x: 134, z: 156 },
-        to: { x: 104, z: 158 },
+        from: { x: 134, z: 155.5 },
+        to: { x: 104, z: 157.4 },
       },
     ],
     song: { name: 'Blue Lead', url: '/music/blue-lead.mp3' },
