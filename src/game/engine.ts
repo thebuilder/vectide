@@ -32,6 +32,7 @@ import {
   clamp,
   collideRacers,
   createRacer,
+  floatAt,
   racePosition,
   restingHeight,
   recoverRacer,
@@ -434,6 +435,7 @@ export class Engine {
               color: fieldColor(i, this.riderColor),
             }),
           ));
+    if (!this.network) for (const r of this.racers) floatAt(r, this.track, this.visualTime);
     const looks = new Set(this.racers.map(look));
     this.jets.forEach((j) => {
       if (kept.has(j.userData.look) && looks.has(j.userData.look)) return;
@@ -844,7 +846,6 @@ export class Engine {
   skipFlyover() {
     if (this.state !== 'flyover') return;
     this.toured = true;
-    if (!this.network) this.visualTime = 0;
     this.endFlyover();
   }
   private toured = false;
@@ -852,6 +853,9 @@ export class Engine {
     this.camera.clearViewOffset();
     if (this.network) this.state = 'countdown';
     else {
+      // Skipping turns the sea ahead to zero, so the craft have to come along.
+      if (this.visualTime < -0.1) for (const r of this.racers) floatAt(r, this.track, 0);
+      this.visualTime = 0;
       this.countIn();
       // Whoever switched to another window comes back to a race that has not left without them.
       if (!document.hasFocus()) this.pause();
@@ -1322,10 +1326,7 @@ export class Engine {
     }
     if (this.state === 'flyover' && !this.network) {
       const seconds = this.reducedMotion.matches ? STILL : FLYOVER;
-      if (this.visualTime >= seconds - FLYOVER) {
-        this.visualTime = 0;
-        this.endFlyover();
-      }
+      if (this.visualTime >= seconds - FLYOVER) this.endFlyover();
     }
     const interpolate =
       !this.network &&

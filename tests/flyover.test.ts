@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { routePath } from '../src/course-intro';
 import { FLYOVER, FLYOVERS, STILL, flyoverPose } from '../src/game/flyover';
-import { createRacer } from '../src/game/physics';
+import { createRacer, floatAt, stepRacer } from '../src/game/physics';
 import { TRACKS, type Track } from '../src/game/tracks';
 import { waterHeight } from '../src/game/water';
 import { NetworkRace } from '../src/multiplayer/race';
@@ -77,4 +77,24 @@ it('shows everyone online the course before the same countdown', () => {
   expect(race.countdown).toBe(3);
   expect(race.time).toBe(0);
   race.racers.forEach(({ x, z }, i) => expect({ x, z }).toEqual(grid[i]));
+});
+
+it.each(TRACKS)('keeps the grid on the water of $id whenever the flyover is skipped', (track) => {
+  let highest = 0;
+  for (let skip = 0.25; skip < FLYOVER; skip += 0.5)
+    for (let slot = 0; slot < 6; slot++) {
+      const r = createRacer(track, slot),
+        grid = { x: r.x, z: r.z, yaw: r.yaw, vx: 0, vz: 0 };
+      const wait = (from: number, seconds: number) => {
+        floatAt(r, track, from);
+        for (let t = from; t < from + seconds; t += 1 / 60) {
+          stepRacer(r, { ...NEUTRAL, brake: 1 }, track, t, 1 / 60);
+          Object.assign(r, grid);
+          highest = Math.max(highest, r.y - waterHeight(r.x, r.z, t, track));
+        }
+      };
+      wait(-FLYOVER, skip);
+      wait(0, 1.5);
+    }
+  expect(highest).toBeLessThan(0.4);
 });

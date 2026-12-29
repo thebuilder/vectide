@@ -139,6 +139,25 @@ export function createRacer(track: Track, id: number, gridSlot = id): Racer {
     approachingGate: false,
   };
 }
+/**
+ * Lays a waiting craft on the water of this moment, moving with it. Whenever the clock of the sea
+ * jumps, a craft left where it was would be deep under the new surface and shoot out of it.
+ */
+export function floatAt(r: Racer, track: Track, time: number): void {
+  const [fx, fz] = [Math.sin(r.yaw), Math.cos(r.yaw)],
+    at = (along: number, side: number, t = time) =>
+      waterHeight(r.x + fx * along + fz * side, r.z + fz * along - fx * side, t, track);
+  Object.assign(r, {
+    y: at(0, 0) + restingHeight,
+    vy: (at(0, 0, time + 0.025) - at(0, 0)) / 0.025,
+    pitch: Math.atan((at(1.5, 0) - at(-1.5, 0)) / 3),
+    roll: Math.atan((at(0, 0.6) - at(0, -0.6)) / 1.2),
+    pitchVelocity: 0,
+    rollVelocity: 0,
+    wet: 1,
+  });
+  r.body.airtime = 0;
+}
 export function rampSurface(x: number, z: number, track: Track) {
   for (const ramp of track.ramps) {
     const along = (x - ramp.x) * ramp.tx + (z - ramp.z) * ramp.tz;
