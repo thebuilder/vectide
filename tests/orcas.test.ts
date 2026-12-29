@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { courseStyle } from '../src/game/course-style';
 import { seededRandom } from '../src/game/math';
 import { openWater } from '../src/game/open-water';
-import { orcaAct, OrcaPod } from '../src/game/orca-pod';
+import { orcaAct, OrcaPod, SHY } from '../src/game/orca-pod';
 import { createRacer, type Racer } from '../src/game/physics';
 import { TRACKS } from '../src/game/tracks';
 
@@ -60,7 +60,8 @@ it.each(places.map(({ name }, i) => [name, i] as const))(
         const ahead = up(pod).filter((a) => {
           expect(clear(a.x, a.z, 1), `${a.kind} at ${a.x.toFixed()}, ${a.z.toFixed()}`).toBe(true);
           const line = Math.min(...track.points.map((p) => Math.hypot(p.x - a.x, p.z - a.z)));
-          expect(line).toBeGreaterThan(14);
+          // Nobody on the line scares them away.
+          expect(line).toBeGreaterThan(SHY + 1);
           const [dx, dz] = [a.x - rider.x, a.z - rider.z],
             along = dx * Math.sin(rider.yaw) + dz * Math.cos(rider.yaw),
             aside = Math.abs(dx * Math.cos(rider.yaw) - dz * Math.sin(rider.yaw));

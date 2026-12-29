@@ -19,10 +19,12 @@ const SPEED = 6.3,
   DEEP = 9,
   /** They show a little more of their backs. */
   SHOW = -0.7,
-  DIVE = 4,
-  /** A craft that comes this close, or will within a second, makes them dive. Riders who turn away
-   * in time still see them. */
-  SHY = 12;
+  DIVE = 4;
+/**
+ * A craft that comes this close, or will within a second, makes them dive. Riders who turn away in
+ * time still see them.
+ */
+export const SHY = 12;
 
 export interface Orca extends Point {
   kind: OrcaKind;
@@ -47,8 +49,8 @@ const orca = (kind: OrcaKind, along: number, aside: number, breath: number): Orc
 export class OrcaPod {
   readonly animals = [
     orca('female', 0, 0, 0),
-    orca('calf', -1.5, -3.6, 3.7),
-    orca('male', -11, 5.5, 3),
+    orca('calf', -1.5, -2.8, 3.7),
+    orca('male', -11, 3.6, 3),
     orca('female', -17, -2.5, 2.2),
   ];
   private act?: { kind: OrcaAct; start: number; place: OrcaPlace };
