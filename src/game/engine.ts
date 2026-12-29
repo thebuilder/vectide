@@ -267,7 +267,10 @@ export class Engine {
       this.airStream.object,
       this.shields.group,
     );
-    this.passersby.onSplash = (x, y, z, strength) => this.spray.burst(x, y - 0.25, z, strength);
+    this.passersby.onSplash = (x, y, z, vx, vz, down) => {
+      this.spray.splash(x, y, z, vx, vz, 1, down);
+      this.world.whitewater.add(x, z, down ? 1 : 0.6);
+    };
     this.spray.onLanding = (id, strength) => {
       if (id === this.player.id) this.audio.landing(strength);
     };
@@ -598,6 +601,11 @@ export class Engine {
     if (world.lightning)
       world.lightning.onThunder = (distance) => {
         if (this.state !== 'menu') this.audio.thunder(distance);
+      };
+    if (world.orcas)
+      world.orcas.onSound = (sound, x, z) => {
+        if (this.state !== 'menu')
+          this.audio.orca(sound, Math.hypot(this.player.x - x, this.player.z - z));
       };
     if (world.glacier)
       world.glacier.onCrack = (distance) => {
@@ -1191,9 +1199,11 @@ export class Engine {
       this.knockClock = 0.16;
       this.audio.knock(Math.min(1, jolt / 9));
     }
-    // The wind builds near the waterspout.
+    // The wind builds near the waterspout. The title keeps to its music.
     const wind = 1 + 1.6 * Math.max(0, 1 - this.spout.distance(p) / 110) ** 2;
-    this.audio.ambience(courseStyle(this.track.id).rain && this.state !== 'paused' ? wind : 0);
+    this.audio.ambience(
+      courseStyle(this.track.id).rain && !['menu', 'paused'].includes(this.state) ? wind : 0,
+    );
     const lifted =
       this.state === 'paused' ? this.lifted : live && this.spout.holds(p, this.visualTime);
     if (lifted && !this.lifted) {

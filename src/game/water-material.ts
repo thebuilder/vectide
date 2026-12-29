@@ -1,3 +1,4 @@
+import { MAX_SPLASHES, MAX_SWIMMERS, splashGLSL, Whitewater } from './whitewater';
 import { courseStyle } from './course-style';
 import { MAX_FLOATS, type Float } from './floats';
 import * as T from 'three';
@@ -15,7 +16,11 @@ import { breakerGLSL, shoreGLSL } from './shore';
 
 const MAX_HULLS = 12;
 
-export function createWaterMaterial(track: Track, music = new MusicWater()): T.ShaderMaterial {
+export function createWaterMaterial(
+  track: Track,
+  music = new MusicWater(),
+  whitewater = new Whitewater(),
+): T.ShaderMaterial {
   const field = track.shore;
   const cells = field ? field.width * field.height : 4,
     grid = new Float32Array(cells * 4),
@@ -57,6 +62,9 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
       uHullCount: { value: 0 },
       uFloatCount: { value: 0 },
       uFloats: { value: Array.from({ length: MAX_FLOATS }, () => new T.Vector4()) },
+      uSplashCount: whitewater.count,
+      uSplash: { value: whitewater.points },
+      uSwim: { value: whitewater.swimmers },
       uHull: { value: Array.from({ length: MAX_HULLS }, () => new T.Vector4()) },
       uHeading: { value: Array.from({ length: MAX_HULLS }, () => new T.Vector4()) },
       uShadowCount: { value: 0 },
@@ -118,7 +126,8 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
       uniform vec3 uMusic;
       ${spout ? `uniform vec3 uSpout[${SPOUT_TRAIL}];` : ''}
       uniform vec3 sunDir, sunTint;
-      uniform int uHullCount, uFloatCount;
+      uniform int uHullCount, uFloatCount, uSplashCount;
+      uniform vec4 uSplash[${MAX_SPLASHES}], uSwim[${MAX_SWIMMERS}];
       uniform vec4 uFloats[${MAX_FLOATS}];
       uniform vec4 uHull[${MAX_HULLS}], uHeading[${MAX_HULLS}];
       uniform int uShadowCount;
@@ -378,6 +387,7 @@ export function createWaterMaterial(track: Track, music = new MusicWater()): T.S
             color=mix(color,vec3(.38,.7,.71),foam*(.72+.2*stir)*detail);
           }
         }
+        ${splashGLSL}
         // Airborne craft darken the sea below them, softer and wider with height.
         for(int i=0;i<${MAX_HULLS};i++){
           if(i>=uShadowCount) break;

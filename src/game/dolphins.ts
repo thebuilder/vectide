@@ -3,12 +3,14 @@ import { poseDolphin } from './dolphin-pose';
 import { createDolphinModel } from './dolphin-model';
 import { waterHeight, type WaterProfile } from './water';
 import { VoxelSpray } from './spray';
-import { steerDolphin } from './dolphin-ai';
-import { shoreDistance } from './shore';
+import type { Whitewater } from './whitewater';
+import { BERTH, FORESIGHT, steerDolphin } from './dolphin-ai';
+import { openWater } from './open-water';
 import { courseStyle } from './course-style';
 import type { Point, Track } from './tracks';
 import type { Racer } from './physics';
 
+const speedOf = (a: { vx: number; vz: number }) => Math.hypot(a.vx, a.vz);
 /** How the pod swims along this time: places beside the rider, and when and how high each one jumps. */
 function rehearse(random: () => number) {
   const both = random() < 0.5,
@@ -33,10 +35,14 @@ function rehearse(random: () => number) {
  * A pod that meets the rider once a lap. The meeting place moves: each lap uses another stretch
  * with room for them, in a new order every race.
  */
-export function createDolphins(track: Track, random: () => number = Math.random) {
+export function createDolphins(
+  track: Track,
+  whitewater?: Whitewater,
+  random: () => number = Math.random,
+) {
   const group = new T.Group();
   group.name = 'dolphin-pod';
-  const spray = new VoxelSpray(384, 'swimmer');
+  const spray = new VoxelSpray(1100);
   spray.object.name = 'dolphin-water';
   const model = createDolphinModel();
   const animals = rehearse(random).map((swimmer, i) => {
@@ -55,6 +61,7 @@ export function createDolphins(track: Track, random: () => number = Math.random)
       vz: 0,
       yaw: 0,
       turnRate: 0,
+      room: FORESIGHT,
       mode: 'approach' as 'approach' | 'escort',
       depth: 3,
       stroke: i * 2.1,
@@ -89,14 +96,7 @@ export function createDolphins(track: Track, random: () => number = Math.random)
     const [from, to] = wildlife[stretch];
     location = track.points[Math.floor((from + (to - from) * random()) * track.points.length)];
   };
-  const clear = (x: number, z: number) =>
-    shoreDistance(x, z, track.shore) > 5 &&
-    track.obstacles.every((o) => Math.hypot(x - o.x, z - o.z) > o.radius + 3) &&
-    track.ramps.every(
-      (r) =>
-        Math.abs((x - r.x) * r.tx + (z - r.z) * r.tz) > r.length / 2 + 4 ||
-        Math.abs((x - r.x) * r.tz - (z - r.z) * r.tx) > r.width / 2 + 4,
-    );
+  const clear = openWater(track);
   return {
     group,
     waterEffects: spray.object,
@@ -104,7 +104,7 @@ export function createDolphins(track: Track, random: () => number = Math.random)
     get place() {
       return location;
     },
-    onSound: undefined as ((sound: 'dolphin' | 'breach', x: number, z: number) => void) | undefined,
+    onSound: undefined as ((sound: 'dolphin' | 'splash', x: number, z: number) => void) | undefined,
     update(
       t: number,
       player: Racer,
@@ -144,7 +144,7 @@ export function createDolphins(track: Track, random: () => number = Math.random)
           for (const side of [Math.sign(a.side), -Math.sign(a.side)]) {
             a.x = player.x + fx * ahead + fz * offshore * side;
             a.z = player.z + fz * ahead - fx * offshore * side;
-            if (clear(a.x, a.z)) {
+            if (clear(a.x, a.z, BERTH)) {
               a.side = Math.abs(a.side) * side;
               break;
             }
@@ -153,6 +153,7 @@ export function createDolphins(track: Track, random: () => number = Math.random)
           a.vx = Math.sin(a.yaw) * 16;
           a.vz = Math.cos(a.yaw) * 16;
           a.turnRate = 0;
+          a.room = FORESIGHT;
           a.mode = 'approach';
           a.depth = 3;
           a.jumpAt = -Infinity;
@@ -170,9 +171,10 @@ export function createDolphins(track: Track, random: () => number = Math.random)
         });
       }
       const age = t - started;
-      for (const a of animals) {
+      for (const [i, a] of animals.entries()) {
         const departure = Math.max(0, t - a.departAt);
         a.mesh.visible = age >= 0 && age < 18 && departure < 2.5;
+        whitewater?.swimmers[i].setW(0);
         if (!a.mesh.visible) continue;
         let flight = t - a.jumpAt;
         const duration = (2 * a.lift) / 9.81;
@@ -185,10 +187,16 @@ export function createDolphins(track: Track, random: () => number = Math.random)
         const distance = target ? Math.hypot(target.x - a.x, target.z - a.z) : 100;
         const boatClearance = Math.min(...racers.map((r) => Math.hypot(r.x - a.x, r.z - a.z)));
         const previousDepth = a.depth;
-        const swimDepth =
-          boatClearance < 10 ? 1.8 : 0.38 + Math.max(0, Math.min(1.6, (distance - 30) * 0.06));
-        a.depth += (swimDepth - a.depth) * (1 - Math.exp(-dt * (boatClearance < 10 ? 5 : 1.6)));
-        a.stroke += dt * (4.5 + Math.hypot(a.vx, a.vz) * 0.14);
+        // Anything it cannot get around in time, it goes under.
+        const cornered = (a.room ?? FORESIGHT) < 0.9;
+        const swimDepth = cornered
+          ? 2.6
+          : boatClearance < 10
+            ? 1.8
+            : 0.38 + Math.max(0, Math.min(1.6, (distance - 30) * 0.06));
+        a.depth +=
+          (swimDepth - a.depth) * (1 - Math.exp(-dt * (cornered || boatClearance < 10 ? 5 : 1.6)));
+        a.stroke += dt * (4.5 + speedOf(a) * 0.14);
         const targetSpeed = target ? Math.hypot(target.vx, target.vz) : 0;
         const tx = target ? target.vx / targetSpeed : fx;
         const tz = target ? target.vz / targetSpeed : fz;
@@ -198,13 +206,14 @@ export function createDolphins(track: Track, random: () => number = Math.random)
             target &&
             a.mode === 'escort' &&
             a.depth < 0.55 &&
-            Math.hypot(a.vx, a.vz) > 7 &&
+            speedOf(a) > 7 &&
             // Wait through tight turns; a breach holds its takeoff heading.
-            (a.vx * tx + a.vz * tz) / Math.hypot(a.vx, a.vz) > 0.94 &&
+            (a.vx * tx + a.vz * tz) / speedOf(a) > 0.94 &&
             Math.abs((a.x - target.x) * tz - (a.z - target.z) * tx - a.side) < 7 &&
-            [0, 0.25, 0.5, 0.75, 1].every(
+            // Clear all the way through the air, and for a moment after it lands.
+            [0, 0.2, 0.4, 0.6, 0.8, 1, 1.25, 1.5].every(
               (fraction) =>
-                clear(a.x + a.vx * duration * fraction, a.z + a.vz * duration * fraction) &&
+                clear(a.x + a.vx * duration * fraction, a.z + a.vz * duration * fraction, 1.5) &&
                 racers.every(
                   (r) =>
                     Math.hypot(
@@ -247,14 +256,19 @@ export function createDolphins(track: Track, random: () => number = Math.random)
         a.mesh.visible &&= clear(a.x, a.z);
         const aboveWater = y > sea - 0.15;
         if (a.mesh.visible && aboveWater !== a.wasAirborne) {
-          spray.burst(a.x, sea - 0.25, a.z, aboveWater ? 0.08 : 0.15);
-          if (!aboveWater) this.onSound?.('breach', a.x, a.z);
+          spray.splash(a.x, sea, a.z, a.vx, a.vz, 1, !aboveWater);
+          whitewater?.add(a.x, a.z, aboveWater ? 0.6 : 1);
+          if (!aboveWater) this.onSound?.('splash', a.x, a.z);
         }
         a.wasAirborne = aboveWater;
+        // The fin cuts the surface until the back is well under.
+        const cut = airborne ? 0 : T.MathUtils.clamp((0.95 - a.depth) / 0.5, 0, 1);
+        if (a.mesh.visible && departure === 0)
+          whitewater?.swimmers[i].set(a.x, a.z, a.yaw, cut * Math.min(1, speedOf(a) / 9));
         if (a.mesh.visible && !aboveWater && departure === 0) {
-          a.foam += dt * Math.min(22, Math.hypot(a.vx, a.vz)) * Math.max(0, 1 - a.depth / 0.7);
+          a.foam += dt * Math.min(22, speedOf(a)) * Math.max(0, 1 - a.depth / 0.7);
           while (a.foam >= 1) {
-            spray.foamTrail(a.x, a.z, a.vx, a.vz);
+            spray.foamTrail(a.x, a.z, a.vx, a.vz, 0.55);
             a.foam--;
           }
         }
@@ -263,7 +277,7 @@ export function createDolphins(track: Track, random: () => number = Math.random)
           a.drops += dt * 34 * Math.max(0, 1 - flight / duration);
           for (; a.drops >= 1; a.drops--) spray.drip(a.x, y - 0.3, a.z, a.vx, a.vz);
         }
-        const pitch = -Math.atan2(vertical, Math.max(8, Math.hypot(a.vx, a.vz)));
+        const pitch = -Math.atan2(vertical, Math.max(8, speedOf(a)));
         // In the air the body follows its path closely. In the water it levels out more slowly.
         a.pitch += (pitch - a.pitch) * (1 - Math.exp(-dt * (airborne ? 16 : 6)));
         const bank = T.MathUtils.clamp(-a.turnRate * 0.55, -0.6, 0.6);

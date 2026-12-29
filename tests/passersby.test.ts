@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { Passersby } from '../src/game/passersby';
+import { openWater } from '../src/game/open-water';
 import { TRACKS } from '../src/game/tracks';
 import { seededRandom } from '../src/game/math';
 
@@ -47,4 +48,24 @@ it('carries nothing into a race', () => {
   expect(life.racers).toHaveLength(0);
   expect(life.attention).toBeUndefined();
   expect(life.group.children.every((child) => !child.visible)).toBe(true);
+});
+
+it('sends dolphins only where the water is clear, on every course', () => {
+  const met = new Set<string>();
+  for (const track of TRACKS) {
+    const clear = openWater(track),
+      start = track.points[0];
+    for (const at of [stage, start]) {
+      const life = new Passersby(seededRandom(track.id.length + at.x));
+      life.send('dolphins', at, 1.7, track, 0);
+      for (let time = 0; time < 14; time += 1 / 60) {
+        life.update(1 / 60, time, at, 1.7, track, track, []);
+        if (life.passing !== 'dolphins' || !life.attention) continue;
+        met.add(track.id);
+        const { x, z } = life.attention;
+        expect(clear(x, z), `${track.id} at ${x.toFixed()}, ${z.toFixed()}`).toBe(true);
+      }
+    }
+  }
+  expect(met.size).toBeGreaterThan(2);
 });
