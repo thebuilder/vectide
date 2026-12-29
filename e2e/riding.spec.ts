@@ -124,6 +124,14 @@ test('a gamepad works the menus and the craft', async ({ page, game }) => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   test('stick, brake, stunt and item buttons work together', async ({ page, game }) => {
+    await page.addInitScript(() => {
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'touchend'])
+        window.addEventListener(
+          type,
+          (event) => (window as any).loseTouches && event.stopImmediatePropagation(),
+          true,
+        );
+    });
     await game.start();
     await game.run(3);
     // The craft drives itself on a phone.
@@ -164,6 +172,29 @@ test.describe('on a phone', () => {
     await touch('touchCancel');
     await expect(page.locator('#touch-controls .held')).toHaveCount(0);
     expect((await input()).steer).toBe(0);
+
+    // The phone loses a finger without a word. The craft must not go on turning.
+    const loseFinger = async () => {
+      await touch('touchStart', [stick]);
+      await touch('touchMove', [{ ...stick, x: stick.x + 40 }]);
+      await expect.poll(async () => (await input()).steer).toBeLessThan(-0.8);
+      await page.evaluate(() => ((window as any).loseTouches = true));
+      await touch('touchEnd');
+      await page.evaluate(() => ((window as any).loseTouches = false));
+      expect((await input()).steer).toBeLessThan(-0.8);
+    };
+    await loseFinger();
+    // Any other touch settles it.
+    await touch('touchStart', [{ id: 4, x: 195, y: 300 }]);
+    await expect.poll(async () => (await input()).steer).toBe(0);
+    await touch('touchEnd');
+    // So does taking the stick again.
+    await loseFinger();
+    await touch('touchStart', [{ ...stick, id: 5 }]);
+    await touch('touchMove', [{ ...stick, id: 5, x: stick.x - 40 }]);
+    await expect.poll(async () => (await input()).steer).toBeGreaterThan(0.8);
+    await touch('touchEnd');
+    await expect.poll(async () => (await input()).steer).toBe(0);
 
     await giveItem(page);
     await game.run(0.1);

@@ -7,7 +7,7 @@ import type { Whitewater } from './whitewater';
 import { BERTH, FORESIGHT, steerDolphin } from './dolphin-ai';
 import { openWater } from './open-water';
 import { courseStyle } from './course-style';
-import type { Point, Track } from './tracks';
+import { nearestPoint, type Point, type Track } from './tracks';
 import type { Racer } from './physics';
 
 const speedOf = (a: { vx: number; vz: number }) => Math.hypot(a.vx, a.vz);
@@ -31,6 +31,10 @@ function rehearse(random: () => number) {
     stay: 8 + 3 * random(),
   }));
 }
+/** They come back this many seconds after they left, for a rider who does not count laps. */
+const RETURN = 45;
+/** Jumps in front of the rider that make a meeting. After fewer, they try again further on. */
+const SHOWN = 3;
 /**
  * A pod that meets the rider once a lap. The meeting place moves: each lap uses another stretch
  * with room for them, in a new order every race.
@@ -82,7 +86,8 @@ export function createDolphins(
   });
   let started = -Infinity,
     lastLap = -1,
-    previousTime = 0;
+    previousTime = 0,
+    shown = 0;
   const { wildlife } = courseStyle(track.id);
   let stretches: number[] = [],
     stretch = -1,
@@ -95,6 +100,14 @@ export function createDolphins(
     stretch = stretches.shift()!;
     const [from, to] = wildlife[stretch];
     location = track.points[Math.floor((from + (to - from) * random()) * track.points.length)];
+  };
+  /** The next stretch on the way, for a rider who missed them. */
+  const chooseNext = (player: Racer) => {
+    const lap = nearestPoint(track, player) / track.points.length,
+      ahead = ([from]: [number, number]) => (from - lap + 1) % 1;
+    stretch = wildlife.reduce((best, w, i) => (ahead(w) < ahead(wildlife[best]) ? i : best), 0);
+    const [from, to] = wildlife[stretch];
+    location = track.points[Math.floor((from + (to - from) * 0.3) * track.points.length)];
   };
   const clear = openWater(track);
   return {
@@ -127,6 +140,10 @@ export function createDolphins(
         lastLap = lap;
         choosePlace();
       }
+      if (!location && lap === lastLap && animals.every((a) => !a.mesh.visible)) {
+        if (shown < SHOWN) chooseNext(player);
+        else if (t - started > RETURN) choosePlace();
+      }
       if (
         location &&
         speed > 6 &&
@@ -134,8 +151,10 @@ export function createDolphins(
         Math.hypot(player.x - location.x, player.z - location.z) < 60
       ) {
         started = t;
+        shown = 0;
         location = undefined;
-        const act = rehearse(random);
+        const act = rehearse(random),
+          pace = Math.max(16, speed * 0.95);
         animals.forEach((a, i) => {
           Object.assign(a, act[i]);
           // Begin underwater in open ocean; the visible encounter starts only after the approach.
@@ -150,8 +169,8 @@ export function createDolphins(
             }
           }
           a.yaw = Math.atan2(player.x + player.vx * 2.5 - a.x, player.z + player.vz * 2.5 - a.z);
-          a.vx = Math.sin(a.yaw) * 16;
-          a.vz = Math.cos(a.yaw) * 16;
+          a.vx = Math.sin(a.yaw) * pace;
+          a.vz = Math.cos(a.yaw) * pace;
           a.turnRate = 0;
           a.room = FORESIGHT;
           a.mode = 'approach';
@@ -179,13 +198,18 @@ export function createDolphins(
         let flight = t - a.jumpAt;
         const duration = (2 * a.lift) / 9.81;
         const approaching = a.mode === 'approach';
-        const target = steerDolphin(a, animals, racers, clear, t, flight >= duration ? dt : 0);
+        const target = steerDolphin(a, animals, racers, clear, t, flight >= duration ? dt : 0, [
+          player,
+        ]);
         if (approaching && a.mode === 'escort') {
           a.nextJump = t + a.delay;
           this.onSound?.('dolphin', a.x, a.z);
         }
         const distance = target ? Math.hypot(target.x - a.x, target.z - a.z) : 100;
-        const boatClearance = Math.min(...racers.map((r) => Math.hypot(r.x - a.x, r.z - a.z)));
+        // Rivals are used to them, so only a craft right on top makes them dive.
+        const boatClearance = Math.min(
+          ...racers.map((r) => Math.hypot(r.x - a.x, r.z - a.z) + (r === player ? 0 : 4)),
+        );
         const previousDepth = a.depth;
         // Anything it cannot get around in time, it goes under.
         const cornered = (a.room ?? FORESIGHT) < 0.9;
@@ -230,6 +254,8 @@ export function createDolphins(
             // A full twist every other time, turning away from the rider.
             a.twist = a.spins && a.jumps % 2 === 1 ? Math.sign(a.side) : 0;
             a.jumps++;
+            const ahead = (a.x - player.x) * fx + (a.z - player.z) * fz;
+            if (ahead > 0 && ahead < 45 && ahead > distance * 0.75) shown++;
             // Only one that swims well ahead has the room for it.
             if (a.crosses && a.lead > 18 && a.jumps === 1) a.side = -a.side;
           }

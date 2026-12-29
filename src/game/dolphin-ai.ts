@@ -61,11 +61,13 @@ export function steerDolphin(
   clear: ClearWater,
   t: number,
   dt: number,
+  /** The riders it may swim along with. It keeps clear of all the others. */
+  hosts: readonly Racer[] = racers,
 ) {
   let target: Racer | undefined;
   let best = Infinity;
   if (t < animal.interestUntil && animal.departAt === Infinity) {
-    for (const racer of racers) {
+    for (const racer of hosts) {
       const distance = Math.hypot(racer.x - animal.x, racer.z - animal.z);
       if (
         distance > (animal.mode === 'approach' ? 140 : 65) ||
