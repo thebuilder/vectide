@@ -138,33 +138,42 @@ function loaded() {
   for (let i = 0; i < 30; i++) stepAerial(r, input(1), 0.5, 1 / 120);
   return r;
 }
-it('buffers a release just before takeoff without rotating on the ramp', () => {
+/** Leaves the water at this speed, with the button down from a moment or not at all. */
+function fly(r: ReturnType<typeof createRacer>, vy: number, clearance = 1) {
+  Object.assign(r, { wet: 0, onRamp: false, vy });
+  r.body.airtime = 0.04;
+  return (trick: number) => {
+    stepAerial(r, input(trick), clearance, 0.01);
+    return r.air.armed;
+  };
+}
+it('counts a release just before takeoff without rotating on the ramp', () => {
   const r = loaded();
   r.onRamp = true;
   stepAerial(r, input(0), 0.5, 0.1);
   expect(r.air.armed).toBe(false);
-  r.onRamp = false;
-  r.wet = 0;
-  r.body.airtime = 0.04;
-  stepAerial(r, input(0), 1, 0.04);
-  expect(r.air.armed).toBe(true);
+  expect(fly(r, 5)(0)).toBe(true);
 });
 it('cancels a release well before takeoff', () => {
   const r = loaded();
-  stepAerial(r, input(0), 0.5, 0.01);
   for (let i = 0; i < 40; i++) stepAerial(r, input(0), 0.5, 0.01);
-  r.wet = 0;
-  r.body.airtime = 0.1;
-  stepAerial(r, input(0), 2, 0.01);
-  expect(r.air.armed).toBe(false);
+  expect(fly(r, 5)(0)).toBe(false);
 });
-it('does not load a trick by pressing in midair', () => {
-  const r = createRacer(track, 0);
-  r.wet = 0;
-  r.body.airtime = 0.1;
-  for (let i = 0; i < 20; i++) stepAerial(r, input(1), 3, 0.01);
-  stepAerial(r, input(0), 3, 0.01);
-  expect(r.air.armed).toBe(false);
+it('starts a stunt with the button still down, and keeps it after letting go', () => {
+  const step = fly(loaded(), 5);
+  expect(step(1)).toBe(true);
+  expect(step(0)).toBe(true);
+});
+it('starts a stunt from a press in midair, however late, if a flip still fits', () => {
+  const r = createRacer(track, 0),
+    step = fly(r, 1, 5);
+  r.body.airtime = 0.9;
+  expect(step(0)).toBe(false);
+  expect(step(1)).toBe(true);
+});
+it('leaves small hops and the end of a jump alone while the button is down', () => {
+  expect(fly(loaded(), 2)(1)).toBe(false);
+  expect(fly(loaded(), -6, 3)(1)).toBe(false);
 });
 it('cancellation clears held and buffered intent without starting a trick', () => {
   const r = loaded();

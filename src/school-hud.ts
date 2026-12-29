@@ -40,18 +40,13 @@ const CUES: Record<Cue, Record<Device, string> & { auto?: string }> = {
     gamepad: `Pull the ${k('LEFT STICK')} down`,
   },
   'jump-again': same('Come around again, and lean back before the edge.'),
-  flip: same('Same ramp. This time, load a stunt on the way up.'),
+  flip: same('Same ramp. This time, flip while you are in the air.'),
   'flip-hold': {
     keyboard: `Hold ${k('E')}`,
     touch: `Hold ${k('STUNT')}`,
     gamepad: `Hold ${k('RB')}`,
   },
   'flip-ride': same('Keep holding until you leave the ramp'),
-  'flip-release': {
-    keyboard: `Let go of ${k('E')}`,
-    touch: `Let go of ${k('STUNT')}`,
-    gamepad: `Let go of ${k('RB')}`,
-  },
   'flip-lean': {
     keyboard: `Hold ${k('SHIFT')} to flip`,
     auto: `Hold ${k('S')} to flip`,

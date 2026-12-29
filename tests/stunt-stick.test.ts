@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { landAerial, stepAerial } from '../src/game/aerial';
 import { createRacer } from '../src/game/physics';
-import { StuntStick } from '../src/game/stunt-stick';
+import { StuntStick, TakeoffSteer } from '../src/game/stunt-stick';
 import { TRACKS } from '../src/game/tracks';
 
 /** Where a thumb is, from an angle in degrees: 0 pulls down, 90 pushes left. */
@@ -72,4 +72,15 @@ it('keeps flipping when the rider already leaned back for height', () => {
   const stick = new StuntStick();
   stick.read(...at(25), false);
   expect(stick.read(...at(25), true)).toEqual({ steer: 0, lean: 1 });
+});
+
+it('spins at once when the button goes down in the air, but not from steering into a takeoff', () => {
+  const held = new TakeoffSteer();
+  held.read(1, false, false);
+  expect(held.read(1, true, false)).toBe(0);
+  expect(held.read(0, true, false)).toBe(0);
+  expect(held.read(1, true, false)).toBe(1);
+  expect(new TakeoffSteer().read(1, true, true)).toBe(1);
+  expect(new StuntStick().read(1, 0, true, false).steer).toBe(0);
+  expect(new StuntStick().read(1, 0, true, true).steer).toBe(1);
 });

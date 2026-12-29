@@ -1,5 +1,17 @@
 import { clamp } from './math';
 
+/** Keys and gamepads: steering held through takeoff is not a spin until the rider lets up. */
+export class TakeoffSteer {
+  private carried = 0;
+  private armed = false;
+  read(steer: number, armed: boolean, pressedInAir: boolean): number {
+    if (armed && !this.armed) this.carried = pressedInAir ? 0 : Math.sign(steer);
+    this.armed = armed;
+    if (!armed || Math.abs(steer) < 0.12 || steer * this.carried < 0) this.carried = 0;
+    return this.carried ? 0 : steer;
+  }
+}
+
 export type StuntAxis = 'flip' | 'spin';
 /** Closer to the middle than this the thumb is resting. */
 const REST = 0.25;
@@ -19,11 +31,16 @@ export class StuntStick {
   /** Steering that was already held at takeoff. */
   private carried = 0;
 
-  read(steer: number, lean: number, armed: boolean): { steer: number; lean: number } {
+  read(
+    steer: number,
+    lean: number,
+    armed: boolean,
+    pressedInAir = false,
+  ): { steer: number; lean: number } {
     const push = Math.hypot(steer, lean),
       sideways = Math.abs(steer),
       upright = Math.abs(lean);
-    if (armed && !this.armed) this.carried = sideways > REST ? steer : 0;
+    if (armed && !this.armed) this.carried = sideways > REST && !pressedInAir ? steer : 0;
     this.armed = armed;
     if (!armed || push < REST) {
       this.axis = undefined;
