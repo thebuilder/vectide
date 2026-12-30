@@ -287,6 +287,10 @@ Three of the songs in `public/music` were made there as well: `blue-lead.mp3` fo
 
 The pickers, switches and volume sliders use [UI SDK](https://ui-sdk.dev) web components (`src/choice.ts`, `src/volume-slider.ts`), which give each group one Tab stop and radio or switch semantics. The styling is our own. It is a beta, so the version is pinned. Dialogs are native elements: the UI SDK dialog would add 41 KB gzipped without a visible difference.
 
+## Game loop
+
+A plan for a loop that ties jumps, races, cups and visits together is in [docs/game-loop.md](docs/game-loop.md). It is not built yet.
+
 ## Next courses
 
 `tasks/course-plans.md` reviews the first three courses, describes the three newer ones, with maps to scale and numbers from simulated races. `tests/shortcuts.test.ts` measures the shortest way through the gates of every course, so a new layout cannot be cut.
