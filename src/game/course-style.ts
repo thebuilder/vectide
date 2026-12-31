@@ -116,7 +116,7 @@ const STYLES: Record<string, CourseStyle> = {
     ridge: 0x243b55,
     rain: true,
     showpieces: ['boat', 'waterspout', 'lightning'],
-    song: { name: 'Chrome Horizon', url: '/music/chrome-horizon.mp3' },
+    song: { name: 'Gale Warning', url: '/music/gale-warning.mp3' },
     pickups: {
       rows: [0.066, 0.235, 0.405, 0.565, 0.735],
       lanes: 3,
