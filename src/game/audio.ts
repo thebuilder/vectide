@@ -1,7 +1,7 @@
 import { courseStyle } from './course-style';
 import { TRACKS } from './tracks';
 import { EngineAudio } from './engine-audio';
-import { SoundEffects } from './sound-effects';
+import { SoundEffects, type Press } from './sound-effects';
 import { SampleBank, SampleLoop } from './samples';
 import { MusicSpectrum } from './spectrum';
 const TITLE_SONG = { name: 'Before the First Credit', url: '/music/before-the-first-credit.mp3' };
@@ -72,12 +72,16 @@ export class RaceAudio {
       this.context.currentTime,
       0.01,
     );
+    this.musicGain?.gain.cancelScheduledValues(this.context.currentTime);
     // Reserve mix headroom for foreground cues instead of matching a mastered track at full gain.
     this.musicGain?.gain.setTargetAtTime(
-      active ? this.levels.music ** 2 * 0.5 : 0,
+      active ? this.musicLevel : 0,
       this.context.currentTime,
       0.01,
     );
+  }
+  private get musicLevel() {
+    return this.levels.music ** 2 * 0.5;
   }
   selectCourse(index: number) {
     if (this.song === index) return;
@@ -220,9 +224,12 @@ export class RaceAudio {
         if (name === 'storm') this.weather = new SampleLoop(context, soundsGain, buffer);
       });
     }
+    const waking = !this.enabled;
     this.enabled = true;
     this.suspended = false;
     this.syncVolumes();
+    // The press that turned the sound on came too early to be heard, so it is answered here.
+    if (waking) this.effects?.press('start');
     await this.play();
   }
   update(speed: number, throttle: number, active: boolean, contact = 1, boost = 0, thrust = 0) {
@@ -279,6 +286,19 @@ export class RaceAudio {
   }
   tone(frequency: number, duration = 0.14) {
     if (this.enabled && !this.suspended) this.effects?.tone(frequency, duration);
+  }
+  press(kind: Press) {
+    if (this.enabled && !this.suspended) this.effects?.press(kind);
+  }
+  /** Calls out the course, with the music stepping back while the announcer speaks. */
+  announce(course: string) {
+    if (!this.enabled || this.suspended) return;
+    const seconds = this.effects?.announce(course),
+      music = this.musicGain?.gain;
+    if (!seconds || !music || !this.context) return;
+    const now = this.context.currentTime;
+    music.setTargetAtTime(this.musicLevel * 0.45, now, 0.05);
+    music.setTargetAtTime(this.musicLevel, now + seconds * 0.8, 0.25);
   }
   pickup() {
     if (this.enabled && !this.suspended) this.effects?.pickup();

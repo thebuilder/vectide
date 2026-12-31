@@ -24,6 +24,7 @@ export function routePath({ points }: Track): string {
 export class CourseIntro {
   private root = document.getElementById('course-intro')!;
   private part = (name: string) => document.getElementById(`course-intro-${name}`)!;
+  private call = 0;
   constructor(private engine: Engine) {
     window.addEventListener('pointerdown', ({ target }) => {
       if (!(target as Element).closest?.('button')) engine.skipFlyover();
@@ -41,6 +42,11 @@ export class CourseIntro {
     this.root.hidden = true;
     void this.root.offsetWidth;
     this.update();
+    // The voice comes in as the name does, unless the rider has skipped ahead by then.
+    clearTimeout(this.call);
+    this.call = window.setTimeout(() => {
+      if (this.engine.touring) this.engine.audio.announce(track.id);
+    }, 400);
   }
   update() {
     const flying = this.engine.state === 'flyover';

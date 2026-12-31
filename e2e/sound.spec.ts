@@ -44,6 +44,10 @@ test('recorded sounds keep their balance and stay under the music', async ({ pag
     cues.landing = await cue((e) => e.landing(1));
     cues.softLanding = await cue((e) => e.landing(0.3));
     cues.knock = await cue((e) => e.knock(1));
+    for (const press of ['pick', 'confirm', 'back', 'start'])
+      cues[press] = await cue((e) => e.press(press));
+    for (const name of SAMPLES.filter((name: string) => name.startsWith('call-')))
+      cues[name] = await cue((e) => e.announce(name.slice(5)));
     return {
       loaded: bank.size,
       total: SAMPLES.length,

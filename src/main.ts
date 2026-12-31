@@ -58,11 +58,11 @@ app.innerHTML = `
   <div id="menu-panels">
   <section id="menu-home" class="menu-screen is-active" aria-label="Main menu">
   <div class="hero"><h1><img src="/logo.svg" width="570" height="99" alt="Vectide"/></h1></div>
-  <div class="home-actions"><p class="title-prompt" aria-hidden="true" data-keyboard="PRESS ANY KEY" data-touch="TAP TO START" data-gamepad="PRESS ANY BUTTON">PRESS ANY KEY</p><button id="open-setup" class="primary">RACE <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button>
+  <div class="home-actions"><p class="title-prompt" aria-hidden="true" data-keyboard="PRESS ANY KEY" data-touch="TAP TO START" data-gamepad="PRESS ANY BUTTON">PRESS ANY KEY</p><button id="open-setup" data-press="start" class="primary">RACE <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button>
     <div class="multiplayer-launch"><button id="learn">LEARN TO RIDE</button><button id="help">CONTROLS</button><button id="host-online">HOST ONLINE</button><button id="join-online">JOIN ONLINE</button></div>
   </div></section>
   <section id="race-setup" class="menu-screen" aria-label="Race setup" data-mode="race" inert>
-  <div class="launch"><div class="setup-scroll"><div class="setup-heading"><button id="setup-back" class="quiet" aria-label="Back to main menu" title="Back to main menu"><svg width="34" height="28" viewBox="0 0 34 28" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M29 14H6M16 4 6 14l10 10"/></svg></button><h2 id="setup-title">Choose a course</h2></div>
+  <div class="launch"><div class="setup-scroll"><div class="setup-heading"><button id="setup-back" data-press="back" class="quiet" aria-label="Back to main menu" title="Back to main menu"><svg width="34" height="28" viewBox="0 0 34 28" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M29 14H6M16 4 6 14l10 10"/></svg></button><h2 id="setup-title">Choose a course</h2></div>
     <p id="chosen-course" class="course-name" aria-hidden="true"></p>
     ${courseCards('course')}
     <div class="setup-options">
@@ -83,7 +83,7 @@ app.innerHTML = `
       { value: 'race', html: 'RACE <small>6 riders, <span id="race-laps">3</span> laps</small>' },
       { value: 'trial', html: 'TIME TRIAL <small>Solo, 1 lap</small>' },
       { value: 'cup', html: `CUP <small>${TRACKS.length} races, points</small>` },
-    ])}<button id="start" class="primary"><span id="start-label">START RACE</span><svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button></div>
+    ])}<button id="start" data-press="start" class="primary"><span id="start-label">START RACE</span><svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button></div>
   </div></section>
   </div>
   <footer class="menu-footer"><a class="creator-credit" href="https://thebuilder.dk/" target="_blank" rel="noopener noreferrer">by thebuilder.dk</a><button id="menu-sound" class="quiet"><svg class="speaker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5Z"/><path class="speaker-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="speaker-muted" d="m15 9 6 6m0-6-6 6"/></svg><span role="status">SOUND ON</span></button></footer>
@@ -110,10 +110,10 @@ app.innerHTML = `
 <div id="course-intro" hidden><svg viewBox="-6 -6 212 172" fill="none" aria-hidden="true"><path id="course-intro-map" pathLength="1"/></svg><p id="course-intro-round"></p><h2 id="course-intro-name"></h2><p id="course-intro-laps"></p><p id="course-intro-skip" data-keyboard="Any key to skip" data-touch="Tap to skip" data-gamepad="Any button to skip">Any key to skip</p></div>
 <div id="countdown" hidden aria-live="polite"></div>
 <p id="start-tip" hidden data-keyboard="Press W on GO for a faster start" data-auto="Hold SPACE and let go on GO for a faster start" data-touch="Hold BRAKE and let go on GO for a faster start" data-gamepad="Press RT on GO for a faster start">Press W on GO for a faster start</p>
-<dialog id="pause-dialog"><h2 id="pause-title">Paused</h2><p id="pause-note"></p><div class="pause-volume">${volumeSlider('sounds-volume', 'Sounds')}${volumeSlider('music-volume', 'Music')}</div><button autofocus id="resume" class="primary">RESUME <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button><button id="restart" class="secondary">RESTART RACE</button><button id="exit" class="quiet">BACK TO COURSES</button><button id="pause-help" class="quiet">CONTROLS</button></dialog>
+<dialog id="pause-dialog"><h2 id="pause-title">Paused</h2><p id="pause-note"></p><div class="pause-volume">${volumeSlider('sounds-volume', 'Sounds')}${volumeSlider('music-volume', 'Music')}</div><button autofocus id="resume" class="primary">RESUME <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button><button id="restart" data-press="start" class="secondary">RESTART RACE</button><button id="exit" data-press="back" class="quiet">BACK TO COURSES</button><button id="pause-help" class="quiet">CONTROLS</button></dialog>
 ${rideHelp}
 ${schoolHud}
-<dialog id="results" aria-labelledby="result-title"><h2 id="result-title"></h2><div class="result-time" id="result-time"></div><div id="lap-results"></div><p id="best-result"></p><ol id="race-results" aria-label="Race positions" hidden></ol><button id="again" class="primary">RIDE AGAIN</button><button id="result-exit" class="quiet">BACK TO COURSES</button></dialog>
+<dialog id="results" aria-labelledby="result-title"><h2 id="result-title"></h2><div class="result-time" id="result-time"></div><div id="lap-results"></div><p id="best-result"></p><ol id="race-results" aria-label="Race positions" hidden></ol><button id="again" data-press="start" class="primary">RIDE AGAIN</button><button id="result-exit" data-press="back" class="quiet">BACK TO COURSES</button></dialog>
 `;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const results = setupResults($<HTMLOListElement>('race-results'));
@@ -170,7 +170,7 @@ const title = new TitleGate(
   },
 );
 const controls = new Controls(engine, title);
-setupPress((confirm) => engine.audio.tone(confirm ? 990 : 660, confirm ? 0.12 : 0.05));
+setupPress((kind) => engine.audio.press(kind));
 const pickupsToggle = toggleElement('pickups-toggle');
 pickupsToggle.addEventListener('checkedchange', (event) => {
   engine.pickupsEnabled = event.detail.value;

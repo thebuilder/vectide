@@ -2,6 +2,9 @@ import type { SampleBank, SampleName } from './samples';
 
 const CUE_GAIN = 2.5;
 
+/** What a button does, as far as the ear is concerned. */
+export type Press = 'pick' | 'confirm' | 'back' | 'start';
+
 /** Short cues share the sounds volume bus. Recordings are layered in once they have loaded. */
 export class SoundEffects {
   readonly noise: AudioBuffer;
@@ -15,6 +18,24 @@ export class SoundEffects {
     this.noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
     const samples = this.noise.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  }
+  /** Menu blips in the square waves of an arcade board: up for yes, down for back, a run for go. */
+  press(kind: Press) {
+    if (kind === 'start') {
+      for (const [i, frequency] of [392, 587.33, 783.99, 1174.66, 1567.98].entries())
+        this.note(frequency, frequency, i === 4 ? 0.3 : 0.07, 0.024, i * 0.042, 'square');
+      // Weight underneath, so the big button is felt as well as heard.
+      this.note(98, 196, 0.3, 0.07, 0, 'triangle');
+      return;
+    }
+    const [first, second] = { pick: [880], confirm: [659.25, 987.77], back: [659.25, 440] }[kind];
+    this.note(first, first, 0.05, 0.02, 0, 'square');
+    if (second) this.note(second, second, 0.1, 0.02, 0.05, 'square');
+  }
+  /** The announcer. Returns how long the call lasts. */
+  announce(course: string) {
+    const name = `call-${course}` as SampleName;
+    return this.sample(name, 0.62) ? (this.recordings?.get(name)?.duration ?? 0) : 0;
   }
   finish() {
     for (const [i, frequency] of [523.25, 659.25, 783.99, 1046.5].entries())
