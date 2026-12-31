@@ -24,6 +24,7 @@ import '@fontsource/roboto/latin-700.css';
 import { Controls } from './controls';
 import { setupPress } from './press';
 import { TitleGate } from './title-gate';
+import { LogoTide } from './logo-tide';
 import { choice, onChoice, showChoice, toggle, toggleElement } from './choice';
 import { colorPicker, onColor, showColor } from './color-picker';
 import { loadSettings, saveSettings } from './settings';
@@ -155,6 +156,7 @@ for (const channel of ['sounds', 'music'] as const)
     engine.audio.setVolume(channel, level),
   );
 engine.atTitle = true;
+const logoTide = new LogoTide(document.querySelector('.hero')!);
 const touch = new TouchControls(engine, $('touch-controls'));
 const title = new TitleGate(
   () => engine.audio.enter(),
@@ -162,6 +164,7 @@ const title = new TitleGate(
   () => {
     atTitle = engine.atTitle = false;
     syncIntro(1);
+    logoTide.hurry();
     engine.gesture('wave');
     $('open-setup').focus({ preventScroll: true });
   },

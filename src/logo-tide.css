@@ -1,0 +1,29 @@
+.hero h1:has(.logo-tide) {
+  position: relative;
+}
+.hero.tide img {
+  opacity: 0;
+}
+.logo-tide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  .outline {
+    stroke: var(--phosphor);
+    stroke-width: 1.4;
+  }
+  .front {
+    fill: var(--phosphor);
+  }
+  .back {
+    fill: var(--phosphor);
+    opacity: 0.4;
+  }
+  .crest {
+    stroke: #fff;
+    stroke-width: 3;
+    opacity: 0.85;
+  }
+}
