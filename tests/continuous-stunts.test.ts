@@ -26,12 +26,57 @@ it('does one backflip and levels out when the rider pushes no direction', () => 
   expect(r.air.yaw).toBe(0);
   expect(r.air.armed).toBe(true);
 });
-it('leaves flips out of a low hop, so leaning back for height is safe', () => {
-  const r = prepared();
-  r.air.low = true;
-  hold(r, 1, 0, 0.5);
+/** Flies out of a hop that leaves this many seconds well above the water. */
+function hop(seconds: number, input: Partial<typeof neutral> = {}) {
+  const r = createRacer(TRACKS[0], 0);
+  Object.assign(r, { pitch: 0, yaw: 0, vx: 0, vz: 20, wet: 0 });
+  r.body.airtime = 0.1;
+  let fastest = 0,
+    farthest = 0;
+  for (let t = 0; t < seconds; t += 1 / 120) {
+    stepAerial(r, { ...neutral, ...input, trick: Number(t < 0.1) }, 2, 1 / 120, () => seconds - t);
+    fastest = Math.max(fastest, Math.abs(r.air.pitchVelocity), Math.abs(r.air.yawVelocity));
+    farthest = Math.max(farthest, Math.abs(r.air.yaw));
+  }
+  return { r, fastest, farthest };
+}
+it.each([0, 1, -1])('puts a whip, not a rushed turn, in a low hop: leaning %i', (lean) => {
+  const { r, fastest, farthest } = hop(0.6, { lean });
   expect(r.air.pitch).toBe(0);
-  expect(r.air.yaw).toBeGreaterThan(2.5);
+  expect(farthest).toBeGreaterThan(0.6);
+  expect(Math.abs(r.air.yaw)).toBeLessThan(0.1);
+  expect(fastest).toBeLessThan(8);
+  landAerial(r, -2);
+  expect(r.air.message).toBe('WHIP LANDED');
+});
+it('never turns faster than a craft could, and comes out level', () => {
+  for (let seconds = 0.5; seconds < 3; seconds += 0.1)
+    for (const input of [{}, { lean: 1 }, { lean: -1 }, { steer: 1 }]) {
+      const { r, fastest } = hop(seconds, input);
+      // Online, a craft that turns at more than 10 radians per second is refused.
+      expect(fastest).toBeLessThan(9.6);
+      for (const angle of [r.air.pitch, r.air.yaw])
+        expect(Math.abs(Math.sin(angle / 2)), `${seconds}`).toBeLessThan(0.2);
+    }
+});
+it('does one turn the way the rider was already steering or leaning', () => {
+  expect(hop(2.5, { steer: -1 }).r.air.yaw).toBeCloseTo(-2 * Math.PI, 1);
+  expect(hop(2.5, { steer: -1 }).r.air.pitch).toBe(0);
+  expect(hop(2.5, { lean: -1 }).r.air.pitch).toBeCloseTo(-2 * Math.PI, 1);
+});
+it('a short push is a whole turn that way, also when the backflip has begun', () => {
+  for (const [lean, steer] of [
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    const r = prepared();
+    hold(r, 0, 0, 0.2);
+    hold(r, lean, steer, 0.1);
+    hold(r, 0, 0, 2);
+    expect(r.air.pitch).toBeCloseTo(lean * 2 * Math.PI, 2);
+    expect(r.air.yaw).toBeCloseTo(steer * 2 * Math.PI, 2);
+  }
 });
 it('hands the rotation over the moment the rider pushes a direction', () => {
   const r = prepared();
@@ -53,42 +98,34 @@ it.each(['pitch', 'yaw'] as const)(
   },
 );
 it.each([60, 120, 144, 240])('countersteering brakes momentum before reversing at %i Hz', (hz) => {
-  for (const axis of ['pitch', 'yaw'] as const) {
+  for (const axis of ['pitch', 'yaw'] as const)
     for (const direction of [-1, 1]) {
-      const r = prepared();
-      hold(r, axis === 'pitch' ? direction : 0, axis === 'yaw' ? direction : 0, 0.5);
-      const start = r.air[axis];
-      const velocity = axis === 'pitch' ? 'pitchVelocity' : 'yawVelocity';
-      const input = {
-        ...neutral,
-        lean: axis === 'pitch' ? -direction : 0,
-        steer: axis === 'yaw' ? -direction : 0,
+      const r = prepared(),
+        velocity = axis === 'pitch' ? 'pitchVelocity' : 'yawVelocity';
+      const push = (way: number, seconds: number) => {
+        for (let frame = 0; frame < seconds * hz; frame++)
+          stepAerial(
+            r,
+            { ...neutral, lean: axis === 'pitch' ? way : 0, steer: axis === 'yaw' ? way : 0 },
+            4,
+            1 / hz,
+          );
       };
-      let stoppedAt = 0;
-      for (let frame = 1; frame <= hz; frame++) {
-        stepAerial(r, input, 4, 1 / hz);
-        if (frame / hz <= 0.2) {
-          expect(r.air[velocity] * direction).toBeGreaterThan(0);
-          expect((r.air[axis] - start) * direction).toBeGreaterThan(0);
-        }
-        if (!stoppedAt && r.air[velocity] * direction <= 0) stoppedAt = frame / hz;
-      }
-      expect(stoppedAt).toBeGreaterThan(0.28);
-      expect(stoppedAt).toBeLessThan(0.35);
+      push(direction, 0.5);
+      const start = r.air[axis];
+      push(-direction, 0.2);
+      expect(r.air[velocity] * direction).toBeGreaterThan(0);
+      expect((r.air[axis] - start) * direction).toBeGreaterThan(0);
+      push(-direction, 0.3);
       expect(r.air[velocity] * direction).toBeLessThan(-6);
     }
-  }
 });
-it('combined flip and spin share the same braking budget', () => {
+it('flips and spins at once, each a little slower', () => {
   const r = prepared();
-  hold(r, 1, 1, 0.5);
-  expect(Math.hypot(r.air.pitchVelocity, r.air.yawVelocity)).toBeCloseTo(6.8);
-  hold(r, -1, -1, 0.25);
-  expect(r.air.pitchVelocity).toBeGreaterThan(0);
-  expect(r.air.yawVelocity).toBeGreaterThan(0);
-  hold(r, -1, -1, 0.1);
-  expect(r.air.pitchVelocity).toBeLessThan(0);
-  expect(r.air.yawVelocity).toBeLessThan(0);
+  hold(r, 1, 1, 0.4);
+  expect(r.air.pitchVelocity).toBeCloseTo(r.air.yawVelocity);
+  expect(r.air.pitchVelocity).toBeGreaterThan(5);
+  expect(r.air.pitchVelocity).toBeLessThan(7.2);
 });
 it.each([1, -1])('finishes the turn that is under way after letting go, direction %i', (way) => {
   for (const axis of ['pitch', 'yaw'] as const) {
@@ -98,17 +135,16 @@ it.each([1, -1])('finishes the turn that is under way after letting go, directio
     expect(r.air[axis]).toBeCloseTo(way * 2 * Math.PI, 2);
   }
 });
-it('lets the spin fade when there is no time to finish it', () => {
+it('turns back when there is no time to finish', () => {
   const r = prepared();
-  hold(r, 1, 0, 0.5);
-  r.vy = -12;
-  for (let i = 0; i < 60; i++) stepAerial(r, neutral, 1.5, 1 / 120);
-  expect(r.air.pitch).toBeLessThan(Math.PI);
-  expect(Math.abs(r.air.pitchVelocity)).toBeLessThan(0.3);
+  hold(r, 1, 0, 0.17);
+  expect(r.air.pitch).toBeGreaterThan(0.25);
+  for (let i = 0; i < 48; i++) stepAerial(r, neutral, 2, 1 / 120, () => 0.5 - i / 120);
+  expect(Math.abs(r.air.pitch)).toBeLessThan(0.15);
 });
-it('puts a quick spin in a low hop, and keeps the heading if a wave cuts it short', () => {
+it('keeps the heading if a wave cuts the stunt of the craft short', () => {
   const r = prepared();
-  Object.assign(r.air, { auto: true, low: true, yaw: 3 });
+  Object.assign(r.air, { auto: true, yaw: 3 });
   r.yaw = 0.4;
   landAerial(r, -2);
   expect(r.yaw).toBeCloseTo(0.4);
