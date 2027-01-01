@@ -437,7 +437,7 @@ export function* worldSteps(track: Track): Steps<World> {
       musicWater.update(t, music, !reducedMotion);
       updateWaterPulses(waterMaterial, surface, t);
       updateHullContacts(waterMaterial, racers);
-      updateFlightShadows(waterMaterial, racers, player, surface, t);
+      updateFlightShadows(waterMaterial, racers, surface, t);
       const outlinePulse = Math.min(1, bands.low * 0.75 + bands.mid * 0.2 + bands.high * 0.15);
       outlines.forEach((base, material) => {
         material.color.copy(base.color).multiplyScalar(1 + outlinePulse * 2.5);

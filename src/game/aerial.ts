@@ -149,17 +149,6 @@ const STOP = 80;
 /** Left this close to level, in radians, the craft settles the rest by itself, at this speed. */
 const SETTLE = 0.4,
   SETTLE_TURN = 2.5;
-/** Where a turn comes to rest if the rider lets go now. */
-const rest = (position: number, velocity: number) =>
-  position + (velocity * Math.abs(velocity)) / (2 * STOP);
-/** How the stunt would land if the rider let go now. Nothing while the craft does it by itself. */
-export function landingAhead(r: Racer): Landing | undefined {
-  const { air } = r;
-  if (!air.armed || air.auto || air.whip || air.buffer > 0) return;
-  const flip = Math.abs(wrap(rest(air.pitch + r.pitch, air.pitchVelocity))),
-    spin = Math.abs(wrap(rest(air.yaw, air.yawVelocity)));
-  return gradeOf(Math.max(flip, spin));
-}
 /** How far a whip of this many seconds swings, in radians. */
 const swingOf = (whip: number) => Math.min(0.95, whip * 1.6);
 /** Turns toward a whole turn: builds up speed, brakes before it reverses, and eases out at the end. */

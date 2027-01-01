@@ -29,7 +29,7 @@ it('settles camera shake within a second and disables it for reduced motion', ()
   shake.update(1 / 60, true);
   expect(Math.hypot(shake.offset.x, shake.offset.y)).toBe(0);
 });
-it('shadows airborne craft and marks touchdown only for the local rider with a stunt armed', () => {
+it('shadows only the craft that are in the air', () => {
   const track = TRACKS[0],
     material = createWaterMaterial(track),
     racers = [0, 1, 2].map((id) => createRacer(track, id));
@@ -37,25 +37,8 @@ it('shadows airborne craft and marks touchdown only for the local rider with a s
     Object.assign(r, { wet: 0, y: waterHeight(r.x, r.z, 2, track) + 3 });
     r.body.airtime = 1;
   }
-  const { uShadowCount, uLanding, uLandingColor } = material.uniforms;
-  updateFlightShadows(material, racers, racers[0], track, 2);
+  const { uShadowCount } = material.uniforms;
+  updateFlightShadows(material, racers, track, 2);
   expect(uShadowCount.value).toBe(2);
-  expect(uLanding.value.w).toBe(0);
-  racers[0].air.armed = true;
-  updateFlightShadows(material, racers, racers[0], track, 2);
-  expect(uLanding.value.w).toBe(1);
-  // It lights up green only when letting go now lands level.
-  Object.assign(racers[0], { pitch: 0 });
-  const ring = (pitch: number) => {
-    Object.assign(racers[0].air, { auto: false, pitch });
-    updateFlightShadows(material, racers, racers[0], track, 2);
-    return uLandingColor.value;
-  };
-  const level = ring(2 * Math.PI);
-  expect(level.y).toBeGreaterThan(level.x * 2);
-  const lit = level.w,
-    inverted = ring(Math.PI);
-  expect(inverted.w).toBeLessThan(lit);
-  expect(inverted.y).toBeLessThan(inverted.x * 2);
   material.dispose();
 });

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createRacer, stepRacer } from '../src/game/physics';
-import { landAerial, landingAhead, stepAerial } from '../src/game/aerial';
+import { landAerial, stepAerial } from '../src/game/aerial';
 import { TRACKS } from '../src/game/tracks';
 
 const neutral = { throttle: 1, brake: 0, steer: 0, lean: 0, trick: 0 };
@@ -163,19 +163,6 @@ it('can be corrected with a push the other way', () => {
   landAerial(r, -5);
   expect(r.air.message).toMatch(/BACKFLIP LANDED$/);
   expect(r.boost).toBeGreaterThan(0);
-});
-it('tells ahead of time how letting go would land', () => {
-  const r = prepared();
-  // Nothing while the craft does it by itself.
-  expect(landingAhead(r)).toBeUndefined();
-  r.pitch = 0;
-  const seen: string[] = [];
-  for (let i = 0; i < 130; i++) {
-    hold(r, 1, 0, 1 / 120);
-    const grade = landingAhead(r)!;
-    if (seen.at(-1) !== grade) seen.push(grade);
-  }
-  expect(seen.join(' ')).toContain('crash sloppy clean perfect clean sloppy crash');
 });
 it.each(['pitch', 'yaw'] as const)(
   'holding controls %s continuously through multiple rotations',
