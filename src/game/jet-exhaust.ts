@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { loft } from './modeling';
+import { DRIFT_COLORS, driftStep } from './drift';
 import type { Racer } from './physics';
 
 /** A compact energy plume mounted in the same frame as the stern nozzle. */
@@ -50,19 +51,26 @@ export class JetExhaust {
     const supported = racer.wet > 0 || racer.onRamp;
     this.contact += ((supported ? 1 : 0) - this.contact) * (1 - Math.exp(-dt * 20));
     const boost = racer.boost > 0 ? Math.min(racer.boostPower - 1, 1.8) * this.contact : 0;
+    const charge = driftStep(racer.drift);
     const driving = racer.recovery.phase === 'riding';
     const target = driving
-      ? Math.max(0, Math.min(1, throttle)) * (0.2 + speed * 0.8) * (0.08 + this.contact * 0.92)
+      ? Math.max(racer.drift ? 0.8 : 0, Math.min(1, throttle)) *
+        (0.2 + speed * 0.8) *
+        (0.08 + this.contact * 0.92)
       : 0;
     this.amount += (target - this.amount) * (1 - Math.exp(-dt * 20));
     this.phase += dt * (18 + speed * 18);
     this.group.visible = this.amount > 0.015;
     const pulse = 1 + Math.sin(this.phase) * 0.055 + Math.sin(this.phase * 2.7) * 0.025;
-    const width = (0.4 + this.amount * 0.4 + boost * 0.12) * pulse * (0.4 + this.contact * 0.6);
+    const width =
+      (0.4 + this.amount * 0.4 + Math.max(boost, charge * 1.4) * 0.12) *
+      pulse *
+      (0.4 + this.contact * 0.6);
     this.group.scale.set(width, width, this.amount * (0.85 + boost * 0.3) * pulse);
     this.shell.material.opacity =
       (0.28 + this.amount * 0.15 + boost * 0.08) * (0.2 + this.contact * 0.8);
     this.core.material.opacity = 0.6 * (0.25 + this.contact * 0.75);
-    this.shell.material.color.setRGB(boost > 1 ? 0.65 : 0.1, 1, 1.5 + boost * 0.4);
+    if (charge) this.shell.material.color.setRGB(...DRIFT_COLORS[charge - 1]);
+    else this.shell.material.color.setRGB(boost > 1 ? 0.65 : 0.1, 1, 1.5 + boost * 0.4);
   }
 }

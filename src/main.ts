@@ -1,5 +1,5 @@
 import { bindVolume, volumeSlider } from './volume-slider';
-import { courseVersion, readBest, saveBest, showBestLaps } from './records';
+import { readBest, saveBest, showBestLaps } from './records';
 import { finishingOrder, formatTime, ordinal, setupResults } from './results';
 import { Championship } from './championship';
 import { CourseIntro } from './course-intro';
@@ -44,7 +44,18 @@ import { schoolHud, SchoolHud } from './school-hud';
 import { Engine, type Mode, type Snapshot } from './game/engine';
 import { courseStyle } from './game/course-style';
 import { TRACKS } from './game/tracks';
-import { parseGhost } from './game/ghost';
+import {
+  beaten,
+  GHOSTS,
+  GHOST_NAMES,
+  ghostTime,
+  loadGhosts,
+  nextGhost,
+  readMine,
+  saveMine,
+  type GhostName,
+  type Ghosts,
+} from './ghosts';
 
 inject();
 startPageflock();
@@ -66,7 +77,17 @@ app.innerHTML = `
     <p id="chosen-course" class="course-name" aria-hidden="true"></p>
     ${courseCards('course')}
     <div class="setup-options">
-      <div class="setup-option"><span aria-hidden="true">Rivals</span>${choice(
+      <div class="setup-option trial-only"><span aria-hidden="true">Ghost</span>${choice(
+        'ghost',
+        'Ghost',
+        'difficulty-toggle',
+        GHOST_NAMES.map((value) => ({
+          value,
+          html: `<span>${GHOSTS[value].label}<small></small></span>`,
+          attributes: `style="--ghost: ${GHOSTS[value].color}"`,
+        })),
+      )}</div>
+      <div class="setup-option race-only"><span aria-hidden="true">Rivals</span>${choice(
         'difficulty',
         'Rivals',
         'difficulty-toggle',
@@ -75,7 +96,7 @@ app.innerHTML = `
           html: value[0].toUpperCase() + value.slice(1),
         })),
       )}</div>
-      <div class="setup-option"><span id="pickups-heading">Pickups</span>${toggle('pickups-toggle', 'pickups-heading')}</div>
+      <div class="setup-option race-only"><span id="pickups-heading">Pickups</span>${toggle('pickups-toggle', 'pickups-heading')}</div>
       <div class="setup-option keyboard-only"><span id="setup-throttle-label">Auto throttle</span>${toggle('setup-throttle', 'setup-throttle-label', false)}</div>
       <div class="setup-option"><span aria-hidden="true">Color</span>${colorPicker('rider-color', 'Color')}</div>
     </div></div>
@@ -251,6 +272,7 @@ onColor('rider-color', (color) => {
 });
 /** Phones show the course itself above small cards, with its name in large type. */
 function nameChosenCourse() {
+  void showGhosts();
   const name = $('chosen-course'),
     card = $('course').querySelectorAll<HTMLElement>('ui-segmented-control-item')[selectedTrack];
   $('race-laps').textContent = String(courseStyle(TRACKS[selectedTrack].id).laps);
@@ -262,6 +284,26 @@ function nameChosenCourse() {
       card.querySelector('.course-best')!.cloneNode(true),
     );
 }
+/** Who the rider asked for, by course. Without a wish it is the next ghost they have not beaten. */
+const ghostPicks: Record<string, GhostName | undefined> = {};
+let ghostName: GhostName = 'mine';
+let rideGhosts: Ghosts = {};
+async function showGhosts() {
+  if (mode !== 'trial') return;
+  const course = TRACKS[selectedTrack].id,
+    ghosts = await loadGhosts(course);
+  if (course !== TRACKS[selectedTrack].id) return;
+  $('ghost')
+    .querySelectorAll<HTMLElementTagNameMap['ui-segmented-control-item']>(
+      'ui-segmented-control-item',
+    )
+    .forEach((item, i) => {
+      item.disabled = !ghosts[GHOST_NAMES[i]];
+      item.querySelector('small')!.textContent = beaten(ghosts, GHOST_NAMES[i]) ? 'Beaten' : '';
+    });
+  showChoice('ghost', ghostPicks[course] ?? nextGhost(ghosts));
+}
+onChoice('ghost', (value) => (ghostPicks[TRACKS[selectedTrack].id] = value as GhostName));
 /** Cup rounds are races, so they share those records. */
 function showBests() {
   showBestLaps(
@@ -317,14 +359,6 @@ function showRace() {
   document.body.classList.add('playing');
   $('start').blur();
 }
-const ghostKey = () => `vectide:ghost:${courseVersion(engine.course.id)}:${engine.course.id}`;
-function readGhost() {
-  try {
-    return parseGhost(localStorage.getItem(ghostKey()));
-  } catch {
-    return undefined;
-  }
-}
 function learn() {
   showRace();
   cup = undefined;
@@ -336,10 +370,14 @@ function leaveSchool() {
   document.body.classList.remove('schooling');
   $('restart').textContent = 'RESTART RACE';
 }
-function start(flyover = true) {
+async function start(flyover = true) {
+  const trial = mode === 'trial';
+  rideGhosts = trial ? await loadGhosts(engine.course.id) : {};
+  ghostName = ghostPicks[engine.course.id] ?? nextGhost(rideGhosts);
+  engine.ghost = rideGhosts[ghostName];
+  engine.ghostColor = GHOSTS[ghostName].color;
   showRace();
-  engine.ghost = mode === 'trial' ? readGhost() : undefined;
-  engine.start(mode === 'trial' ? 'trial' : 'race', flyover);
+  engine.start(trial ? 'trial' : 'race', flyover);
   if (flyover) courseIntro.show(engine.track, cup);
 }
 /** Each cup race loads its own course. */
@@ -454,7 +492,7 @@ function drawMap(s: Snapshot) {
     map.fillRect(x(gate.x) - 1.5, z(gate.z) - 1.5, 3, 3);
   }
   if (s.ghost) {
-    map.strokeStyle = '#b8f0ff';
+    map.strokeStyle = GHOSTS[ghostName].color;
     map.beginPath();
     map.arc(x(s.ghost.x), z(s.ghost.z), 4, 0, Math.PI * 2);
     map.stroke();
@@ -540,7 +578,8 @@ engine.onUpdate = (s) => {
   $('timer').textContent = formatTime(s.time);
   $('gap').hidden = s.gap === undefined;
   if (s.gap !== undefined) {
-    $('gap').textContent = `${s.gap < 0 ? '-' : '+'}${Math.abs(s.gap).toFixed(2)}`;
+    $('gap').textContent =
+      `${GHOSTS[ghostName].label} ${s.gap < 0 ? '-' : '+'}${Math.abs(s.gap).toFixed(2)}`;
     $('gap').dataset.ahead = String(s.gap < 0);
   }
   $('speed').textContent = String(Math.round(s.speed));
@@ -574,6 +613,19 @@ engine.onUpdate = (s) => {
   }
   drawMap(s);
 };
+/** How the run compares with the ghost, and who rides along next. */
+function showGhostResult(s: Snapshot) {
+  const { label } = GHOSTS[ghostName],
+    ahead = ghostTime(engine.ghost) - s.player.finishTime;
+  if (!engine.ghost || ghostName === 'mine') return;
+  let text = `The ${label} ghost was ${Math.abs(ahead).toFixed(2)} s ahead.`;
+  if (ahead > 0) {
+    ghostPicks[s.track.id] = undefined;
+    const next = nextGhost({ ...rideGhosts, mine: readMine(s.track.id) });
+    text = `You beat the ${label} ghost by ${ahead.toFixed(2)} s. Next up: ${next === 'mine' ? 'your own best lap' : GHOSTS[next].label}.`;
+  }
+  $('best-result').prepend(`${text} `);
+}
 const courseIntro = new CourseIntro(engine);
 engine.onFinish = (s) => {
   engine.audio.finish();
@@ -584,16 +636,12 @@ engine.onFinish = (s) => {
       (engine.network?.items ?? engine.items).enabled,
     ] as const;
   let previous = Infinity,
-    saved = true,
-    ghostSaved = false;
+    saved = true;
   try {
     previous = readBest(...record);
     if (best < previous && !s.player.recovered) saveBest(...record, best);
     const ghost = s.player.recovered ? undefined : engine.recorder?.finish(s.player.finishTime);
-    if (ghost && s.player.finishTime < (engine.ghost?.splits.at(-1) ?? Infinity)) {
-      localStorage.setItem(ghostKey(), JSON.stringify(ghost));
-      ghostSaved = true;
-    }
+    if (ghost) saveMine(s.track.id, ghost);
   } catch {
     saved = false;
   }
@@ -618,8 +666,9 @@ engine.onFinish = (s) => {
     : !saved
       ? 'This browser could not save your best lap.'
       : best < previous
-        ? `New best lap, ${formatTime(best)}${Number.isFinite(previous) ? `. ${(previous - best).toFixed(2)} s faster` : ''}${ghostSaved ? '. Your ghost rides this lap next time.' : ''}`
+        ? `New best lap, ${formatTime(best)}${Number.isFinite(previous) ? `. ${(previous - best).toFixed(2)} s faster` : ''}`
         : `Best lap ${formatTime(previous)}. You were ${(best - previous).toFixed(2)} s off.`;
+  if (s.mode === 'trial' && !s.player.recovered) showGhostResult(s);
   finishTimer = setTimeout(() => {
     if (engine.state === 'finished') {
       $<HTMLDialogElement>('results').showModal();

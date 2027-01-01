@@ -76,7 +76,7 @@ export function poseGhost(ghost: Ghost, r: Racer, time: number): boolean {
   return true;
 }
 
-/** The best lap as an outline of light. It touches nothing and leaves no wake. */
+/** A recorded lap as an outline of light. It touches nothing and leaves no wake. */
 export class GhostCraft {
   readonly object = createJet('#ffffff');
   readonly racer: Racer;
@@ -84,7 +84,7 @@ export class GhostCraft {
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
-    uniforms: { uAmount: { value: 1 } },
+    uniforms: { uAmount: { value: 1 }, uColor: { value: new T.Color(0.52, 0.92, 1) } },
     vertexShader: `
       varying vec3 vNormal, vView;
       void main() {
@@ -95,16 +95,20 @@ export class GhostCraft {
       }`,
     fragmentShader: `
       uniform float uAmount;
+      uniform vec3 uColor;
       varying vec3 vNormal, vView;
       void main() {
         float rim = 1. - abs(dot(normalize(vNormal), normalize(vView)));
-        gl_FragColor = vec4(vec3(.52, .92, 1.) * (.1 + .7 * rim * rim), uAmount);
+        gl_FragColor = vec4(uColor * (.1 + .7 * rim * rim), uAmount);
       }`,
   });
   constructor(
     private ghost: Ghost,
     track: Track,
+    color?: string,
   ) {
+    // The color as written, because the shader adds it straight to the picture.
+    if (color) this.material.uniforms.uColor.value.setStyle(color, T.LinearSRGBColorSpace);
     this.racer = createRacer(track, 0);
     const old = new Set<T.Material>();
     this.object.traverse((o) => {

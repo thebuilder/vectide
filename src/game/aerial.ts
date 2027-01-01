@@ -90,6 +90,8 @@ export const STUNT_ROOM = 0.48;
 const FLIP_HEIGHT = 1.4;
 /** A press this long before takeoff, in seconds, still counts for the jump. */
 const EARLY = 0.6;
+/** With less flight than this, in seconds, a direction gives a whip as well. */
+const DARING = 0.72;
 /** A moment to push a direction along with the button before the craft picks a backflip. */
 const CHOICE = 0.08;
 /** How fast a craft turns, in radians per second: at ease, held by the rider, and at the very most. */
@@ -125,9 +127,11 @@ export function flightTime(r: Racer, t: number, surface: WaterProfile, height = 
 export function cancelTrickSetup(r: Racer): void {
   Object.assign(r.air, { charge: 0, buffer: 0 });
 }
-/** The next whole turn in a direction. What has only just begun, either way, does not count. */
-const nextTurn = (position: number, way: number) =>
-  Math.round(way * Math.ceil((way * position + 1.3) / TAU)) * TAU;
+/** Let go within this angle of upright and the craft levels out: ahead of it, or back to it. */
+const LEVEL_AHEAD = 1.9,
+  LEVEL_BACK = 1.6;
+/** Let go too far from upright, it only coasts on this slowly. */
+const COAST = 3.5;
 /** Turns toward a whole turn: builds up speed, brakes before it reverses, and eases out at the end. */
 function toward(velocity: number, left: number, rate: number, dt: number): number {
   const target = clamp(left * 14, -rate, rate),
@@ -139,9 +143,9 @@ function toward(velocity: number, left: number, rate: number, dt: number): numbe
  * One press is one stunt, in the next jump with room for it. It does not matter whether the button
  * goes down before takeoff or in the air, or when it is let go.
  *
- * Flips and spins come in whole turns. A push does one that way, and holding it does another for as
- * long as there is time to finish it, so the craft always comes out level. Without a direction it
- * does a backflip. No turn is rushed: a hop too low for one gets a whip, a swing out and back.
+ * A direction is the rider's own: the craft turns for as long as it is held, and nothing stops it
+ * from going round too far. Letting go near upright levels it out. Without a direction it does one
+ * backflip by itself, for half the boost. A hop too low for a turn gets a whip, a swing out and back.
  */
 export function stepAerial(
   r: Racer,
@@ -189,24 +193,19 @@ export function stepAerial(
     water = timeLeft(0.5),
     // The bow is clear of the water for the last part of a flip.
     time = { flip: Math.min(water, timeLeft(FLIP_HEIGHT) + 0.25), spin: water },
-    fits = (turn: number, kind: 'flip' | 'spin', margin = kind === 'flip' ? 0.12 : 0.08) => {
-      const speed = kind === 'flip' ? air.pitchVelocity : air.yawVelocity,
-        against = speed * turn < 0 ? Math.abs(speed) : 0,
-        along = against ? 0 : Math.abs(speed),
-        way = Math.abs(turn) + against ** 2 / (2 * BRAKE);
-      if (way < 0.1) return false;
-      // Building up speed costs half the time it takes.
-      const buildUp = Math.max(0, QUICK_TURN - along) / (2 * GAIN);
-      return against / BRAKE + buildUp + way / QUICK_TURN + margin < time[kind];
-    };
+    // One turn at top speed, the time to build that up, and a moment to level out.
+    fits = (kind: 'flip' | 'spin') =>
+      TAU / QUICK_TURN + QUICK_TURN / (2 * GAIN) + (kind === 'flip' ? 0.12 : 0.08) < time[kind];
   if (begins) {
     // A direction held since before the jump picks the stunt, and so does one pushed right after.
     if (lean !== air.leaned || steer !== air.steered) air.auto = !lean && !steer;
     const flip = lean || (steer ? 0 : 1);
-    if (flip && fits(TAU, 'flip')) air.flipTo = flip * TAU;
-    if (steer && fits(TAU, 'spin')) air.spinTo = steer * TAU;
+    // The craft only begins what it can finish. A rider may cut it finer.
+    const own = !air.auto && water > DARING;
+    if (flip && (own || fits('flip'))) air.flipTo = flip * TAU;
+    if (steer && (own || fits('spin'))) air.spinTo = steer * TAU;
     if (!air.flipTo && !air.spinTo) {
-      if (fits(TAU, 'spin')) air.spinTo = (steer || 1) * TAU;
+      if (fits('spin')) air.spinTo = (steer || 1) * TAU;
       else air.whip = clamp(water - 0.08, 0.3, 0.75);
     }
     air.leaned = lean;
@@ -223,62 +222,29 @@ export function stepAerial(
     air.yawVelocity = (swing * Math.PI * Math.sin(2 * phase)) / air.whip;
     return;
   }
-  // A direction that is still held from before the jump only counts on while the button is down.
-  const plan = (
-    way: number,
-    before: number,
-    position: number,
-    goal: number,
-    kind: 'flip' | 'spin',
-  ) => {
-    const fresh = way !== 0 && way !== before;
-    // Too late for a turn of your own, so the one the craft has begun goes on.
-    if (fresh && air.auto && !fits(way * TAU - position, kind)) return goal;
-    if (fresh) {
-      air.auto = false;
-      const next = nextTurn(position, way);
-      // Turning back is always possible. A turn that would not make it is not begun.
-      if (Math.abs(next - position) < Math.abs(goal - position) || fits(next - position, kind))
-        goal = next;
-    } else if (
-      way &&
-      (request || !air.auto) &&
-      way * (goal - position) < 0.7 &&
-      fits(goal + way * TAU - position, kind)
-    ) {
-      air.auto = false;
-      goal += way * TAU;
-    }
-    // A wave can come up early. Back is then sometimes the shorter way to land level.
-    const back = Math.round(position / TAU) * TAU;
-    return fits(goal - position, kind, 0) || Math.abs(back - position) > 1.4 ? goal : back;
-  };
-  // Changing your mind early drops what has hardly begun.
-  const drops = (
-    way: number,
-    before: number,
-    other: number,
-    begun: number,
-    kind: 'flip' | 'spin',
-  ) => way && way !== before && !other && Math.abs(begun) < 1.2 && fits(TAU, kind);
-  if (drops(steer, air.steered, lean, pitch, 'spin')) air.flipTo = 0;
-  if (drops(lean, air.leaned, steer, air.yaw, 'flip')) air.spinTo = 0;
-  air.flipTo = plan(lean, air.leaned, pitch, air.flipTo, 'flip');
-  air.spinTo = plan(steer, air.steered, air.yaw, air.spinTo, 'spin');
+  if ((lean && lean !== air.leaned) || (steer && steer !== air.steered)) air.auto = false;
+  // A direction held since before the jump is one turn, unless the button stays down with it.
+  if (air.auto && request && Math.max(lean * pitch, steer * air.yaw) > Math.PI) air.auto = false;
   air.leaned = lean;
   air.steered = steer;
-  const flipping = air.flipTo - pitch,
-    spinning = air.spinTo - air.yaw,
-    share = Math.abs(flipping) > 1 && Math.abs(spinning) > 1 ? SHARED : 1,
-    rate = (left: number, way: number, kind: 'flip' | 'spin') =>
-      share *
-      clamp(
-        Math.abs(left) / Math.max(0.05, time[kind] - 0.12),
-        way ? HELD_TURN : EASY_TURN,
-        QUICK_TURN,
-      );
-  air.pitchVelocity = toward(air.pitchVelocity, flipping, rate(flipping, lean, 'flip'), dt);
-  air.yawVelocity = toward(air.yawVelocity, spinning, rate(spinning, steer, 'spin'), dt);
+  const turn = (way: number, position: number, velocity: number, kind: 'flip' | 'spin') => {
+    if (air.auto) {
+      const left = (kind === 'flip' ? air.flipTo : air.spinTo) - position;
+      const needed = Math.abs(left) / Math.max(0.05, time[kind] - 0.12);
+      return toward(velocity, left, clamp(needed, EASY_TURN, QUICK_TURN), dt);
+    }
+    // Flipping and spinning at once, each goes a little slower.
+    if (way) return toward(velocity, way * TAU, HELD_TURN * (lean && steer ? SHARED : 1), dt);
+    const past = ((position % TAU) + TAU) % TAU,
+      forward = Math.abs(velocity) > 0.5 ? velocity > 0 : past > Math.PI,
+      ahead = forward ? TAU - past : past;
+    if (ahead < LEVEL_AHEAD) return toward(velocity, forward ? ahead : -ahead, HELD_TURN, dt);
+    if (TAU - ahead < LEVEL_BACK)
+      return toward(velocity, (forward ? -1 : 1) * (TAU - ahead), HELD_TURN, dt);
+    return toward(velocity, forward ? TAU : -TAU, COAST, dt);
+  };
+  air.pitchVelocity = turn(lean, pitch, air.pitchVelocity, 'flip');
+  air.yawVelocity = turn(steer, air.yaw, air.yawVelocity, 'spin');
   air.pitch += air.pitchVelocity * dt;
   air.yaw += air.yawVelocity * dt;
 }

@@ -230,6 +230,7 @@ export function validSnapshot(value: unknown): value is RaceSnapshot {
         finite(r.boostPower, 1, 2.8) &&
         finite(r.tow, 0, 1) &&
         finite(r.glide, 0, 1) &&
+        finite(r.drift, -2, 2) &&
         finite(r.shield, 0, SHIELD_SECONDS) &&
         integer(r.nextGate, 0, maxGateIndex) &&
         integer(r.lap, 0, 4) &&

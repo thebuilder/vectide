@@ -32,8 +32,8 @@ function ride(school: School, seconds: number, follow = true) {
     if (log.at(-1) !== school.cue) log.push(school.cue);
     const input = { ...drive(r), trick: 0 };
     if (follow) {
-      if (school.cue === 'drift' && Math.abs(r.steer) > 0.3)
-        Object.assign(input, { brake: 0.6, steer: Math.sign(input.steer) });
+      if (/^drift(-hold)?$/.test(school.cue) && Math.abs(r.steer) > 0.3)
+        Object.assign(input, { brake: 1, throttle: 1, steer: Math.sign(input.steer) });
       if (/-lean$/.test(school.cue))
         Object.assign(input, { lean: 1, steer: r.air.armed ? 0 : input.steer });
       if (/^flip-(hold|ride)$/.test(school.cue)) input.trick = 1;

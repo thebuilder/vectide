@@ -49,6 +49,16 @@
     color: #1c0509;
     background: var(--signal);
   }
+  /* The same colors as the spray while a drift builds up its boost. */
+  &[data-drift='1'] {
+    background: #5fe3ff;
+  }
+  &[data-drift='2'] {
+    background: #ffb347;
+  }
+  &[data-drift='3'] {
+    background: #ff6fbf;
+  }
 }
 #touch-controls [data-touch-key='flip'] {
   --size: 88px;
