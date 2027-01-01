@@ -3,7 +3,7 @@ import { courseStyle } from './course-style';
 import { MAX_FLOATS, type Float } from './floats';
 import * as T from 'three';
 import { auroraGLSL, auroraUniforms } from './aurora';
-import { flightTime, landingAhead, type Landing } from './aerial';
+import { flightTime, landingAhead } from './aerial';
 import type { Racer } from './physics';
 import type { Track } from './tracks';
 import { MusicWater, musicWaterGLSL } from './music-water';
@@ -71,7 +71,7 @@ export function createWaterMaterial(
       uShadowCount: { value: 0 },
       uShadow: { value: Array.from({ length: MAX_HULLS }, () => new T.Vector4()) },
       uLanding: { value: new T.Vector4() },
-      uLandingColor: { value: new T.Vector3() },
+      uLandingColor: { value: new T.Vector4() },
       ...(spout
         ? { uSpout: { value: Array.from({ length: SPOUT_TRAIL }, () => new T.Vector3()) } }
         : {}),
@@ -134,7 +134,7 @@ export function createWaterMaterial(
       uniform vec4 uHull[${MAX_HULLS}], uHeading[${MAX_HULLS}];
       uniform int uShadowCount;
       uniform vec4 uShadow[${MAX_HULLS}], uLanding;
-      uniform vec3 uLandingColor;
+      uniform vec4 uLandingColor;
       uniform vec3 base;
       uniform vec3 horizon;
       uniform float uTime;
@@ -404,9 +404,9 @@ export function createWaterMaterial(
         // Where the local rider comes down. The ring closes as the moment gets nearer.
         if(uLanding.w>0.){
           float away=length(vWorld.xz-uLanding.xy);
-          float wide=.16+.2*uLanding.z;
-          float ring=1.-smoothstep(wide*.6,wide,abs(away-2.-uLanding.z*3.));
-          color=mix(color,uLandingColor,ring*uLanding.w*.9);
+          float wide=.09+.1*uLanding.z;
+          float ring=1.-smoothstep(wide*.6,wide,abs(away-1.6-uLanding.z*1.8));
+          color=mix(color,uLandingColor.rgb,ring*uLanding.w*uLandingColor.a);
         }
         // The grid uses the same world-space cells and displaced vertices as the ocean.
         if(uIntro<1.){
@@ -513,14 +513,9 @@ export function createFarWaterMaterial(track: Track): T.ShaderMaterial {
   });
 }
 
-/** The ring tells how the stunt would land if the rider let go now. */
-const RING: Record<Landing | 'easy', [number, number, number]> = {
-  easy: [0.3, 0.5, 0.48],
-  perfect: [0.01, 0.8, 0.16],
-  clean: [1, 0.62, 0.05],
-  sloppy: [0.9, 0.2, 0.04],
-  crash: [0.7, 0.03, 0.06],
-};
+/** The ring is a faint mark on the water, and only lights up when letting go now lands level. */
+const RING = [0.45, 0.62, 0.62, 0.3] as const,
+  RING_LEVEL = [0.05, 0.85, 0.3, 0.6] as const;
 /** Shadows for every airborne craft, plus a touchdown ring while the local rider has a stunt armed. */
 export function updateFlightShadows(
   material: T.ShaderMaterial,
@@ -539,7 +534,7 @@ export function updateFlightShadows(
     if (height < 0.4 || height > 25) continue;
     uShadow.value[count++].set(r.x, r.z, height, r.yaw + r.air.yaw);
     if (r.id === local.id && r.air.armed) {
-      uLandingColor.value.set(...RING[landingAhead(r) ?? 'easy']);
+      uLandingColor.value.set(...(landingAhead(r) === 'perfect' ? RING_LEVEL : RING));
       const left = Math.min(2, flightTime(r, time, surface));
       uLanding.value.set(
         r.x + r.vx * left,

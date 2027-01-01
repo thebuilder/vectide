@@ -44,7 +44,7 @@ it('shadows airborne craft and marks touchdown only for the local rider with a s
   racers[0].air.armed = true;
   updateFlightShadows(material, racers, racers[0], track, 2);
   expect(uLanding.value.w).toBe(1);
-  // Green when letting go now lands level, red when it does not.
+  // It lights up green only when letting go now lands level.
   Object.assign(racers[0], { pitch: 0 });
   const ring = (pitch: number) => {
     Object.assign(racers[0].air, { auto: false, pitch });
@@ -53,7 +53,9 @@ it('shadows airborne craft and marks touchdown only for the local rider with a s
   };
   const level = ring(2 * Math.PI);
   expect(level.y).toBeGreaterThan(level.x * 2);
-  const inverted = ring(Math.PI);
-  expect(inverted.x).toBeGreaterThan(inverted.y * 2);
+  const lit = level.w,
+    inverted = ring(Math.PI);
+  expect(inverted.w).toBeLessThan(lit);
+  expect(inverted.y).toBeLessThan(inverted.x * 2);
   material.dispose();
 });
