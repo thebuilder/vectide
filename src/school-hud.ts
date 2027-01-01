@@ -71,7 +71,9 @@ const CUES: Record<Cue, Record<Device, string> & { auto?: string }> = {
     touch: `Let go of the ${k('STICK')} to leap out`,
     gamepad: `Let go of the ${k('LEFT STICK')} to leap out`,
   },
-  'dive-again': same('Not deep enough. Come around, and lean forward before you land.'),
+  'dive-again': same(
+    'Not deep enough. Come around, and push forward in the air, not before the ramp.',
+  ),
   tow: same('Follow close behind the rider ahead. Their wake pulls you past top speed.'),
   item: same('Ride through one of the glowing crates.'),
   'item-use': {

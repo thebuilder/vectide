@@ -44,6 +44,24 @@ it('a nose-first entry goes straight into a dive and comes back up', () => {
   expect(dive.r.recovery.phase).toBe('riding');
   expect(dive.r.recovery.crashes).toBe(0);
 });
+it('dives only when the rider pushes forward in the air, not when they held it all along', () => {
+  const fall = (before: number) => {
+    const r = createRacer(flat, 0);
+    Object.assign(r, { x: 0, z: 0, y: 0.4, vz: 22, yaw: 0 });
+    const go = { throttle: 1, brake: 0, steer: 0 };
+    for (let i = 0; i < 120; i++) stepRacer(r, { ...go, lean: before }, flat, i / 120, 1 / 120);
+    Object.assign(r, { y: 3, vy: 2, wet: 0 });
+    let dived = false;
+    for (let i = 120; i < 360; i++) {
+      stepRacer(r, { ...go, lean: -1 }, flat, i / 120, 1 / 120);
+      dived ||= r.air.diving;
+    }
+    expect(r.recovery.crashes).toBe(0);
+    return dived;
+  };
+  expect(fall(0)).toBe(true);
+  expect(fall(-1)).toBe(false);
+});
 it('holding forward on flat water cannot sustain a dive', () => {
   const r = createRacer(flat, 0);
   Object.assign(r, { x: 0, z: 0, vz: 20, yaw: 0 });

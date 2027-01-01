@@ -20,6 +20,8 @@ export interface AerialState {
   yawVelocity: number;
   /** The craft does the stunt by itself, because the rider has pushed no direction yet. */
   auto: boolean;
+  /** Seconds the rider leaned forward on the water before this jump, without letting up since. */
+  pressed: number;
   /** A low hop, which only has room for spins. */
   low: boolean;
   /** This press has had its stunt. The next one takes a new press. */
@@ -46,6 +48,7 @@ export function createAerialState(): AerialState {
     yawVelocity: 0,
     auto: false,
     low: false,
+    pressed: 0,
     spent: false,
     charge: 0,
     buffer: 0,

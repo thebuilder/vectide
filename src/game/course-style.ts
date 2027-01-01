@@ -198,7 +198,7 @@ const STYLES: Record<string, CourseStyle> = {
     ridge: 0x2b3a5c,
     docks: 'marsh',
     showpieces: ['starlings'],
-    song: { name: 'Daybreak Tide', url: '/music/daybreak-tide.mp3' },
+    song: { name: 'Undertow', url: '/music/undertow.mp3' },
     laps: 3,
     pickups: { rows: [0.08, 0.28, 0.45, 0.62, 0.79], lanes: 3, spacing: 5, wideRows: [] },
     records: 'v5',

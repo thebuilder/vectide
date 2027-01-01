@@ -83,6 +83,21 @@ it('gives forward lean a tighter water carve and back lean a looser one', () => 
   for (const r of runs) expect(r.recovery.crashes).toBe(0);
 });
 
+it('keeps the bow nearly level when leaning forward, on the water and over small waves', () => {
+  const r = createRacer(flat, 0);
+  Object.assign(r, { x: 0, z: 0, y: 0.4, vz: 22, yaw: 0 });
+  for (let i = 0; i < 360; i++) stepRacer(r, { ...drive, lean: -1 }, flat, i / 120, 1 / 120);
+  expect(Math.abs(r.pitch)).toBeLessThan(0.06);
+  // A hop of about 0.9 meters.
+  Object.assign(r, { y: r.y + 0.1, vy: 4, wet: 0 });
+  let lowest = 0;
+  for (let i = 0; i < 90; i++) {
+    stepRacer(r, { ...drive, lean: -1 }, flat, 3 + i / 120, 1 / 120);
+    lowest = Math.min(lowest, r.pitch);
+  }
+  expect(lowest).toBeGreaterThan(-0.18);
+});
+
 it('produces distinct low and high lines over the same swell', () => {
   const track = {
     ...flat,

@@ -1,7 +1,7 @@
 import { clamp, angle } from './math';
 export { clamp, angle } from './math';
 import { calculateHandling } from './handling';
-import { DIVE_DRAG, diveForce, startDive, stepDive } from './dive';
+import { DIVE_DRAG, diveForce, meansDive, startDive, stepDive } from './dive';
 import { createAerialState, flightTime, stepAerial, landAerial, type AerialState } from './aerial';
 import { createRecoveryState, stepRecovery, type RecoveryState } from './recovery';
 import { hullPoints, polygonContact } from './hull-contact';
@@ -195,12 +195,15 @@ export function stepRacer(
     fz = Math.cos(r.yaw),
     rx = fz,
     rz = -fx;
+  if (input.lean > -0.3) r.air.pressed = 0;
+  else if (r.wet > 0 || r.onRamp) r.air.pressed += dt;
   stepDive(r, input, speed, dt);
   r.air.dive *= Math.exp(-dt * 3);
   if (
     !r.air.armed &&
     r.body.airtime > 0.12 &&
     input.lean < -0.3 &&
+    meansDive(r) &&
     r.pitch < -0.12 &&
     r.pitch > -0.8 &&
     r.vy < -1 &&
@@ -274,6 +277,7 @@ export function stepRacer(
     speed,
     diving ? 0 : slopeX * fx + slopeZ * fz,
     force,
+    r.y - height - restingHeight,
   );
   const retained = Math.exp(-handling.airDrag * dt);
   r.vx *= retained;
