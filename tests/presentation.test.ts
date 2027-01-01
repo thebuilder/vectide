@@ -29,7 +29,7 @@ it('settles camera shake within a second and disables it for reduced motion', ()
   shake.update(1 / 60, true);
   expect(Math.hypot(shake.offset.x, shake.offset.y)).toBe(0);
 });
-it('shadows airborne craft and marks touchdown only for the local rider with a stunt armed', () => {
+it('shadows only the craft that are in the air', () => {
   const track = TRACKS[0],
     material = createWaterMaterial(track),
     racers = [0, 1, 2].map((id) => createRacer(track, id));
@@ -37,12 +37,8 @@ it('shadows airborne craft and marks touchdown only for the local rider with a s
     Object.assign(r, { wet: 0, y: waterHeight(r.x, r.z, 2, track) + 3 });
     r.body.airtime = 1;
   }
-  const { uShadowCount, uLanding } = material.uniforms;
-  updateFlightShadows(material, racers, racers[0], track, 2);
+  const { uShadowCount } = material.uniforms;
+  updateFlightShadows(material, racers, track, 2);
   expect(uShadowCount.value).toBe(2);
-  expect(uLanding.value.w).toBe(0);
-  racers[0].air.armed = true;
-  updateFlightShadows(material, racers, racers[0], track, 2);
-  expect(uLanding.value.w).toBe(1);
   material.dispose();
 });

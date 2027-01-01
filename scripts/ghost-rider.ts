@@ -52,7 +52,7 @@ export function rideLap(track: Track, style: Style): { ghost: Ghost; lap: number
     input.trick = 0;
     input.throttle = Math.min(input.throttle, style.throttle);
     if (r.air.armed && flips) {
-      const turned = r.air.pitch + r.pitch < flips * TURN - 1;
+      const turned = r.air.pitch + r.pitch < flips * TURN - 0.6;
       return { ...input, steer: 0, lean: Number(turned) };
     }
     flips = 0;

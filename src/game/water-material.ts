@@ -69,7 +69,6 @@ export function createWaterMaterial(
       uHeading: { value: Array.from({ length: MAX_HULLS }, () => new T.Vector4()) },
       uShadowCount: { value: 0 },
       uShadow: { value: Array.from({ length: MAX_HULLS }, () => new T.Vector4()) },
-      uLanding: { value: new T.Vector4() },
       ...(spout
         ? { uSpout: { value: Array.from({ length: SPOUT_TRAIL }, () => new T.Vector3()) } }
         : {}),
@@ -131,7 +130,7 @@ export function createWaterMaterial(
       uniform vec4 uFloats[${MAX_FLOATS}];
       uniform vec4 uHull[${MAX_HULLS}], uHeading[${MAX_HULLS}];
       uniform int uShadowCount;
-      uniform vec4 uShadow[${MAX_HULLS}], uLanding;
+      uniform vec4 uShadow[${MAX_HULLS}];
       uniform vec3 base;
       uniform vec3 horizon;
       uniform float uTime;
@@ -398,12 +397,6 @@ export function createWaterMaterial(
           vec2 local=vec2(dot(offset,vec2(axis.y,-axis.x))/(.75+height*.07),dot(offset,axis)/(1.75+height*.07));
           color*=1.-(.72-.34*smoothstep(1.,9.,height))*exp(-dot(local,local));
         }
-        // Touchdown ring for the local rider. It closes on the hull as the water comes up.
-        if(uLanding.w>0.){
-          float away=length(vWorld.xz-uLanding.xy);
-          float ring=1.-smoothstep(.06,.17,abs(away-1.9-uLanding.z*.42));
-          color+=vec3(.06,.12,.11)*ring*uLanding.w;
-        }
         // The grid uses the same world-space cells and displaced vertices as the ocean.
         if(uIntro<1.){
           vec2 cell=vWorld.xz/4.;
@@ -509,31 +502,21 @@ export function createFarWaterMaterial(track: Track): T.ShaderMaterial {
   });
 }
 
-/** Shadows for every airborne craft, plus a touchdown ring while the local rider has a stunt armed. */
+/** Shadows for every airborne craft. */
 export function updateFlightShadows(
   material: T.ShaderMaterial,
   racers: readonly Racer[],
-  local: Racer,
   surface: WaterProfile,
   time: number,
 ) {
-  const { uShadow, uShadowCount, uLanding } = material.uniforms;
+  const { uShadow, uShadowCount } = material.uniforms;
   let count = 0;
-  uLanding.value.w = 0;
   for (const r of racers) {
     if (count === MAX_HULLS) break;
     if (r.onRamp || r.wet > 0) continue;
     const height = r.y - waterHeight(r.x, r.z, time, surface);
     if (height < 0.4 || height > 25) continue;
     uShadow.value[count++].set(r.x, r.z, height, r.yaw + r.air.yaw);
-    if (r.id === local.id && r.air.armed)
-      uLanding.value.set(
-        r.x,
-        r.z,
-        height,
-        T.MathUtils.smoothstep(r.body.airtime, 0.35, 0.6) *
-          T.MathUtils.smoothstep(height, 0.5, 1.4),
-      );
   }
   uShadowCount.value = count;
 }

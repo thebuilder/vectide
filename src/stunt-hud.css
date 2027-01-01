@@ -34,3 +34,10 @@
     3px 3px 0 #85500c,
     0 3px 12px var(--void);
 }
+
+#stunt-hud[data-kind='perfect'] {
+  color: #fff;
+  text-shadow:
+    3px 3px 0 #1c9c7c,
+    0 3px 12px var(--void);
+}

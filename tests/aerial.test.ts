@@ -91,7 +91,7 @@ it('rewards a completed flip once with a short engine boost', () => {
   r.air.pitch = Math.PI * 2;
   landAerial(r, -5);
   expect(Math.hypot(r.vx, r.vz)).toBeCloseTo(20);
-  expect(r.boost).toBeCloseTo(0.6);
+  expect(r.boost).toBeCloseTo(0.8);
   expect(r.boostPower).toBe(STUNT_BOOST_POWER);
   r.boost = 0;
   landAerial(r, -5);
@@ -113,14 +113,33 @@ it.each(['ordinary', 'half spin', 'failed', 'finished'])('does not reward a %s l
   expect(Math.hypot(r.vx, r.vz)).toBeLessThanOrEqual(20);
   expect(r.boost).toBe(0);
 });
-it('pays more for each extra turn, less for a tilted or crooked landing, and caps the total', () => {
-  const [one, two, three] = [1, 2, 3].map((turns) => stuntBoost(turns, 0, 1));
+it('pays more for each extra turn, half for a clean landing, and caps the total', () => {
+  const [one, two, three] = [1, 2, 3].map((turns) => stuntBoost(turns, 'perfect'));
   expect(two - one).toBeGreaterThan(one);
-  expect(three).toBe(2.4);
-  expect(stuntBoost(9, 0, 1)).toBe(2.4);
-  expect(stuntBoost(1, 0.35, 1)).toBeCloseTo(one / 2);
-  expect(stuntBoost(1, 0, 0.7)).toBeLessThan(one / 2 + 0.01);
-  expect(stuntBoost(2, 0, -1)).toBe(0);
+  expect(three).toBe(3);
+  expect(stuntBoost(9, 'perfect')).toBe(3);
+  expect(stuntBoost(1, 'clean')).toBeCloseTo(one / 2);
+  expect(stuntBoost(2, 'sloppy')).toBe(0);
+});
+it.each([
+  [0, 'PERFECT BACKFLIP', 0.8],
+  [-12, 'PERFECT BACKFLIP', 0.8],
+  [30, 'BACKFLIP', 0.4],
+  [-50, 'SLOPPY BACKFLIP', 0],
+  [75, 'WIPEOUT', 0],
+])('grades a flip of the rider that lands %i degrees off', (off, name, boost) => {
+  for (const axis of ['pitch', 'yaw'] as const) {
+    const r = createRacer(track, 0);
+    Object.assign(r, { vx: 0, vz: 20, yaw: 0, pitch: 0, roll: 0 });
+    Object.assign(r.air, { armed: true, [axis]: Math.PI * 2 + (off * Math.PI) / 180 });
+    landAerial(r, -5);
+    if (name === 'WIPEOUT') expect(r.recovery.phase).toBe('falling');
+    else
+      expect(r.air.message).toBe(
+        `${axis === 'yaw' ? name.replace('BACKFLIP', '360 SPIN') : name} LANDED`,
+      );
+    expect(r.boost).toBeCloseTo(boost);
+  }
 });
 it('extends a stronger pickup boost without lowering its power', () => {
   const r = createRacer(track, 0);
@@ -128,7 +147,7 @@ it('extends a stronger pickup boost without lowering its power', () => {
   r.air.pitch = Math.PI * 2;
   landAerial(r, -5);
   expect(r.boostPower).toBe(2);
-  expect(r.boost).toBeCloseTo(1.3);
+  expect(r.boost).toBeCloseTo(1.4);
 });
 
 const input = (trick: number) => ({ throttle: 1, steer: 0, brake: 0, lean: 0, trick });
@@ -213,7 +232,7 @@ it.each([0, 2])('loads on a real ramp and releases %s meters before the lip', (l
       1 / 120,
     );
     started ||= r.air.armed && r.air.pitch > 1;
-    landed ||= r.air.message === 'BACKFLIP LANDED';
+    landed ||= / ?BACKFLIP LANDED$/.test(r.air.message);
     maxCompression = Math.max(maxCompression, r.body.compression);
   }
   expect(started).toBe(true);
