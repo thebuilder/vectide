@@ -1,7 +1,7 @@
 import { courseStyle } from './course-style';
 import { TRACKS } from './tracks';
 import { EngineAudio } from './engine-audio';
-import { SoundEffects } from './sound-effects';
+import { SoundEffects, type Press } from './sound-effects';
 import { SampleBank, SampleLoop } from './samples';
 import { MusicSpectrum } from './spectrum';
 const TITLE_SONG = { name: 'Before the First Credit', url: '/music/before-the-first-credit.mp3' };
@@ -220,9 +220,12 @@ export class RaceAudio {
         if (name === 'storm') this.weather = new SampleLoop(context, soundsGain, buffer);
       });
     }
+    const waking = !this.enabled;
     this.enabled = true;
     this.suspended = false;
     this.syncVolumes();
+    // The press that turned the sound on came too early to be heard, so it is answered here.
+    if (waking) this.effects?.press('start');
     await this.play();
   }
   update(speed: number, throttle: number, active: boolean, contact = 1, boost = 0, thrust = 0) {
@@ -279,6 +282,9 @@ export class RaceAudio {
   }
   tone(frequency: number, duration = 0.14) {
     if (this.enabled && !this.suspended) this.effects?.tone(frequency, duration);
+  }
+  press(kind: Press) {
+    if (this.enabled && !this.suspended) this.effects?.press(kind);
   }
   pickup() {
     if (this.enabled && !this.suspended) this.effects?.pickup();

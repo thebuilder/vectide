@@ -6,7 +6,7 @@ export function missedGate(track: Track, r: { x: number; z: number; nextGate: nu
   return !track.practiceRadius && (r.x - g.x) * g.tx + (r.z - g.z) * g.tz > 12;
 }
 
-/** The widest way around on any course, past the reed island, runs 57 m from the marked line. */
+/** No open way around on any course leads this far from the marked line, in meters. */
 const OFF_COURSE = 70;
 
 /** Further out than any way around leads, so the rider is heading away from the course. */

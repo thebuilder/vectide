@@ -59,10 +59,10 @@ export const COURSE_SHOTS: Record<string, CourseShot> = {
     look: [30, 7.5, -4],
     fov: 58,
   },
-  // In the current, with the bridge ahead and the starlings above it.
+  // Off a wave in the tide race, with the bridge ahead and the starlings above it.
   estuary: {
     at: [-20, -48, 180],
-    seconds: 2,
+    seconds: 2.5,
     camera: [-9, 1.8, -3.2],
     look: [30, 7.5, -2],
     fov: 56,

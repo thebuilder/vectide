@@ -64,7 +64,7 @@ describe('Currents', () => {
     for (const [x, z] of [
       [-27, -170],
       [8, -170],
-      [320, 80],
+      [304, 78],
     ]) {
       const column = Math.round((x - field.x) / field.spacing),
         row = Math.round((z - field.z) / field.spacing),
@@ -154,6 +154,27 @@ describe('Estuary Run', () => {
     // One lap is a full circle to the right. Everything beyond that is there to be ridden.
     expect(right - left).toBeCloseTo(Math.PI * 2, 0);
     expect(left).toBeGreaterThan(Math.PI);
+  });
+
+  it('has waves on most of the lap and calm water only in the creek and the marina', () => {
+    const n = track.points.length,
+      flat: string[] = [];
+    for (let from = 0; from < track.length; from += 50) {
+      let sum = 0,
+        count = 0;
+      for (let along = from; along < from + 50; along += 5)
+        for (let t = 0; t < 12; t += 1.5) {
+          const p = track.points[Math.floor((along / track.length) * n) % n];
+          sum += waterHeight(p.x, p.z, t, track) ** 2;
+          count++;
+        }
+      const p = track.points[Math.floor((from / track.length) * n)];
+      if (Math.sqrt(sum / count) > 0.35) continue;
+      const creek = p.z < -70 && p.z > -215 && p.x > 90,
+        marina = p.z > 150 && p.x > 80;
+      if (!creek && !marina) flat.push(`${from} m`);
+    }
+    expect(flat).toEqual([]);
   });
 
   it('builds marsh and its lit edge without a broken vertex', () => {
