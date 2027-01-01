@@ -277,7 +277,7 @@ The effects in `public/sounds` were generated with ElevenLabs, then trimmed, lev
 | `thunder.mp3` | `YeZYnnB2Cilr8wi2tEDC` |
 | `calving.mp3` | `n5CMy23udSLL3OuuFdLU` |
 
-The announcer calls each course by name as its intro starts, and the music steps back for it. The `call-*.mp3` files, one for each course id, are speech from ElevenLabs v4 with the library voice Tyler (`GyIXYY876myKNtA1j8NI`) and the prompt `[deep voice] [excited] [dramatically]` before the name, then lowered a little, compressed and given a short echo. A new course needs its own recording in `SAMPLES`. Menu buttons have synthesized square wave blips: up for yes, down for back, and a run of notes for the buttons that start something. `data-press` on the button picks which.
+Menu buttons have synthesized square wave blips: up for yes, down for back, and a run of notes for the buttons that start something. `data-press` on the button picks which.
 
 Four of the songs in `public/music` were made there as well: `gale-warning.mp3` for Storm Signal (`8hwlm7nzINvdOiSsLXnc`, cut on the bar so the drums come in just after GO), `blue-lead.mp3` for Ice Floes (`YWhMmLhzqi1Nfa4nnu92`), `head-of-water.mp3` for Spillway (`AW6bIOp9O37I5U3GzeUF`) and `daybreak-tide.mp3` for Estuary Run (`MS9pEZ4nFQJYc66XIRMz`).
 

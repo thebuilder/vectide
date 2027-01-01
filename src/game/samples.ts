@@ -15,13 +15,6 @@ export const SAMPLES = [
   'thrust',
   'thunder',
   'calving',
-  // The announcer, one recording for each course.
-  'call-palms',
-  'call-harbor',
-  'call-storm',
-  'call-spillway',
-  'call-floes',
-  'call-estuary',
 ] as const;
 export type SampleName = (typeof SAMPLES)[number];
 

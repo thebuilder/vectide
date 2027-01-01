@@ -32,11 +32,6 @@ export class SoundEffects {
     this.note(first, first, 0.05, 0.02, 0, 'square');
     if (second) this.note(second, second, 0.1, 0.02, 0.05, 'square');
   }
-  /** The announcer. Returns how long the call lasts. */
-  announce(course: string) {
-    const name = `call-${course}` as SampleName;
-    return this.sample(name, 0.62) ? (this.recordings?.get(name)?.duration ?? 0) : 0;
-  }
   finish() {
     for (const [i, frequency] of [523.25, 659.25, 783.99, 1046.5].entries())
       this.note(frequency, frequency, i === 3 ? 0.6 : 0.22, 0.045, i * 0.12, 'triangle');
