@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { landAerial, stepAerial } from '../src/game/aerial';
 import { createRacer } from '../src/game/physics';
-import { StuntStick, TakeoffSteer } from '../src/game/stunt-stick';
+import { StuntStick, TakeoffHold } from '../src/game/stunt-stick';
 import { TRACKS } from '../src/game/tracks';
 
 /** Where a thumb is, from an angle in degrees: 0 pulls down, 90 pushes left. */
@@ -21,6 +21,7 @@ it.each([-30, -15, 15, 30])('a flip pulled %i degrees off straight is only a fli
     stick = new StuntStick();
   Object.assign(r, { pitch: 0, yaw: 0, vx: 0, vz: 20, wet: 0 });
   r.air.armed = true;
+  stick.read(0, 0, true);
   for (let frame = 0; frame < 240; frame++) {
     // The thumb wanders while it holds, and lets go when the craft is nearly round.
     const [x, y] = r.air.pitch < 5.2 ? at(off + Math.sin(frame / 9) * 12) : [0, 0];
@@ -68,19 +69,23 @@ it('does not turn the steering held at takeoff into a spin', () => {
   expect(light.read(0.95, 0, true).steer).toBe(1);
 });
 
-it('keeps flipping when the rider already leaned back for height', () => {
+it('leaves the flip to the craft when the rider only leaned back for height', () => {
   const stick = new StuntStick();
   stick.read(...at(25), false);
+  expect(stick.read(...at(25), true)).toEqual({ steer: 0, lean: 0 });
+  // A new pull is a command.
+  stick.read(0, 0, true);
   expect(stick.read(...at(25), true)).toEqual({ steer: 0, lean: 1 });
+  expect(new StuntStick().read(...at(25), true, true)).toEqual({ steer: 0, lean: 1 });
 });
 
 it('spins at once when the button goes down in the air, but not from steering into a takeoff', () => {
-  const held = new TakeoffSteer();
+  const held = new TakeoffHold();
   held.read(1, false, false);
   expect(held.read(1, true, false)).toBe(0);
   expect(held.read(0, true, false)).toBe(0);
   expect(held.read(1, true, false)).toBe(1);
-  expect(new TakeoffSteer().read(1, true, true)).toBe(1);
+  expect(new TakeoffHold().read(1, true, true)).toBe(1);
   expect(new StuntStick().read(1, 0, true, false).steer).toBe(0);
   expect(new StuntStick().read(1, 0, true, true).steer).toBe(1);
 });

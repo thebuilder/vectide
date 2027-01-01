@@ -1,4 +1,4 @@
-import { cancelTrickSetup, STUNT_LOAD } from './game/aerial';
+import { cancelTrickSetup } from './game/aerial';
 import type { Engine, Snapshot } from './game/engine';
 import { offCourse } from './game/off-course';
 /** Pointer capture keeps the stick and action buttons independent during a drag. */
@@ -119,7 +119,7 @@ export class TouchControls {
     const flip = this.root.querySelector<HTMLElement>('[data-touch-key="flip"]')!;
     flip.dataset.stunt = stunt
       ? 'on'
-      : player.air.charge >= STUNT_LOAD
+      : player.air.buffer > 0
         ? 'loaded'
         : riding && this.engine.stuntOpen
           ? 'open'

@@ -2,7 +2,7 @@ import { clamp, angle } from './math';
 export { clamp, angle } from './math';
 import { calculateHandling } from './handling';
 import { DIVE_DRAG, diveForce, startDive, stepDive } from './dive';
-import { createAerialState, stepAerial, landAerial, type AerialState } from './aerial';
+import { createAerialState, flightTime, stepAerial, landAerial, type AerialState } from './aerial';
 import { createRecoveryState, stepRecovery, type RecoveryState } from './recovery';
 import { hullPoints, polygonContact } from './hull-contact';
 import { deflect, spin } from './deflection';
@@ -182,7 +182,9 @@ export function stepRacer(
     if (r.recovery.phase === 'riding') power *= r.boostPower;
   }
   if (r.recovery.phase !== 'riding') input = { throttle: 0, steer: 0, brake: 0.7, lean: 0 };
-  stepAerial(r, input, r.y - waterHeight(r.x, r.z, t, surface), dt);
+  stepAerial(r, input, r.y - waterHeight(r.x, r.z, t, surface), dt, (height) =>
+    flightTime(r, t, surface, height),
+  );
   stepRiderLoad(r, input, dt);
   const wasAirborne = r.body.airtime > 0.12;
   const entryVelocity = r.vy;

@@ -19,12 +19,26 @@ function prepared() {
 function hold(r: ReturnType<typeof prepared>, lean: number, steer: number, seconds: number) {
   for (let i = 0; i < seconds * 120; i++) stepAerial(r, { ...neutral, lean, steer }, 4, 1 / 120);
 }
-it('prepare and release alone leaves rotation under player control', () => {
+it('does one backflip and levels out when the rider pushes no direction', () => {
   const r = prepared();
   hold(r, 0, 0, 2);
-  expect(r.air.pitch).toBe(0);
+  expect(r.air.pitch).toBeCloseTo(2 * Math.PI, 2);
   expect(r.air.yaw).toBe(0);
   expect(r.air.armed).toBe(true);
+});
+it('leaves flips out of a low hop, so leaning back for height is safe', () => {
+  const r = prepared();
+  r.air.low = true;
+  hold(r, 1, 0, 0.5);
+  expect(r.air.pitch).toBe(0);
+  expect(r.air.yaw).toBeGreaterThan(2.5);
+});
+it('hands the rotation over the moment the rider pushes a direction', () => {
+  const r = prepared();
+  hold(r, 0, 0, 0.1);
+  hold(r, 0, -1, 1);
+  expect(r.air.auto).toBe(false);
+  expect(r.air.yaw).toBeLessThan(-4);
 });
 it.each(['pitch', 'yaw'] as const)(
   'holding controls %s continuously through multiple rotations',
@@ -33,7 +47,7 @@ it.each(['pitch', 'yaw'] as const)(
     hold(r, Number(axis === 'pitch'), Number(axis === 'yaw'), 0.5);
     const first = r.air[axis];
     hold(r, Number(axis === 'pitch'), Number(axis === 'yaw'), 2);
-    expect(first).toBeGreaterThan(2);
+    expect(first).toBeGreaterThan(1.8);
     expect(r.air[axis]).toBeGreaterThan(4 * Math.PI);
     expect(r.air.armed).toBe(true);
   },
@@ -76,27 +90,33 @@ it('combined flip and spin share the same braking budget', () => {
   expect(r.air.pitchVelocity).toBeLessThan(0);
   expect(r.air.yawVelocity).toBeLessThan(0);
 });
-it('releasing retains forgiving damping for landing alignment', () => {
+it.each([1, -1])('finishes the turn that is under way after letting go, direction %i', (way) => {
+  for (const axis of ['pitch', 'yaw'] as const) {
+    const r = prepared();
+    hold(r, axis === 'pitch' ? way : 0, axis === 'yaw' ? way : 0, 0.5);
+    hold(r, 0, 0, 1.2);
+    expect(r.air[axis]).toBeCloseTo(way * 2 * Math.PI, 2);
+  }
+});
+it('lets the spin fade when there is no time to finish it', () => {
   const r = prepared();
   hold(r, 1, 0, 0.5);
-  const before = r.air.pitch;
-  hold(r, 0, 0, 0.45);
-  expect(r.air.pitch).toBeGreaterThan(before);
+  r.vy = -12;
+  for (let i = 0; i < 60; i++) stepAerial(r, neutral, 1.5, 1 / 120);
+  expect(r.air.pitch).toBeLessThan(Math.PI);
   expect(Math.abs(r.air.pitchVelocity)).toBeLessThan(0.3);
 });
-it('centering helps near upright but never completes an inverted flip', () => {
-  const aligned = prepared(),
-    inverted = prepared();
-  aligned.air.pitch = 2 * Math.PI - 0.3;
-  inverted.air.pitch = Math.PI;
-  hold(aligned, 0, 0, 1);
-  hold(inverted, 0, 0, 1);
-  expect(Math.abs(aligned.air.pitch - 2 * Math.PI)).toBeLessThan(0.01);
-  expect(inverted.air.pitch).toBe(Math.PI);
+it('puts a quick spin in a low hop, and keeps the heading if a wave cuts it short', () => {
+  const r = prepared();
+  Object.assign(r.air, { auto: true, low: true, yaw: 3 });
+  r.yaw = 0.4;
+  landAerial(r, -2);
+  expect(r.yaw).toBeCloseTo(0.4);
 });
 it('counts multiple completed turns on landing and rewards a flip only once', () => {
   const r = prepared();
   r.air.pitch = 4 * Math.PI;
+  r.air.auto = false;
   r.vx = 12;
   r.vz = 16;
   r.yaw = Math.atan2(12, 16);
@@ -107,6 +127,16 @@ it('counts multiple completed turns on landing and rewards a flip only once', ()
   r.boost = 0;
   landAerial(r, -5);
   expect(r.boost).toBe(0);
+});
+it('pays half the boost when the craft did the flip by itself', () => {
+  const pay = (auto: boolean) => {
+    const r = prepared();
+    Object.assign(r, { vx: 0, vz: 20, yaw: 0 });
+    Object.assign(r.air, { pitch: 2 * Math.PI, auto });
+    landAerial(r, -5);
+    return r.boost;
+  };
+  expect(pay(true)).toBeCloseTo(pay(false) / 2);
 });
 it('does not rotate or consume controls while dt is zero', () => {
   const r = prepared();

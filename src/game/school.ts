@@ -221,7 +221,7 @@ export class School {
       ahead > 8;
     if (!this.flying && approach) {
       if (flip) {
-        this.held = r.air.charge >= 0.12;
+        this.held = r.air.buffer > 0;
         this.cue = this.held ? 'flip-ride' : 'flip-hold';
         if (!this.held) this.pace = 0.3;
       } else {
@@ -246,7 +246,7 @@ export class School {
       if (r.air.armed) {
         const turned = Math.abs(r.air.pitch);
         this.cue = turned < TURN - 0.75 ? 'flip-lean' : 'flip-level';
-        this.pace = turned < 0.3 ? 0.2 : 0.6;
+        this.pace = 0.5;
         this.progress = clamp(turned / TURN, 0, 0.95);
       } else if (!input.trick) {
         // It is not too late to press it now.
