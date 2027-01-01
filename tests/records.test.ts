@@ -16,7 +16,7 @@ it('keeps a best lap for each course, mode and pickups setting', () => {
   expect(readBest('harbor', 'trial', false)).toBe(Infinity);
   expect(readBest('storm', 'race', true)).toBe(Infinity);
   // Laps saved before this file existed must still count.
-  expect([...saved.keys()]).toEqual(['vectide:best:v18:harbor:race-v2:pickups']);
-  saved.set('vectide:best:v18:harbor:race-v2:pickups', 'broken');
+  expect([...saved.keys()]).toEqual(['vectide:best:v19:harbor:race-v2:pickups']);
+  saved.set('vectide:best:v19:harbor:race-v2:pickups', 'broken');
   expect(readBest('harbor', 'race', true)).toBe(Infinity);
 });

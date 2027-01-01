@@ -27,10 +27,17 @@ const CUES: Record<Cue, Record<Device, string> & { auto?: string }> = {
     gamepad: `Hold ${k('RT')} to ride. Steer with the ${k('LEFT STICK')} and pass between the buoys.`,
   },
   drift: {
-    keyboard: `Hold ${k('S')} while you steer into a turn. The tail swings out.`,
+    keyboard: `Stay on ${k('W')} and hold ${k('S')} while you steer into a turn. The tail swings out.`,
     auto: `Hold ${k('SPACE')} while you steer into a turn. The tail swings out.`,
     touch: `Hold ${k('BRAKE')} while you steer into a turn. The tail swings out.`,
-    gamepad: `Hold ${k('LT')} while you steer into a turn. The tail swings out.`,
+    gamepad: `Stay on ${k('RT')} and hold ${k('LT')} while you steer into a turn. The tail swings out.`,
+  },
+  'drift-hold': same('Keep sliding until the spray changes color'),
+  'drift-release': {
+    keyboard: `Let go of ${k('S')} for a boost`,
+    auto: `Let go of ${k('SPACE')} for a boost`,
+    touch: `Let go of ${k('BRAKE')} for a boost`,
+    gamepad: `Let go of ${k('LT')} for a boost`,
   },
   jump: same('Line up with the ramp on the far straight and hold your speed.'),
   'jump-lean': {

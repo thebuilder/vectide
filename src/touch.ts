@@ -1,3 +1,4 @@
+import { driftStep } from './game/drift';
 import { cancelTrickSetup } from './game/aerial';
 import type { Engine, Snapshot } from './game/engine';
 import { offCourse } from './game/off-course';
@@ -124,6 +125,9 @@ export class TouchControls {
         : riding && this.engine.stuntOpen
           ? 'open'
           : '';
+    this.root.querySelector<HTMLElement>('[data-touch-key="brake"]')!.dataset.drift = String(
+      driftStep(player.drift),
+    );
     const driving =
       document.body.dataset.input === 'touch' &&
       mounted &&

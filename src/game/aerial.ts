@@ -20,10 +20,18 @@ export interface AerialState {
   yawVelocity: number;
   /** The craft does the stunt by itself, because the rider has pushed no direction yet. */
   auto: boolean;
+  /** Where the flip and the spin come to rest, in whole turns. */
+  flipTo: number;
+  spinTo: number;
+  /** Directions that count as pushed already: -1, 0 or 1. */
+  leaned: number;
+  steered: number;
   /** Seconds the rider leaned forward on the water before this jump, without letting up since. */
   pressed: number;
-  /** A low hop, which only has room for spins. */
-  low: boolean;
+  /** Seconds that a whip takes, the swing out and back that fits a low hop. 0 for whole turns. */
+  whip: number;
+  /** How far the whip is, in seconds. */
+  swung: number;
   /** This press has had its stunt. The next one takes a new press. */
   spent: boolean;
   /** How long the button has been down on the water. The rider crouches. */
@@ -47,7 +55,12 @@ export function createAerialState(): AerialState {
     pitchVelocity: 0,
     yawVelocity: 0,
     auto: false,
-    low: false,
+    flipTo: 0,
+    spinTo: 0,
+    leaned: 0,
+    steered: 0,
+    whip: 0,
+    swung: 0,
     pressed: 0,
     spent: false,
     charge: 0,
@@ -71,18 +84,26 @@ export function stuntBoost(turns: number, tilt: number, heading: number): number
 const wrap = (v: number) => Math.atan2(Math.sin(v), Math.cos(v));
 const TAU = Math.PI * 2;
 export const STUNT_MESSAGE_SECONDS = 2;
-/** Seconds of flight that a quick spin takes. With less than this left, the button does nothing. */
+/** Seconds of flight that the smallest stunt takes. With less than this left, the button does nothing. */
 export const STUNT_ROOM = 0.48;
-/** A flip needs this long above `FLIP_HEIGHT`, because the bow reaches far down halfway through. */
-const FLIP_ROOM = 0.5;
+/** Halfway through a flip the bow reaches this far down, in meters. */
 const FLIP_HEIGHT = 1.4;
 /** A press this long before takeoff, in seconds, still counts for the jump. */
 const EARLY = 0.6;
+/** With less flight than this, in seconds, a direction gives a whip as well. */
+const DARING = 0.72;
 /** A moment to push a direction along with the button before the craft picks a backflip. */
-const CHOICE = 0.07;
-/** The slowest and the fastest that the craft turns by itself, in radians per second. */
+const CHOICE = 0.08;
+/** How fast a craft turns, in radians per second: at ease, held by the rider, and at the very most. */
 const EASY_TURN = 7,
-  QUICK_TURN = 20;
+  HELD_TURN = 8.5,
+  QUICK_TURN = 9.5;
+/** How fast a turn can be stopped to go the other way, in radians per second squared. */
+const BRAKE = 40;
+/** And how fast it builds up. */
+const GAIN = 50;
+/** Flipping and spinning at once, each goes this much slower. */
+const SHARED = 0.75;
 /** Seconds until a craft this far above the water comes down, if the water stays where it is. */
 export const airLeft = (vy: number, clearance: number) =>
   (vy + Math.sqrt(vy * vy + 19.62 * Math.max(0, clearance - 0.5))) / 9.81;
@@ -106,39 +127,25 @@ export function flightTime(r: Racer, t: number, surface: WaterProfile, height = 
 export function cancelTrickSetup(r: Racer): void {
   Object.assign(r.air, { charge: 0, buffer: 0 });
 }
-/** Input accelerates rotation, with bounded torque that carries the spin through counter-input. */
-function steered(velocity: number, input: number, dt: number): number {
-  const acceleration = 22 * Math.abs(input) * dt;
-  return velocity + clamp(input * 6.8 - velocity, -acceleration, acceleration);
-}
-/**
- * Without input the craft finishes the turn it is in, as fast as the time left asks for. Close to
- * upright it settles. When there is no time for the rest, the spin fades where it is.
- */
-function released(
-  velocity: number,
-  left: number,
-  time: number,
-  dt: number,
-  quickest = QUICK_TURN,
-): number {
-  if (Math.abs(left) < 0.44) return velocity + (left * 90 - velocity * 20) * dt;
-  const needed = Math.abs(left) / Math.max(0.05, time - 0.06);
-  if (needed > quickest && quickest === QUICK_TURN) return velocity * Math.exp(-dt * 8);
-  const rate = Math.min(clamp(needed, EASY_TURN, quickest), 4 + Math.abs(left) * 14);
-  return velocity + clamp(Math.sign(left) * rate - velocity, -220 * dt, 220 * dt);
-}
-/** What is left of the turn that is under way, or the way back to upright when it has hardly begun. */
-function restOfTurn(rotation: number, velocity: number): number {
-  const off = wrap(rotation);
-  if (Math.abs(off) < 0.44) return -off;
-  const way = Math.sign(Math.abs(velocity) > 0.5 ? velocity : rotation);
-  return way > 0 ? TAU - (((rotation % TAU) + TAU) % TAU) : -(((rotation % TAU) + TAU) % TAU);
+/** Let go within this angle of upright and the craft levels out: ahead of it, or back to it. */
+const LEVEL_AHEAD = 1.9,
+  LEVEL_BACK = 1.6;
+/** Let go too far from upright, it only coasts on this slowly. */
+const COAST = 3.5;
+/** Turns toward a whole turn: builds up speed, brakes before it reverses, and eases out at the end. */
+function toward(velocity: number, left: number, rate: number, dt: number): number {
+  const target = clamp(left * 14, -rate, rate),
+    braking = velocity * left < 0,
+    step = (braking ? BRAKE : Math.abs(target) < Math.abs(velocity) ? 160 : GAIN) * dt;
+  return velocity + clamp(target - velocity, -step, step);
 }
 /**
  * One press is one stunt, in the next jump with room for it. It does not matter whether the button
- * goes down before takeoff or in the air, or when it is let go. Without a direction the craft does a
- * backflip, or a quick spin in a low hop, and levels out by itself. Any direction hands the rotation to the rider until the landing.
+ * goes down before takeoff or in the air, or when it is let go.
+ *
+ * A direction is the rider's own: the craft turns for as long as it is held, and nothing stops it
+ * from going round too far. Letting go near upright levels it out. Without a direction it does one
+ * backflip by itself, for half the boost. A hop too low for a turn gets a whip, a swing out and back.
  */
 export function stepAerial(
   r: Racer,
@@ -153,6 +160,11 @@ export function stepAerial(
   air.messageTime = Math.max(0, air.messageTime - dt);
   air.buffer = Math.max(0, air.buffer - dt);
   if (!request) air.spent = false;
+  // Normalize diagonal input so a stick and digital keys share the same rotation budget.
+  const magnitude = Math.max(1, Math.hypot(input.lean, input.steer)),
+    lean = Math.abs(input.lean / magnitude) > 0.3 ? Math.sign(input.lean) : 0,
+    steer = Math.abs(input.steer / magnitude) > 0.3 ? Math.sign(input.steer) : 0;
+  let begins = false;
   if (r.recovery.phase !== 'riding' || r.finished) cancelTrickSetup(r);
   else if (!air.armed) {
     const wanted = request && !air.spent;
@@ -167,39 +179,72 @@ export function stepAerial(
       timeLeft(0.5) > STUNT_ROOM
     ) {
       cancelTrickSetup(r);
-      const low = timeLeft(FLIP_HEIGHT) <= FLIP_ROOM;
-      Object.assign(air, { armed: true, auto: true, low, spent: true, buffer: CHOICE });
+      Object.assign(air, { armed: true, auto: true, spent: true, buffer: CHOICE });
+      Object.assign(air, { flipTo: 0, spinTo: 0, whip: 0, swung: 0, leaned: lean, steered: steer });
     }
   }
-  if (!air.armed || r.wet > 0 || r.onRamp || r.recovery.phase !== 'riding') return;
-  // Normalize diagonal input so a stick and digital keys share the same rotation budget.
-  const magnitude = Math.max(1, Math.hypot(input.lean, input.steer)),
-    lean = air.low ? 0 : input.lean / magnitude,
-    steer = input.steer / magnitude,
-    pitch = air.pitch + r.pitch;
-  // The first moment leaves out steering that is only left over from the takeoff.
-  if (air.buffer > 0) return;
-  if (Math.abs(lean) > 0.12 || Math.abs(steer) > 0.12) air.auto = false;
-  air.pitchVelocity =
-    Math.abs(lean) > 0.12
-      ? steered(air.pitchVelocity, lean, dt)
-      : released(
-          air.pitchVelocity,
-          air.auto && !air.low ? TAU - pitch : restOfTurn(pitch, air.pitchVelocity),
-          timeLeft(FLIP_HEIGHT),
-          dt,
-        );
-  air.yawVelocity =
-    Math.abs(steer) > 0.12
-      ? steered(air.yawVelocity, steer, dt)
-      : released(
-          air.yawVelocity,
-          air.auto && air.low ? TAU - air.yaw : restOfTurn(air.yaw, air.yawVelocity),
-          timeLeft(0.5),
-          dt,
-          // A wave can come up early. The quick spin hurries instead of giving up.
-          air.auto && air.low ? 26 : undefined,
-        );
+  if (!air.armed || r.wet > 0 || r.onRamp || r.recovery.phase !== 'riding' || dt === 0) return;
+  if (air.buffer > 0) {
+    if (air.buffer > dt) return;
+    air.buffer = 0;
+    begins = true;
+  }
+  const pitch = air.pitch + r.pitch,
+    water = timeLeft(0.5),
+    // The bow is clear of the water for the last part of a flip.
+    time = { flip: Math.min(water, timeLeft(FLIP_HEIGHT) + 0.25), spin: water },
+    // One turn at top speed, the time to build that up, and a moment to level out.
+    fits = (kind: 'flip' | 'spin') =>
+      TAU / QUICK_TURN + QUICK_TURN / (2 * GAIN) + (kind === 'flip' ? 0.12 : 0.08) < time[kind];
+  if (begins) {
+    // A direction held since before the jump picks the stunt, and so does one pushed right after.
+    if (lean !== air.leaned || steer !== air.steered) air.auto = !lean && !steer;
+    const flip = lean || (steer ? 0 : 1);
+    // The craft only begins what it can finish. A rider may cut it finer.
+    const own = !air.auto && water > DARING;
+    if (flip && (own || fits('flip'))) air.flipTo = flip * TAU;
+    if (steer && (own || fits('spin'))) air.spinTo = steer * TAU;
+    if (!air.flipTo && !air.spinTo) {
+      if (fits('spin')) air.spinTo = (steer || 1) * TAU;
+      else air.whip = clamp(water - 0.08, 0.3, 0.75);
+    }
+    air.leaned = lean;
+    air.steered = steer;
+  }
+  if (air.whip) {
+    // When a wave comes up early, the craft swings back sooner.
+    const hurry = clamp((air.whip - air.swung) / Math.max(0.05, water - 0.05), 1, 2);
+    air.swung = Math.min(air.whip, air.swung + dt * hurry);
+    // Out and back, slow at both ends. Low over the water there is no room for the bow to go down.
+    const phase = (Math.PI * air.swung) / air.whip,
+      swing = Math.min(0.95, air.whip * 1.6) * (air.steered || 1);
+    air.yaw = swing * Math.sin(phase) ** 2;
+    air.yawVelocity = (swing * Math.PI * Math.sin(2 * phase)) / air.whip;
+    return;
+  }
+  if ((lean && lean !== air.leaned) || (steer && steer !== air.steered)) air.auto = false;
+  // A direction held since before the jump is one turn, unless the button stays down with it.
+  if (air.auto && request && Math.max(lean * pitch, steer * air.yaw) > Math.PI) air.auto = false;
+  air.leaned = lean;
+  air.steered = steer;
+  const turn = (way: number, position: number, velocity: number, kind: 'flip' | 'spin') => {
+    if (air.auto) {
+      const left = (kind === 'flip' ? air.flipTo : air.spinTo) - position;
+      const needed = Math.abs(left) / Math.max(0.05, time[kind] - 0.12);
+      return toward(velocity, left, clamp(needed, EASY_TURN, QUICK_TURN), dt);
+    }
+    // Flipping and spinning at once, each goes a little slower.
+    if (way) return toward(velocity, way * TAU, HELD_TURN * (lean && steer ? SHARED : 1), dt);
+    const past = ((position % TAU) + TAU) % TAU,
+      forward = Math.abs(velocity) > 0.5 ? velocity > 0 : past > Math.PI,
+      ahead = forward ? TAU - past : past;
+    if (ahead < LEVEL_AHEAD) return toward(velocity, forward ? ahead : -ahead, HELD_TURN, dt);
+    if (TAU - ahead < LEVEL_BACK)
+      return toward(velocity, (forward ? -1 : 1) * (TAU - ahead), HELD_TURN, dt);
+    return toward(velocity, forward ? TAU : -TAU, COAST, dt);
+  };
+  air.pitchVelocity = turn(lean, pitch, air.pitchVelocity, 'flip');
+  air.yawVelocity = turn(steer, air.yaw, air.yawVelocity, 'spin');
   air.pitch += air.pitchVelocity * dt;
   air.yaw += air.yawVelocity * dt;
 }
@@ -226,8 +271,8 @@ export function landAerial(
   // The visible landing orientation becomes the physical hull orientation, even for
   // unfinished tricks. Preserve world momentum so an angled spin skids into its new heading.
   r.pitch = wrap(r.pitch + air.pitch);
-  // A quick spin cut short by a wave is not the rider's doing, so it leaves the heading alone.
-  if (!air.auto || !air.low) r.yaw = wrap(r.yaw + air.yaw);
+  // What a wave cuts short in a stunt the craft did by itself leaves the heading alone.
+  if (!air.auto && !air.whip) r.yaw = wrap(r.yaw + air.yaw);
   const fx = Math.sin(r.yaw),
     fz = Math.cos(r.yaw);
   const pitchError = wrap(r.pitch - Math.atan(surface.slopeX * fx + surface.slopeZ * fz));
@@ -272,9 +317,11 @@ export function landAerial(
       ].filter(Boolean);
       air.message = labels.length
         ? `${labels.join(' + ')} LANDED`
-        : rotation > Math.PI
-          ? 'STUNT LANDED'
-          : '';
+        : air.whip && air.swung > air.whip * 0.6
+          ? 'WHIP LANDED'
+          : rotation > Math.PI
+            ? 'STUNT LANDED'
+            : '';
       air.messageTime = air.message ? STUNT_MESSAGE_SECONDS : 0;
       if (air.message) air.landings++;
     }

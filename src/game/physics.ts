@@ -8,6 +8,7 @@ import { hullPoints, polygonContact } from './hull-contact';
 import { deflect, spin } from './deflection';
 import { TOW_RELIEF, towFrom } from './slipstream';
 import { GLIDE_RELIEF, stepGlide } from './glide';
+import { stepDrift } from './drift';
 import { laneFor, lanePoint } from './rival-lanes';
 import { aiStunt } from './ai-stunts';
 import { steerInAir } from './air-control';
@@ -48,6 +49,8 @@ export interface Racer {
   /** Speed gained by riding clean and straight at full throttle, from 0 to 1. */
   glide: number;
   launched: boolean;
+  /** Seconds of slide built up for a drift boost. The sign is the way it turns. */
+  drift: number;
   /** Seconds left of a shield that takes the next hit. */
   shield: number;
   name: string;
@@ -105,6 +108,7 @@ export function createRacer(track: Track, id: number, gridSlot = id): Racer {
     tow: 0,
     glide: 0,
     launched: false,
+    drift: 0,
     shield: 0,
     name: ['YOU', 'NOVA', 'ECHO', 'FLUX', 'ONYX', 'SOL'][id],
     color: ['#86fadd', '#ff5b82', '#ffbc57', '#b890ff', '#8dbdf5', '#ffffff'][id],
@@ -317,6 +321,7 @@ export function stepRacer(
   const flow = currentAt(r.x, r.z, track.currents),
     forward = (r.vx - flow.x) * fx + (r.vz - flow.z) * fz,
     lateral = (r.vx - flow.x) * rx + (r.vz - flow.z) * rz;
+  stepDrift(r, input, speed, lateral, dt);
   // Keep the jet pulling through the midrange. Taper both forces so the
   // full-throttle equilibrium stays at 26.5 m/s, independent of contact.
   const response = 1 - 0.42 * clamp((Math.abs(forward) - 10) / 14, 0, 1);
@@ -340,6 +345,15 @@ export function stepRacer(
     grip;
   r.vx += (fx * (thrust - drag) - rx * sideDrag) * dt;
   r.vz += (fz * (thrust - drag) - rz * sideDrag) * dt;
+  if (handling.carve > 0) {
+    const way = Math.atan2(r.vx, r.vz),
+      pace = Math.hypot(r.vx, r.vz),
+      // Past a right angle the hull slides backwards, and nothing carves.
+      slide = angle(r.yaw - way),
+      bent = way + slide * Math.max(0, Math.cos(slide)) * handling.carve * grip * dt;
+    r.vx = Math.sin(bent) * pace;
+    r.vz = Math.cos(bent) * pace;
+  }
   if (!r.onRamp && r.wet > 0) {
     const waveDrive = clamp(speed / 6, 0, 1);
     r.vx -= slopeX * 4.5 * r.wet * waveDrive * dt;
@@ -676,6 +690,7 @@ export function recoverRacer(r: Racer, track: Track, time: number, gridSlot = r.
   r.vy = 0;
   r.tow = 0;
   r.glide = 0;
+  r.drift = 0;
   r.pitch = 0;
   r.roll = 0;
   r.pitchVelocity = 0;

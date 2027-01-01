@@ -9,6 +9,8 @@ export interface HandlingForces {
   pitchAcceleration: number;
   steering: number;
   braking: number;
+  /** How quickly a drift bends the course toward the bow, without costing speed. */
+  carve: number;
   lateralGrip: number;
 }
 
@@ -70,8 +72,9 @@ export function calculateHandling(
     airLift,
     airDrag: Math.max(0, airLift) * 0.035,
     pitchAcceleration,
-    steering: (1 - brake * 0.2 + drift * 0.95) * (1 - waterTrim * 0.4),
-    braking: 1.8 - drift * 1.55,
+    steering: (1 - brake * 0.2 + drift * 0.5) * (1 - waterTrim * 0.4),
+    braking: 1.8 - drift * 1.7,
+    carve: drift * 2.1,
     lateralGrip: (1 - drift * 0.86) * (1 - waterTrim * 0.2),
   };
 }

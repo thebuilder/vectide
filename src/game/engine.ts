@@ -17,7 +17,8 @@ import { Passersby } from './passersby';
 import { NEUTRAL, type Member } from '../multiplayer/protocol';
 import { fieldColor } from './colors';
 import { cancelTrickSetup, flightTime, STUNT_ROOM } from './aerial';
-import { StuntStick, TakeoffHold } from './stunt-stick';
+import { StuntStick } from './stunt-stick';
+import { driftStep } from './drift';
 import * as T from 'three';
 import { ScanIntro } from './intro';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -104,6 +105,7 @@ export class Engine {
   private shields = new Shields();
   /** The lap to ride against in a time trial. Set it before `start`. */
   ghost?: Ghost;
+  ghostColor?: string;
   recorder?: GhostRecorder;
   private ghostCraft?: GhostCraft;
   private gap = { seconds: 0, until: 0 };
@@ -817,7 +819,7 @@ export class Engine {
     if (mode === 'trial') {
       this.recorder = new GhostRecorder();
       if (this.ghost) {
-        this.ghostCraft = new GhostCraft(this.ghost, this.track);
+        this.ghostCraft = new GhostCraft(this.ghost, this.track, this.ghostColor);
         this.scene.add(this.ghostCraft.object);
       }
     }
@@ -956,11 +958,6 @@ export class Engine {
   }
   readonly touchInput: Input = { throttle: 0, brake: 0, steer: 0, lean: 0 };
   readonly stuntStick = new StuntStick();
-  private takeoffSteer = new TakeoffHold();
-  private takeoffLean = new TakeoffHold();
-  /** The stunt button went down after the craft left the water. */
-  private stuntInAir = false;
-  private stuntDown = false;
   /** Full throttle held through the takeoff is not a frontflip. A new press in the air is. */
   private aheadAgain = false;
   /** In the air, with room for a flip and the button not down yet. */
@@ -990,7 +987,6 @@ export class Engine {
       touch?.steer ?? 0,
       touch?.lean ?? 0,
       !!touch && this.player.air.armed,
-      this.stuntInAir,
     );
     const key = (...codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0),
       ahead = key('KeyW', 'ArrowUp'),
@@ -1003,30 +999,31 @@ export class Engine {
     const axis = pad?.axes[0] ?? 0;
     const trick = !!touch?.trick || !!key('KeyE') || !!pad?.buttons[5]?.pressed,
       { armed } = this.player.air;
-    if (!armed && (!trick || !this.stuntDown)) this.stuntInAir = this.player.body.airtime > 0.05;
-    this.stuntDown = trick;
     this.aheadAgain = armed && (this.aheadAgain || !ahead);
-    const keySteer = this.takeoffSteer.read(
-      key('KeyA', 'ArrowLeft') - key('KeyD', 'ArrowRight') - (Math.abs(axis) > 0.12 ? axis : 0),
-      armed,
-      this.stuntInAir,
-    );
-    const keyLean = this.takeoffLean.read(
+    const keySteer =
+      key('KeyA', 'ArrowLeft') - key('KeyD', 'ArrowRight') - (Math.abs(axis) > 0.12 ? axis : 0);
+    const keyLean =
       Math.max(key('ShiftLeft', 'ShiftRight'), auto || armed ? back : 0) -
-        Math.max(key('KeyC'), auto || (armed && this.aheadAgain) ? ahead : 0) +
-        (pad?.axes[1] ?? 0),
-      armed,
-      this.stuntInAir,
-    );
-    return {
-      throttle: Math.max(Number(autoThrottle), auto ? 0 : ahead, pad?.buttons[7]?.value ?? 0),
-      steer: clamp(stick.steer + keySteer, -1, 1),
-      brake: Math.max(
+      Math.max(key('KeyC'), auto || (armed && this.aheadAgain) ? ahead : 0) +
+      (pad?.axes[1] ?? 0);
+    const steer = clamp(stick.steer + keySteer, -1, 1),
+      brake = Math.max(
         touch?.brake ?? 0,
         key('Space'),
         auto ? 0 : back,
         pad?.buttons[6]?.value ?? 0,
       ),
+      // An automatic throttle lets go for the brake, but pushes on through a drift.
+      drifting =
+        (!!touch || auto) && this.state !== 'countdown' && brake > 0.7 && Math.abs(steer) > 0.35;
+    return {
+      throttle: Math.max(
+        Number(autoThrottle || drifting),
+        auto ? 0 : ahead,
+        pad?.buttons[7]?.value ?? 0,
+      ),
+      steer,
+      brake,
       lean: clamp(stick.lean + keyLean, -1, 1),
       use: this.itemRequested || !!touch?.use || !!key('KeyQ') || !!pad?.buttons[4]?.pressed,
       trick: Number(trick),
@@ -1225,6 +1222,7 @@ export class Engine {
   }
   private turning = false;
   private kick = new T.Vector3();
+  private charge = 0;
   /** Screen and sound responses to what just happened to the local rider. */
   private feedback(p: Racer, dt: number) {
     const live = this.state === 'racing' || this.state === 'freeride';
@@ -1233,6 +1231,12 @@ export class Engine {
     if (live && p.air.landings > this.landings && p.boost > 0) this.audio.stunt(p.boost);
     if (live && p.launched && !this.launched) this.audio.stunt(p.boost);
     this.launched = p.launched;
+    // Each step of a drift rings a little higher, and letting go sounds like any other boost.
+    const charge = driftStep(p.drift);
+    if (live && charge > this.charge) this.audio.tone(430 + charge * 150, 0.1);
+    if (live && this.charge && !p.drift && p.boost > 0 && p.recovery.phase === 'riding')
+      this.audio.stunt(p.boost);
+    this.charge = charge;
     this.airStream.update(p, live && !p.finished && !reduced ? p.tow : 0, step);
     // Water landings grade their own impact. Any other jolt is the hull meeting something solid.
     this.knockClock -= step;

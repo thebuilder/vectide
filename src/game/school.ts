@@ -1,3 +1,4 @@
+import { DRIFT_STEPS, driftStep } from './drift';
 import { aiInput, clamp, type Input, type Racer } from './physics';
 import { nearestPoint, type Gate, type Track } from './tracks';
 
@@ -88,6 +89,8 @@ export type Cue =
   | 'flip-lean'
   | 'flip-level'
   | 'flip-again'
+  | 'drift-hold'
+  | 'drift-release'
   | 'dive'
   | 'dive-hold'
   | 'dive-release'
@@ -174,18 +177,22 @@ export class School {
       this.pace = 1;
       return;
     }
-    const speed = Math.hypot(r.vx, r.vz);
     switch (this.lesson) {
       case 'steer':
         this.progress = r.passed / 3;
         if (r.passed >= 3) this.pass();
         break;
-      case 'drift':
-        if (input.brake > 0.4 && Math.abs(input.steer) > 0.35 && speed > 8 && r.wet > 0)
-          this.clock += dt;
-        this.progress = this.clock / 0.8;
-        if (this.clock >= 0.8) this.pass();
+      case 'drift': {
+        // Slide until the first color shows, then let go for the boost.
+        const charged = driftStep(r.drift) > 0;
+        if (this.held && !r.drift && r.boost > 0) this.pass();
+        this.held = charged;
+        if (this.praised) break;
+        this.cue = charged ? 'drift-release' : r.drift ? 'drift-hold' : 'drift';
+        this.progress = charged ? 0.95 : Math.abs(r.drift) / DRIFT_STEPS[0].slide;
+        if (charged) this.pace = 0.5;
         break;
+      }
       case 'jump':
       case 'flip':
         this.ramp(r, input);

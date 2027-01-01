@@ -13,7 +13,7 @@ Open the local address printed by Vite. Enable hardware acceleration in your bro
 
 The logo comes in as outlines, then a tide rises in the letters and settles, and the cuts through the V calm from waves to straight lines. With reduced motion it is simply there. The title waits for any key, tap or gamepad button. Browsers only allow sound after a press, so music starts there. Mute with the sound button on the main menu or the speaker button elsewhere, and the game stays muted next time. Pick a course, how hard the rivals ride, pickups, and your craft color on the setup screen. Color and rivals are remembered, and an online room starts with the same color if nobody there uses it.
 
-A keyboard rider can switch on AUTO THROTTLE on the setup screen, under CONTROLS or with T while riding: W and S then lean and Space brakes. On phones the throttle is automatic. Slide the stick left and right to steer, up and down to lean. During a stunt the stick either flips or spins, whichever way it is pushed the most, so a crooked thumb does not do both. Hold BRAKE to slow down. Tap STUNT around a jump and the craft flips by itself; push the stick to flip or spin it yourself. The button lights up white in a jump with room for a stunt. RESET appears in amber after a missed gate or when you are stuck, and says which. The pause menu has separate volumes for sounds and music.
+A keyboard rider can switch on AUTO THROTTLE on the setup screen, under CONTROLS or with T while riding: W and S then lean and Space brakes. On phones the throttle is automatic. Slide the stick left and right to steer, up and down to lean. During a stunt the stick either flips or spins, whichever way it is pushed the most, so a crooked thumb does not do both. Hold BRAKE to slow down. Tap STUNT around a jump and the craft flips by itself; push the stick to choose the flip or spin, and hold it for more turns. The button lights up white in a jump with room for a stunt. RESET appears in amber after a missed gate or when you are stuck, and says which. The pause menu has separate volumes for sounds and music.
 
 ```sh
 pnpm check
@@ -91,23 +91,26 @@ game changes, but keep `ROOM_PREFIX` unchanged. Updated guests also check the le
 version-12 address to report its mismatch. A guest still running version 12 must
 reload first; its old lookup cannot discover newer hosts.
 
-Deploy over HTTPS. No application backend is required for default signaling.
-Networks that cannot establish direct WebRTC connections need a working TURN
-relay. Configure these optional Vite environment variables before building:
+Deploy over HTTPS. Most players reach each other directly. On mobile data, or on Wi-Fi that
+blocks traffic between devices, they need a relay. `api/ice.ts` is a Vercel function that asks
+Cloudflare Realtime TURN for credentials that last six hours, and the game fetches them when a
+room opens. Set `CLOUDFLARE_TURN_KEY_ID` and `CLOUDFLARE_TURN_API_TOKEN` in the Vercel project.
+These two are secret, so never give them a `VITE_` name. Open `/api/ice` on the site to check:
+`"relay": true` means the relay works. Without the keys, or when Cloudflare does not answer, the
+game still tries a direct connection.
 
-| Variable               | Purpose                                                                                       |
-| ---------------------- | --------------------------------------------------------------------------------------------- |
-| `VITE_PEER_HOST`       | Custom PeerServer hostname, without a URL scheme                                              |
-| `VITE_PEER_PORT`       | Custom signaling port, default `443`                                                          |
-| `VITE_PEER_PATH`       | Custom signaling path, default `/`                                                            |
-| `VITE_PEER_SECURE`     | Set to `false` only for local HTTP signaling                                                  |
-| `VITE_ICE_SERVERS_URL` | Endpoint returning `{ "iceServers": [...] }` with STUN servers and temporary TURN credentials |
+To use other services, set these public variables before building:
 
-The ICE endpoint must allow the game's origin and return the browser's standard
-`RTCIceServer` entries, including `urls` and, for TURN, temporary `username` and
-`credential`. It replaces the default ICE list. All `VITE_*` values are public;
-keep permanent relay secrets on the endpoint's server. Configure and verify your
-relay before relying on multiplayer across restrictive networks.
+| Variable               | Purpose                                                                                                           |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `VITE_PEER_HOST`       | Custom PeerServer hostname, without a URL scheme                                                                  |
+| `VITE_PEER_PORT`       | Custom signaling port, default `443`                                                                              |
+| `VITE_PEER_PATH`       | Custom signaling path, default `/`                                                                                |
+| `VITE_PEER_SECURE`     | Set to `false` only for local HTTP signaling                                                                      |
+| `VITE_ICE_SERVERS_URL` | Endpoint returning `{ "iceServers": [...] }` with STUN servers and temporary TURN credentials. Default `/api/ice` |
+
+Another ICE endpoint must allow the game's origin and return the browser's standard
+`RTCIceServer` entries, including `urls` and, for TURN, temporary `username` and `credential`.
 
 Unit tests cover delayed and quantized snapshots, input replay, room authority, timeouts and a
 twelve-racer race. The browser suite takes two real pages through a room, a race and back, on a
@@ -152,15 +155,17 @@ Every gate buoy, and the finish arch across its two buoys, floats with its own w
 
 ## Riding school
 
-LEARN TO RIDE on the main menu teaches eight moves on a calm oval: steering, drifting, jumping, a backflip, diving, slipstream, pickups and the start boost. Time slows while a new step is read, and again at the moment a move has to happen. A step repeats until it works, and each one can be skipped. The steps are in `src/game/school.ts` and their wording for keyboard, touch and gamepad is in `src/school-hud.ts`.
+LEARN TO RIDE on the main menu teaches eight moves on a calm oval: steering, a drift boost, jumping, a backflip, diving, slipstream, pickups and the start boost. Time slows while a new step is read, and again at the moment a move has to happen. A step repeats until it works, and each one can be skipped. The steps are in `src/game/school.ts` and their wording for keyboard, touch and gamepad is in `src/school-hud.ts`.
 
 ## Cup
 
 A cup is one race on each course with the same rivals. Places pay 10, 8, 6, 4, 2 and 1 points, and a tie goes to whoever finished higher in the last race. Leaving partway through ends the cup.
 
-## Time trial ghost
+## Time trial ghosts
 
-Your fastest clean lap on each course is stored in the browser, ten poses a second, and rides along as an outline of light the next time. It touches nothing and fades when it overlaps your craft. The gap to it appears under the timer at every gate. A reset during the run means it is not saved.
+Every course has three set ghosts to chase: Easy, Fast and Expert, each with its own color. The setup screen picks the next one you have not beaten, or any other you choose. Your fastest clean lap is the fourth: it is stored in the browser, ten poses a second. A ghost is an outline of light that touches nothing and fades when it overlaps your craft. The gap to it appears under the timer at every gate. A reset during the run means it is not saved.
+
+The set ghosts are real laps with the same physics as yours. `pnpm ghosts` rides them again, or `pnpm ghosts storm` for one course, and writes them to `public/ghosts`. Simulated riders try 96 different ways to take a lap: when to slide, how late to flip, which lane. The fastest becomes Expert, and the laps nearest to 5 and 12 percent slower become Fast and Easy. Run it after any change that gives a course a new `records` version in `src/game/course-style.ts`, or the tests fail. The choice of ghost is in `src/ghosts.ts`.
 
 ## Courses
 
@@ -217,7 +222,9 @@ The world, riders, and jet skis are procedural geometry. Static scenery is batch
 
 The rider has articulated knees and elbows, a numbered racing vest, a striped full-face helmet with a tinted visor, gloves, and boots. Suit panels are batched per joint so they move with the limbs. Hull acceleration and landing impacts drive leg compression; steering moves the hips and torso into the turn. Shift explicitly shifts the hips back and leans the torso rearward while keeping limb contacts attached. The torso counteracts hull pitch to keep the stance upright. Contact constraints keep the torso within limb reach before two-bone inverse kinematics places each joint. Stable bone frames prevent shin guards from twisting when a leg crosses vertical. Hands follow the steering grips. The boots pivot on the balls of the feet, lifting the heels under compression. The shin tracks the moving ankle. Deep wet carves extend the inside foot toward the water, while rider loading changes hull balance. Hard landings can bury the hull before buoyancy recovers it.
 
-Press E or gamepad RB for a stunt. One press is one stunt, and it does not matter whether the button goes down up to 0.6 seconds before takeoff or in the air, or when it is let go. The game looks ahead along the waves to see how long the flight lasts. With half a second or more well above the water, the craft does a backflip timed to that flight and levels out. A lower hop only has room for a quick flat spin, and with less than 0.48 seconds left the button does nothing. Push a direction and the rotation is yours until the landing: W/S, Shift/C or vertical stick movement flips, A/D or horizontal stick movement spins. Holds build angular velocity and can continue through multiple turns. Let go and the craft finishes the turn it is in if there is time; the opposite direction brakes and then reverses rotation. Without a stunt loaded, steering bends the flight path by up to 0.3 radians per second, about a quarter of what water allows, and leaning forward brings the craft down sooner. Hops shorter than 0.2 seconds are left alone, and rivals only use a fifth of it. W stays throttle in the air until you press it anew. Steering or leaning held through the takeoff is not a command until you let up. If the tail brushes a crest right after takeoff, the press still counts. Holding visibly crouches the rider. Landing is judged by hull attitude relative to the water or ramp and the impact speed, rather than a stunt completion cutoff. An imperfect upright flip loses some speed; an unfinished spin keeps its actual heading and world momentum, so it skids into the new direction. The rotated hull supplies the contact samples during a stunt. Inverted or steep, hard entries throw the rider off; the rider falls, swims back beside the craft, and climbs aboard. A completed flip or full 360 spin starts an engine boost of 1.6x power: 0.6 seconds for one turn, 1.5 for two, up to 2.4. A stunt the craft did by itself pays half. Tilt at touchdown and a heading away from the direction of travel shorten it, and a half spin earns nothing. If a pickup boost of equal or greater power is running, half the stunt time is added to it. On Normal and Expert, rivals backflip off some ramps. Checkpoints cannot advance while detached. Ordinary jumps remain forgiving. A forward-lean entry briefly pierces the water with less impact damping; drag slows the submerged craft and full buoyancy returns it to the surface. Flat-water leaning cannot sustain a dive.
+Press E or gamepad RB for a stunt. The press counts up to 0.6 seconds before takeoff or in the air, and it does not matter when it is let go. Without a direction the craft does one backflip by itself, and only when the flight is long enough for it. The game looks ahead along the waves to know that. With a direction the stunt is yours: W/S, Shift/C or vertical stick movement flips, A/D or horizontal stick movement spins, and the craft keeps turning at 8.5 radians per second for as long as you hold it. Let go within about 100 degrees of upright and it levels out. Let go earlier or later and it drifts on slowly, so you have to push again. Nobody stops you from starting a turn that there is no time to finish, or from holding on too long: then you land on your head. A direction held since before the jump picks the stunt, for one turn, or for more while the button stays down. With less than 0.72 seconds of flight a direction gives a whip, a swing out and back, without a boost. With less than 0.48 seconds left the button does nothing. Without a stunt loaded, steering bends the flight path by up to 0.3 radians per second, about a quarter of what water allows, and leaning forward brings the craft down sooner. Hops shorter than 0.2 seconds are left alone, and rivals only use a fifth of it. W stays throttle in the air until you press it anew. If the tail brushes a crest right after takeoff, the press still counts. Holding visibly crouches the rider. Landing is judged by hull attitude relative to the water or ramp and the impact speed, rather than a stunt completion cutoff. An imperfect upright flip loses some speed; an unfinished spin keeps its actual heading and world momentum, so it skids into the new direction. The rotated hull supplies the contact samples during a stunt. Inverted or steep, hard entries throw the rider off; the rider falls, swims back beside the craft, and climbs aboard. A completed flip or full 360 spin starts an engine boost of 1.6x power: 0.6 seconds for one turn, 1.5 for two, up to 2.4. A stunt the craft did by itself pays half. Tilt at touchdown and a heading away from the direction of travel shorten it, and a half spin earns nothing. If a pickup boost of equal or greater power is running, half the stunt time is added to it. On Normal and Expert, rivals backflip off some ramps. Checkpoints cannot advance while detached. Ordinary jumps remain forgiving. A forward-lean entry briefly pierces the water with less impact damping; drag slows the submerged craft and full buoyancy returns it to the surface. Flat-water leaning cannot sustain a dive.
+
+Holding the brake in a bend slides the stern out. The slide carries its speed through the corner, turns tighter than steering and builds up a boost in three steps: after 0.4, 0.85 and 1.4 seconds the jet and the outer spray turn blue, amber and pink. Letting go of the brake fires 0.4, 0.7 or 1.05 seconds of 1.6x power. Only real sideways speed counts, and changing direction or crashing loses the charge. In a right-angle bend it gains next to nothing, in a hairpin about half a second, and weaving down a straight is slower than riding it. With an automatic throttle the engine keeps running through a slide. `src/game/drift.ts` has the numbers. Rivals do not drift.
 
 Glancing contact with docks, rocks, ramps and other craft turns the bow along the surface, so holding the throttle leads out of a wall instead of into it.
 

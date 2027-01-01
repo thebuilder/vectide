@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { DRIFT_COLORS, driftStep } from './drift';
 import type { Racer } from './physics';
 import { landingStrength } from './rider-load';
 import type { Track } from './tracks';
@@ -107,6 +108,7 @@ export class VoxelSpray {
   private dummy = new T.Object3D();
   private white = new T.Color('#ddfff3');
   private blue = new T.Color('#87dfcf');
+  private charged = DRIFT_COLORS.map((c) => new T.Color(...c));
   activeCount = 0;
 
   constructor(private readonly capacity = 4200) {
@@ -435,7 +437,11 @@ export class VoxelSpray {
         pace * (1.25 + fan * 1.8 + carve * 1.85 + Math.random() * 1.45) * (mist ? 0.6 : 1) +
         impact * (mist ? 3.8 + fan * 2.4 : 3.5 + Math.random() * 6);
     this.velocities[j + 2] = r.vz * carry - fx * lateral - fz * 1.6 * pace;
-    this.object.setColorAt(i, Math.random() > 0.23 ? this.white : this.blue);
+    // A charged drift colors the sheet on the outside of the slide.
+    const charge = driftStep(r.drift);
+    if (charge && side * r.drift < 0 && !isFoam && Math.random() < 0.45 + charge * 0.15)
+      this.object.setColorAt(i, this.charged[charge - 1]);
+    else this.object.setColorAt(i, Math.random() > 0.23 ? this.white : this.blue);
   }
   update(
     dt: number,
@@ -479,7 +485,7 @@ export class VoxelSpray {
           (this.emission.get(r.id) ?? 0) +
           dt *
             640 *
-            (1 + Math.abs(r.steer) * 0.7) *
+            (1 + Math.abs(r.steer) * 0.7 + (r.drift ? 0.6 : 0)) *
             Math.pow(Math.min(speed / 22, 1), 1.6) *
             r.wet *
             (local ? 1 : 0.44);
