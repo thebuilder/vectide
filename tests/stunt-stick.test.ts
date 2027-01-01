@@ -24,13 +24,13 @@ it.each([-30, -15, 15, 30])('a flip pulled %i degrees off straight is only a fli
   stick.read(0, 0, true);
   for (let frame = 0; frame < 240; frame++) {
     // The thumb wanders while it holds, and lets go when the craft is nearly round.
-    const [x, y] = r.air.pitch < 5.2 ? at(off + Math.sin(frame / 9) * 12) : [0, 0];
+    const [x, y] = r.air.pitch < 5.8 ? at(off + Math.sin(frame / 9) * 12) : [0, 0];
     stepAerial(r, { throttle: 1, brake: 0, ...stick.read(x, y, true) }, 4, 1 / 120);
   }
   expect(r.air.yaw).toBe(0);
   landAerial(r, -5);
-  expect(r.air.message).toBe('BACKFLIP LANDED');
-  expect(r.boost).toBeGreaterThan(0.55);
+  expect(r.air.message).toBe('PERFECT BACKFLIP LANDED');
+  expect(r.boost).toBeGreaterThan(0.75);
 });
 
 it('changes from a flip to a spin when the thumb clearly goes there, and stops in the middle', () => {

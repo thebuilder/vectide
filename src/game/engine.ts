@@ -1228,7 +1228,10 @@ export class Engine {
     const live = this.state === 'racing' || this.state === 'freeride';
     const step = this.state === 'paused' ? 0 : dt;
     const reduced = this.reducedMotion.matches;
-    if (live && p.air.landings > this.landings && p.boost > 0) this.audio.stunt(p.boost);
+    if (live && p.air.landings > this.landings) {
+      if (p.boost > 0) this.audio.stunt(p.boost);
+      if (p.air.message.startsWith('PERFECT')) this.audio.tone(1040, 0.22);
+    }
     if (live && p.launched && !this.launched) this.audio.stunt(p.boost);
     this.launched = p.launched;
     // Each step of a drift rings a little higher, and letting go sounds like any other boost.

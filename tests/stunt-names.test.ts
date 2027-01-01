@@ -25,7 +25,9 @@ it.each([
   [350, 340, 'BACKFLIP + 360 SPIN'],
 ] as const)('names a successful %i degree flip and %i degree spin', (pitch, yaw, name) => {
   const r = landing(pitch, yaw);
-  expect(r.air.message).toBe(`${name} LANDED`);
+  // Coming down backwards is a skid, and 20 degrees off is only clean.
+  const grade = yaw % 360 ? '' : 'PERFECT ';
+  expect(r.air.message).toBe(`${grade}${name} LANDED`);
   expect(r.air.messageTime).toBe(2);
   expect(r.air.landings).toBe(1);
   expect(r.recovery.phase).toBe('riding');
@@ -44,7 +46,7 @@ it('keeps a landing label through ordinary wave contact and distinguishes repeat
   landAerial(r, -2);
   expect(r.air.landings).toBe(1);
   expect(r.air.messageTime).toBe(1.5);
-  expect(r.air.message).toBe('360 SPIN LANDED');
+  expect(r.air.message).toBe('PERFECT 360 SPIN LANDED');
   Object.assign(r.air, { armed: true, yaw: Math.PI * 2 });
   landAerial(r, -5);
   expect(r.air.landings).toBe(2);

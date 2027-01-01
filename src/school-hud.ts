@@ -60,9 +60,9 @@ const CUES: Record<Cue, Record<Device, string> & { auto?: string }> = {
     gamepad: `Push the ${k('LEFT STICK')} to turn it yourself, for a longer boost`,
   },
   'flip-level': {
-    keyboard: 'Let go and land',
-    touch: `Let go of the ${k('STICK')} and land`,
-    gamepad: `Let go of the ${k('LEFT STICK')} and land`,
+    keyboard: 'Let go to land level',
+    touch: `Let go of the ${k('STICK')} to land level`,
+    gamepad: `Let go of the ${k('LEFT STICK')} to land level`,
   },
   'flip-again': same('Not quite. Come around and try it again.'),
   dive: same('Same ramp. Push the bow down in the air and hold it into the water.'),

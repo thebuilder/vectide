@@ -37,12 +37,23 @@ it('shadows airborne craft and marks touchdown only for the local rider with a s
     Object.assign(r, { wet: 0, y: waterHeight(r.x, r.z, 2, track) + 3 });
     r.body.airtime = 1;
   }
-  const { uShadowCount, uLanding } = material.uniforms;
+  const { uShadowCount, uLanding, uLandingColor } = material.uniforms;
   updateFlightShadows(material, racers, racers[0], track, 2);
   expect(uShadowCount.value).toBe(2);
   expect(uLanding.value.w).toBe(0);
   racers[0].air.armed = true;
   updateFlightShadows(material, racers, racers[0], track, 2);
   expect(uLanding.value.w).toBe(1);
+  // Green when letting go now lands level, red when it does not.
+  Object.assign(racers[0], { pitch: 0 });
+  const ring = (pitch: number) => {
+    Object.assign(racers[0].air, { auto: false, pitch });
+    updateFlightShadows(material, racers, racers[0], track, 2);
+    return uLandingColor.value;
+  };
+  const level = ring(2 * Math.PI);
+  expect(level.y).toBeGreaterThan(level.x * 2);
+  const inverted = ring(Math.PI);
+  expect(inverted.x).toBeGreaterThan(inverted.y * 2);
   material.dispose();
 });

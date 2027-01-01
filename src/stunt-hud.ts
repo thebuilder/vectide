@@ -57,7 +57,11 @@ export class StuntHud {
       this.reduce = this.reduced.matches;
       this.animation?.cancel();
       this.root.textContent = message;
-      this.root.dataset.kind = wipeout ? 'wipeout' : 'stunt';
+      this.root.dataset.kind = wipeout
+        ? 'wipeout'
+        : message.startsWith('PERFECT')
+          ? 'perfect'
+          : 'stunt';
       if (fresh) this.announcement.textContent = wipeout ? message : air.message;
       this.root.hidden = false;
       const rest = this.reduce ? 'none' : 'translateY(0) scale(1) rotate(-3deg)';

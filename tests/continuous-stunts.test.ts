@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createRacer, stepRacer } from '../src/game/physics';
-import { stepAerial, landAerial } from '../src/game/aerial';
+import { landAerial, landingAhead, stepAerial } from '../src/game/aerial';
 import { TRACKS } from '../src/game/tracks';
 
 const neutral = { throttle: 1, brake: 0, steer: 0, lean: 0, trick: 0 };
@@ -58,54 +58,124 @@ it('never rushes the stunt it does by itself, and lands it level', () => {
       expect(Math.abs(Math.sin(angle / 2)), `${seconds}`).toBeLessThan(0.2);
   }
 });
-it('does one turn the way the rider was already steering or leaning', () => {
-  expect(hop(2.5, { steer: -1 }).r.air.yaw).toBeCloseTo(-2 * Math.PI, 1);
-  expect(hop(2.5, { steer: -1 }).r.air.pitch).toBe(0);
-  expect(hop(2.5, { lean: -1 }).r.air.pitch).toBeCloseTo(-2 * Math.PI, 1);
+it.each([
+  ['the direction first', 0],
+  ['the button first', 0.2],
+])('turns while a direction is held and stops where it is let go: %s', (_, from) => {
+  for (const [lean, steer] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+  ])
+    for (const seconds of [0.35, 0.5, 1.2]) {
+      const r = createRacer(TRACKS[0], 0);
+      Object.assign(r, { pitch: 0, yaw: 0, vx: 0, vz: 20, wet: 0 });
+      r.body.airtime = 0.1;
+      const angle = () => (lean ? r.air.pitch : r.air.yaw) * (lean || steer);
+      let released = 0;
+      // A push the other way first has to turn round the backflip that the craft began.
+      if (from && lean < 0 && seconds < 0.6) continue;
+      for (let t = 0; t < 2.5; t += 1 / 120) {
+        const on = t >= from && t < from + seconds;
+        if (on) released = angle();
+        const input = { ...neutral, lean: on ? lean : 0, steer: on ? steer : 0 };
+        stepAerial(r, { ...input, trick: Number(t < 0.1) }, 2, 1 / 120, () => 2.5 - t);
+      }
+      expect(released).toBeGreaterThan(1.5);
+      // It takes a moment to stop, and nothing brings it round to level.
+      expect(angle() - released).toBeGreaterThan(0.3);
+      expect(angle() - released).toBeLessThan(0.7);
+      expect(Math.abs(Math.sin(angle() / 2))).toBeGreaterThan(0.3);
+    }
 });
 it.each([
-  [0.72, 1],
-  [1.45, 2],
-])('holding for %f s and letting go near upright lands %i turns', (seconds, turns) => {
+  [0.79, 1],
+  [1.53, 2],
+])('holding for %f s and letting go just before level lands %i turns', (seconds, turns) => {
   for (const [lean, steer] of [
     [1, 0],
     [-1, 0],
     [0, 1],
   ]) {
     const r = prepared();
-    // Also when the backflip has begun.
-    hold(r, 0, 0, 0.15);
-    hold(r, lean, steer, lean > 0 ? seconds - 0.1 : seconds);
+    hold(r, lean, steer, seconds);
     hold(r, 0, 0, 0.5);
     expect(r.air.pitch).toBeCloseTo(lean * turns * 2 * Math.PI, 1);
     expect(r.air.yaw).toBeCloseTo(steer * turns * 2 * Math.PI, 1);
   }
 });
-it('leaves the landing to the rider: nothing stops a turn that is held too long', () => {
+it('leaves the landing to the rider: too early or too late throws them off', () => {
   const land = (seconds: number) => {
     const r = prepared();
-    Object.assign(r, { vx: 0, vz: 20, yaw: 0 });
+    Object.assign(r, { vx: 0, vz: 20, yaw: 0, pitch: 0, roll: 0 });
     hold(r, 1, 0, seconds);
+    hold(r, 0, 0, 0.3);
     landAerial(r, -5);
     return r;
   };
-  expect(land(0.8).air.message).toBe('BACKFLIP LANDED');
-  expect(land(1.15).recovery.phase).toBe('falling');
+  expect(land(0.79).air.message).toBe('PERFECT BACKFLIP LANDED');
+  expect(land(0.55).recovery.phase).toBe('falling');
+  expect(land(1.05).recovery.phase).toBe('falling');
 });
-it('coasts on slowly when the rider lets go upside down, and goes back from a short push', () => {
+it.each([0.05, 0.1])('takes a touch of %f s as no direction at all', (seconds) => {
+  for (const input of [{ steer: 1 }, { lean: -1 }]) {
+    const r = prepared();
+    hold(r, input.lean ?? 0, input.steer ?? 0, seconds);
+    hold(r, 0, 0, 2);
+    expect(r.air.pitch).toBeCloseTo(2 * Math.PI, 1);
+    expect(r.air.yaw).toBeCloseTo(0, 1);
+    expect(r.air.auto).toBe(true);
+  }
+});
+it('makes a whip of a touch when the jump is too short for a flip', () => {
+  const r = createRacer(TRACKS[0], 0);
+  Object.assign(r, { pitch: 0, yaw: 0, vx: 0, vz: 20, wet: 0 });
+  r.body.airtime = 0.1;
+  let jump = 0;
+  for (let t = 0; t < 0.8; t += 1 / 120) {
+    const before = r.air.yaw,
+      input = { ...neutral, steer: Number(t < 0.1), trick: Number(t < 0.1) };
+    stepAerial(r, input, 2, 1 / 120, () => 0.8 - t);
+    jump = Math.max(jump, Math.abs(r.air.yaw - before));
+  }
+  expect(jump).toBeLessThan(0.08);
+  expect(Math.abs(r.air.yaw)).toBeLessThan(0.1);
+  landAerial(r, -2);
+  expect(r.air.message).toBe('WHIP LANDED');
+});
+it('levels out the backflip it had begun when the rider picks a spin', () => {
   const r = prepared();
-  hold(r, 1, 0, 0.42);
-  const from = r.air.pitch;
-  expect(from).toBeGreaterThan(2);
+  hold(r, 0, 0, 0.25);
+  expect(r.air.pitch).toBeGreaterThan(0.4);
+  hold(r, 0, 1, 0.79);
   hold(r, 0, 0, 0.3);
-  expect(r.air.pitch - from).toBeLessThan(1.8);
-  expect(r.air.pitch).toBeGreaterThan(from);
-  hold(r, 0, 0, 1.5);
-  expect(r.air.pitch).toBeCloseTo(2 * Math.PI, 1);
-  const flick = prepared();
-  hold(flick, 0, 1, 0.12);
-  hold(flick, 0, 0, 0.6);
-  expect(flick.air.yaw).toBeCloseTo(0, 1);
+  expect(r.air.pitch).toBeCloseTo(0, 1);
+  expect(r.air.yaw).toBeCloseTo(2 * Math.PI, 1);
+});
+it('can be corrected with a push the other way', () => {
+  const r = prepared();
+  Object.assign(r, { vx: 0, vz: 20, yaw: 0, pitch: 0, roll: 0 });
+  hold(r, 1, 0, 0.95);
+  hold(r, 0, 0, 0.15);
+  expect(r.air.pitch - 2 * Math.PI).toBeGreaterThan(1);
+  hold(r, -1, 0, 0.18);
+  hold(r, 0, 0, 0.3);
+  landAerial(r, -5);
+  expect(r.air.message).toMatch(/BACKFLIP LANDED$/);
+  expect(r.boost).toBeGreaterThan(0);
+});
+it('tells ahead of time how letting go would land', () => {
+  const r = prepared();
+  // Nothing while the craft does it by itself.
+  expect(landingAhead(r)).toBeUndefined();
+  r.pitch = 0;
+  const seen: string[] = [];
+  for (let i = 0; i < 130; i++) {
+    hold(r, 1, 0, 1 / 120);
+    const grade = landingAhead(r)!;
+    if (seen.at(-1) !== grade) seen.push(grade);
+  }
+  expect(seen.join(' ')).toContain('crash sloppy clean perfect clean sloppy crash');
 });
 it.each(['pitch', 'yaw'] as const)(
   'holding controls %s continuously through multiple rotations',
@@ -164,14 +234,14 @@ it('counts multiple completed turns on landing and rewards a flip only once', ()
   r.vz = 16;
   r.yaw = Math.atan2(12, 16);
   landAerial(r, -5);
-  expect(r.air.message).toBe('DOUBLE BACKFLIP LANDED');
-  expect(r.boost).toBeCloseTo(1.5);
+  expect(r.air.message).toBe('PERFECT DOUBLE BACKFLIP LANDED');
+  expect(r.boost).toBeCloseTo(2);
   expect(r.air.armed).toBe(false);
   r.boost = 0;
   landAerial(r, -5);
   expect(r.boost).toBe(0);
 });
-it('pays half the boost when the craft did the flip by itself', () => {
+it('pays a third of the boost when the craft did the flip by itself', () => {
   const pay = (auto: boolean) => {
     const r = prepared();
     Object.assign(r, { vx: 0, vz: 20, yaw: 0 });
@@ -179,7 +249,7 @@ it('pays half the boost when the craft did the flip by itself', () => {
     landAerial(r, -5);
     return r.boost;
   };
-  expect(pay(true)).toBeCloseTo(pay(false) / 2);
+  expect(pay(true)).toBeCloseTo(pay(false) / 3);
 });
 it('does not rotate or consume controls while dt is zero', () => {
   const r = prepared();

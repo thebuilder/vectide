@@ -9,7 +9,7 @@ const FLIP = Math.PI * 2;
 export function aiStunt(r: Racer, difficulty: Difficulty, slope: number): Partial<Input> {
   if (difficulty === 'easy' || r.finished) return {};
   if (r.air.armed)
-    // The landing assist settles the last part of the rotation.
+    // Let go a little early, because the turn needs a moment to stop.
     return { steer: 0, lean: Math.abs(r.air.pitch) < FLIP - 0.75 ? 1 : 0 };
   const every = difficulty === 'expert' ? 2 : 3;
   if (!r.onRamp || slope < 0.33 || (r.id + r.lap + r.nextGate) % every !== 0) return {};
