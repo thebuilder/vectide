@@ -200,8 +200,8 @@ const STYLES: Record<string, CourseStyle> = {
     showpieces: ['starlings'],
     song: { name: 'Daybreak Tide', url: '/music/daybreak-tide.mp3' },
     laps: 2,
-    pickups: { rows: [0.06, 0.23, 0.37, 0.54, 0.71, 0.9], lanes: 3, spacing: 5, wideRows: [] },
-    records: 'v3',
+    pickups: { rows: [0.06, 0.23, 0.37, 0.54, 0.68, 0.82], lanes: 3, spacing: 5, wideRows: [] },
+    records: 'v4',
   },
   school: {
     ...PORT,

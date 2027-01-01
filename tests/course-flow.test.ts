@@ -86,7 +86,9 @@ it.each([
 
 it.each(TRACKS)('keeps pickups within reach of both racing speeds on $name', (track) => {
   const items = new Pickups(track, true),
-    { boxes } = items;
+    { boxes } = items,
+    // The ebb and the jump over the slipway leave a row aside on purpose, so this is the usual line.
+    usual = { ...track, lanes: undefined };
   for (const difficulty of ['normal', 'expert'] as const) {
     const r = createRacer(track, 1);
     const distances = Array<number>(courseStyle(track.id).pickups.rows.length).fill(Infinity);
@@ -96,7 +98,7 @@ it.each(TRACKS)('keeps pickups within reach of both racing speeds on $name', (tr
       const previous = { x: r.x, z: r.z };
       const nextGate = r.nextGate;
       const approaching = r.approachingGate;
-      const input = aiInput(r, track, [r], difficulty, 0, items.aim(r, [r]));
+      const input = aiInput(r, usual, [r], difficulty, 0, items.aim(r, [r]));
       if (!approaching && r.approachingGate) retries++;
       stepRacer(r, input, track, frame / 120, 1 / 120);
       if (r.wet === 0) lastAir = frame / 120;

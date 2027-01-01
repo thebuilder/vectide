@@ -8,14 +8,29 @@ const track = TRACKS[5],
 
 it.each([
   [
-    'the far side of the reed island',
+    'the wide line along the flood',
     'Marina',
     [
-      [242, -30],
-      [252, 0],
-      [264, 30],
-      [278, 64],
-      [278, 88],
+      [320, 30],
+      [334, 60],
+      [340, 100],
+    ],
+  ],
+  [
+    'the jump over the slipway',
+    'Slipway',
+    [
+      [210, 205],
+      [170, 206],
+      [120, 206],
+    ],
+  ],
+  [
+    'the way around the slipway',
+    'Slipway',
+    [
+      [230, 250],
+      [150, 258],
     ],
   ],
   [
@@ -39,8 +54,8 @@ it.each([
     'the wide line around the hairpin',
     'Creek hairpin',
     [
-      [90, -185],
-      [66, -165],
+      [120, -185],
+      [97, -165],
     ],
   ],
 ] as const)('raises no warning on %s', (_, next, spots) => {

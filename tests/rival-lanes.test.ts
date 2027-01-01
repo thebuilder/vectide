@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { currentAt } from '../src/game/current';
 import { aiInput, createRacer, stepRacer, updateProgress } from '../src/game/physics';
+import { pickupRows } from '../src/game/pickups';
 import { laneFor, lanePoint } from '../src/game/rival-lanes';
 import { TRACKS } from '../src/game/tracks';
 
@@ -56,4 +57,40 @@ it('carries a rival through the current and every gate, faster than the usual li
   expect(lane.carried).toBeGreaterThan(5);
   expect(line.carried).toBeLessThan(3);
   expect(line.arrived - lane.arrived).toBeGreaterThan(0.5);
+});
+
+it('jumps the slipway sooner than the way around it, where the crates are', () => {
+  const ride = (lap: number) => {
+    const from = track.gates[6],
+      r = Object.assign(createRacer(track, 2), {
+        lap,
+        nextGate: 7,
+        passed: 7,
+        x: from.x,
+        z: from.z,
+        vx: from.tx * 24,
+        vz: from.tz * 24,
+        yaw: Math.atan2(from.tx, from.tz),
+      });
+    let jumped = false,
+      end = 0;
+    for (let i = 0; i < 120 * 20 && !end; i++) {
+      const before = { x: r.x, z: r.z };
+      stepRacer(r, aiInput(r, track, [r], 'normal', 0.4), track, i / 120, 1 / 120);
+      updateProgress(r, before, track, i / 120, 2);
+      jumped ||= r.onRamp;
+      if (r.nextGate !== 7) end = i / 120;
+    }
+    expect(r.recovery.crashes).toBe(0);
+    expect(end).toBeGreaterThan(0);
+    return { jumped, end };
+  };
+  const over = ride(1),
+    around = ride(2);
+  expect([over.jumped, around.jumped]).toEqual([true, false]);
+  expect(around.end - over.end).toBeGreaterThan(1);
+  expect(around.end - over.end).toBeLessThan(3);
+  const crates = pickupRows(track).filter(({ x, z }) => x < 215 && z > 190);
+  expect(crates).toHaveLength(3);
+  for (const { z } of crates) expect(z).toBeGreaterThan(232);
 });
