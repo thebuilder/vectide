@@ -48,7 +48,7 @@ export const FLYOVERS: Record<string, [Move, Move]> = {
   ],
   estuary: [
     { from: [-34, 7, -62], to: [-22, 4, -96], look: [0, 26, -226], fov: 54 },
-    { from: [262, 38, -238], to: [246, 24, -206], look: [130, 0, -140], fov: 52 },
+    { from: [222, 26, -34], to: [204, 11, -18], look: [156, 2, 16], fov: 54 },
   ],
 };
 

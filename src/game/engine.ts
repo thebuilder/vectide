@@ -16,8 +16,8 @@ import { IdleRider, type Gesture } from './idle';
 import { Passersby } from './passersby';
 import { NEUTRAL, type Member } from '../multiplayer/protocol';
 import { fieldColor } from './colors';
-import { airLeft, cancelTrickSetup, STUNT_ROOM } from './aerial';
-import { StuntStick, TakeoffSteer } from './stunt-stick';
+import { cancelTrickSetup, flightTime, STUNT_ROOM } from './aerial';
+import { StuntStick, TakeoffHold } from './stunt-stick';
 import * as T from 'three';
 import { ScanIntro } from './intro';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -956,9 +956,13 @@ export class Engine {
   }
   readonly touchInput: Input = { throttle: 0, brake: 0, steer: 0, lean: 0 };
   readonly stuntStick = new StuntStick();
-  private takeoffSteer = new TakeoffSteer();
+  private takeoffSteer = new TakeoffHold();
+  private takeoffLean = new TakeoffHold();
   /** The stunt button went down after the craft left the water. */
   private stuntInAir = false;
+  private stuntDown = false;
+  /** Full throttle held through the takeoff is not a frontflip. A new press in the air is. */
+  private aheadAgain = false;
   /** In the air, with room for a flip and the button not down yet. */
   get stuntOpen() {
     const r = this.player;
@@ -968,7 +972,7 @@ export class Engine {
       r.wet === 0 &&
       !r.onRamp &&
       r.body.airtime > 0.1 &&
-      airLeft(r.vy, r.y - waterHeight(r.x, r.z, this.time, this.track)) > STUNT_ROOM + 0.2
+      flightTime(r, this.time, this.track) > STUNT_ROOM + 0.2
     );
   }
   /** On a keyboard: ride at full throttle without a key, which frees W and S for leaning. */
@@ -998,10 +1002,19 @@ export class Engine {
     const pad = navigator.getGamepads?.().find((p) => p?.connected);
     const axis = pad?.axes[0] ?? 0;
     const trick = !!touch?.trick || !!key('KeyE') || !!pad?.buttons[5]?.pressed,
-      { armed, held } = this.player.air;
-    if (!armed && (!trick || !held)) this.stuntInAir = this.player.body.airtime > 0.05;
+      { armed } = this.player.air;
+    if (!armed && (!trick || !this.stuntDown)) this.stuntInAir = this.player.body.airtime > 0.05;
+    this.stuntDown = trick;
+    this.aheadAgain = armed && (this.aheadAgain || !ahead);
     const keySteer = this.takeoffSteer.read(
       key('KeyA', 'ArrowLeft') - key('KeyD', 'ArrowRight') - (Math.abs(axis) > 0.12 ? axis : 0),
+      armed,
+      this.stuntInAir,
+    );
+    const keyLean = this.takeoffLean.read(
+      Math.max(key('ShiftLeft', 'ShiftRight'), auto || armed ? back : 0) -
+        Math.max(key('KeyC'), auto || (armed && this.aheadAgain) ? ahead : 0) +
+        (pad?.axes[1] ?? 0),
       armed,
       this.stuntInAir,
     );
@@ -1014,14 +1027,7 @@ export class Engine {
         auto ? 0 : back,
         pad?.buttons[6]?.value ?? 0,
       ),
-      lean: clamp(
-        stick.lean +
-          Math.max(key('ShiftLeft', 'ShiftRight'), auto ? back : 0) -
-          Math.max(key('KeyC'), auto ? ahead : 0) +
-          (pad?.axes[1] ?? 0),
-        -1,
-        1,
-      ),
+      lean: clamp(stick.lean + keyLean, -1, 1),
       use: this.itemRequested || !!touch?.use || !!key('KeyQ') || !!pad?.buttons[4]?.pressed,
       trick: Number(trick),
     };

@@ -1,11 +1,13 @@
 import * as T from 'three';
 import { BRIDGE_PIER } from './course-layout';
 import { box, dark, glowing, outlined } from './geometry';
-import { createReeds, marshTop, reachOf } from './marsh';
+import type { Landform } from './course-layout';
+import { createReeds, marshTop, onLand, reachOf } from './marsh';
 import { seededRandom } from './math';
 import { loft } from './modeling';
 import { shoreDistance } from './shore';
 import { sunDirection } from './sky';
+import type { Racer } from './physics';
 import type { Point, Track } from './tracks';
 import { waterHeight, type WaterProfile } from './water';
 
@@ -23,7 +25,7 @@ const PIERS = [
   ...[-452, -402, -352, -302, -252, -202, -152, -104, -62, BRIDGE_PIER.x, 45, 82],
   ...[158, 196, 274, 318, 366, 416, 466, 516, 566, 616],
 ];
-const LIGHTHOUSE = { x: 104, z: -508, height: 34 };
+const LIGHTHOUSE = { x: 104, z: -478, height: 34 };
 
 const paint = (color: T.ColorRepresentation, roughness = 0.9) =>
   new T.MeshStandardMaterial({ color, roughness, flatShading: true });
@@ -238,6 +240,90 @@ function addPontoon(parent: T.Group, track: Track) {
   }
 }
 
+/**
+ * A fishing boat that the spring tide left on the reed spit, its lamps still burning. Riders fly over
+ * the bow. The wheelhouse and the mast stand well clear of that line.
+ */
+const STRANDED = { x: 162, z: 16, turn: 0.1 };
+function addStranded(parent: T.Group, ground: number, accent: string) {
+  const ship = new T.Group(),
+    cream = glowing('#f3e6d2', 0.14),
+    red = glowing('#e8343f', 0.22),
+    lit = glowing('#ffc87e', 1.5),
+    lamp = glowing('#ffe2a0', 2.4);
+  ship.name = 'Stranded boat';
+  ship.position.set(STRANDED.x, ground + 0.5, STRANDED.z);
+  // Settled on her side in the mud, bow to the channel.
+  ship.rotation.set(0.05, STRANDED.turn, 0.13);
+  parent.add(ship);
+  const hull = (bottom: number, grow: number) =>
+    loft(
+      [
+        { at: -8, width: 1.7 * grow, depth: bottom, shift: 0.25 },
+        { at: -4.5, width: 2.5 * grow, depth: bottom * 1.1 },
+        { at: 1, width: 2.6 * grow, depth: bottom * 1.1 },
+        { at: 6, width: 1.7 * grow, depth: bottom, shift: 0.3 },
+        { at: 9.4, width: 0.1, depth: bottom * 0.6, shift: 0.9 },
+      ],
+      12,
+      'z',
+    );
+  ship.add(outlined(hull(1.5, 1), accent, red));
+  // A pale band runs around her under the rail.
+  const rail = outlined(hull(0.28, 1.05), accent, cream);
+  rail.position.y = 1.1;
+  ship.add(rail);
+  box(ship, 3.2, 2.6, 3.6, 0, 2.5, -4.6, accent, cream);
+  box(ship, 3.8, 0.3, 4.3, 0, 3.95, -4.6, accent, red);
+  for (const side of [-1, 1]) box(ship, 0.1, 0.9, 2.5, side * 1.62, 2.9, -4.6, '#ffc87e', lit);
+  box(ship, 2.4, 0.9, 0.1, 0, 2.9, -2.77, '#ffc87e', lit);
+  box(ship, 0.22, 9, 0.22, 0, 7.4, -6.9, accent, dark);
+  box(ship, 0.5, 0.5, 0.5, 0, 12.1, -6.9, '#ffe2a0', lamp);
+  box(ship, 0.18, 0.18, 4.6, 0, 5.4, -8.6, accent, dark);
+  // Fish boxes on the foredeck, below the rail of the bow.
+  box(ship, 1.2, 0.7, 0.9, -0.6, 1.6, 0.6, accent, glowing('#1fa392', 0.2));
+  box(ship, 1.2, 0.7, 0.9, 0.7, 1.6, 1.4, accent, glowing('#ffb14a', 0.2));
+  // A string of bulbs from the masthead to the boardwalk and over the stern.
+  ship.updateMatrixWorld(true);
+  const top = ship.localToWorld(new T.Vector3(0, 11.6, -6.9)),
+    bulb = new T.IcosahedronGeometry(0.17, 0);
+  for (const [x, y, z] of [
+    [STRANDED.x - 3.4, 3.6, -19],
+    [STRANDED.x + 4.4, 3.6, -19],
+  ])
+    for (let i = 1; i < 10; i++) {
+      const share = i / 10,
+        light = new T.Mesh(bulb, lamp);
+      light.position.lerpVectors(top, new T.Vector3(x, y, z), share);
+      light.position.y -= 7 * share * (1 - share);
+      parent.add(light);
+    }
+}
+
+/** Planks on short piles from the meadow out to the boat, with a lamp at every other pile. */
+function addBoardwalk(parent: T.Group, accent: string) {
+  const wood = paint('#6d5140'),
+    pile = paint('#4b4038'),
+    lamp = glowing('#ffc06a', 2.2),
+    at = { x: 157.6, y: 2.5 };
+  for (let z = -33; z <= 5; z += 1.1)
+    box(parent, 2.1, 0.14, 0.9, at.x + 0.05 * Math.sin(z * 7), at.y, z, accent, wood).rotation.y =
+      0.05 * Math.sin(z * 3);
+  for (let i = 0; i < 10; i++) {
+    const z = -32.5 + i * 4.1;
+    for (const side of [-1, 1]) {
+      const tall = side > 0 && i % 2 === 0 ? 3.1 : 0.5,
+        post = new T.Mesh(new T.CylinderGeometry(0.09, 0.13, tall + 2.6, 6), pile);
+      post.position.set(at.x + side * 1.1, at.y - 1.3 + tall / 2, z);
+      parent.add(post);
+      if (tall < 1) continue;
+      const light = new T.Mesh(new T.SphereGeometry(0.27, 8, 6), lamp);
+      light.position.set(at.x + side * 1.1, at.y + tall + 0.2, z);
+      parent.add(light);
+    }
+  }
+}
+
 /** Everything that stands still. It is merged with the rest of the scenery. */
 export function addEstuaryScenery(parent: T.Group, track: Track) {
   const top = (name: string, x: number, z: number) =>
@@ -252,6 +338,8 @@ export function addEstuaryScenery(parent: T.Group, track: Track) {
   const wreck = { x: 291, z: -352 };
   addWreck(parent, wreck, top('Sand spit', wreck.x, wreck.z));
   addPontoon(parent, track);
+  addStranded(parent, top('Reed spit', STRANDED.x, STRANDED.z), track.accent);
+  addBoardwalk(parent, track.accent);
 }
 
 /** Boats moored behind the pontoon, bows to the shore. */
@@ -517,6 +605,120 @@ function createStarlings() {
   };
 }
 
+/**
+ * Egrets resting around the stranded boat. They go up when the first rider comes close, make a round
+ * over the marsh and come back to the same spot.
+ */
+const EGRETS = 34,
+  ROUND = 11;
+function createEgrets(land: Landform) {
+  const random = seededRandom(57),
+    homes = new Float32Array(EGRETS * 4),
+    ways = new Float32Array(EGRETS * 2);
+  for (let i = 0; i < EGRETS; i++) {
+    let x = 0,
+      z = 0;
+    do {
+      x = 151 + 21 * random();
+      z = -28 + 62 * random();
+    } while (!onLand(land, x, z, 1.5) || Math.hypot(x - STRANDED.x, (z - STRANDED.z) / 3) < 3.6);
+    homes.set([x, marshTop(land, x, z) + 0.75, z, random()], i * 4);
+    // Most of them leave over the meadow, away from the riders.
+    ways.set([Math.PI + 0.9 * (random() - 0.2), 15 + 16 * random()], i * 2);
+  }
+  const geometry = new T.InstancedBufferGeometry();
+  // Body, neck and bill along z, legs down, and two wings in two pieces each.
+  geometry.setAttribute(
+    'position',
+    new T.Float32BufferAttribute(
+      [
+        ...[0.2, 0, 0.1, -0.2, 0, 0.1, 0, 0.05, -0.85],
+        ...[0, 0.16, 0.25, 0, -0.2, 0.05, 0, 0.02, -0.7],
+        ...[0, -0.06, 0.3, 0, 0.12, 0.15, 0, 0.75, 0.62],
+        ...[0, 0.66, 0.56, 0, 0.8, 0.56, 0, 0.66, 1.02],
+        ...[0.05, -0.1, 0, -0.05, -0.1, 0, 0, -0.85, 0.02],
+        ...[0.1, 0.06, 0.35, 0.85, 0.06, 0.3, 0.1, 0.06, -0.35],
+        ...[0.85, 0.06, 0.3, 0.9, 0.06, -0.3, 0.1, 0.06, -0.35],
+        ...[0.85, 0.06, 0.3, 1.65, 0.06, -0.15, 0.9, 0.06, -0.3],
+        ...[-0.1, 0.06, 0.35, -0.1, 0.06, -0.35, -0.85, 0.06, 0.3],
+        ...[-0.85, 0.06, 0.3, -0.1, 0.06, -0.35, -0.9, 0.06, -0.3],
+        ...[-0.85, 0.06, 0.3, -0.9, 0.06, -0.3, -1.65, 0.06, -0.15],
+      ],
+      3,
+    ),
+  );
+  geometry.setAttribute('aHome', new T.InstancedBufferAttribute(homes, 4));
+  geometry.setAttribute('aWay', new T.InstancedBufferAttribute(ways, 2));
+  geometry.instanceCount = EGRETS;
+  const uTime = { value: 0 },
+    uSince = { value: 99 };
+  const birds = new T.Mesh(
+    geometry,
+    new T.ShaderMaterial({
+      side: T.DoubleSide,
+      uniforms: { uTime, uSince },
+      vertexShader: `
+        attribute vec4 aHome;
+        attribute vec2 aWay;
+        uniform float uTime, uSince;
+        varying float vShade;
+        vec3 place(float share) {
+          // Once around a circle that starts and ends at the bird's own spot.
+          float turn=share*share*(3.-2.*share)*6.2832, out_=aWay.x;
+          vec2 middle=vec2(cos(out_),sin(out_))*aWay.y;
+          float c=cos(turn), s=sin(turn);
+          vec2 at=middle-mat2(c,s,-s,c)*middle;
+          float up=sin(share*3.1416);
+          return aHome.xyz+vec3(at.x,sqrt(max(up,0.))*(7.+9.*aHome.w),at.y);
+        }
+        void main() {
+          // The alarm spreads through the group.
+          float share=clamp((uSince-.9*aHome.w)/(${ROUND}.-1.6*aHome.w),0.,1.);
+          float fly=smoothstep(0.,.02,share)*(1.-smoothstep(.97,1.,share));
+          vec3 at=place(share), next=place(min(share+.01,1.));
+          float look=aHome.w*50.;
+          vec3 ahead=mix(vec3(sin(look),0.,cos(look)),normalize(next-at+vec3(1e-4)),fly);
+          ahead=normalize(ahead+vec3(1e-4,0.,0.));
+          vec3 side=normalize(cross(vec3(0.,1.,0.),ahead)), over=cross(ahead,side);
+          vec3 p=position;
+          float wing=step(.3,abs(p.x));
+          // Folded along the back on the ground, slow deep beats in the air.
+          p.x*=mix(1.,mix(.13,1.,fly),wing);
+          p.z-=wing*(1.-fly)*.3;
+          p.y+=fly*abs(p.x)*(.1+.55*sin(uTime*(9.+2.*aHome.w)+aHome.w*90.));
+          // Neck drawn in and legs trailing in flight.
+          if (p.y>.5) p.yz-=fly*vec2(.45,.1);
+          if (p.y<-.5) p=mix(p,vec3(p.x,-.1,-1.5),fly);
+          p*=1.25;
+          vec3 world=at+side*p.x+over*p.y+ahead*p.z;
+          vShade=.72+.28*over.x+.18*position.y;
+          gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+        }`,
+      fragmentShader: `
+        varying float vShade;
+        void main() { gl_FragColor=vec4(vec3(1.18,1.02,.92)*vShade,1.); }`,
+    }),
+  );
+  birds.name = 'egrets';
+  birds.frustumCulled = false;
+  let up = -99;
+  return {
+    object: birds,
+    update(time: number, racers: readonly Racer[], reducedMotion: boolean) {
+      // A new race starts the clock again.
+      if (time < up) up = -99;
+      if (
+        !reducedMotion &&
+        time > up + ROUND + 3 &&
+        racers.some((r) => Math.hypot(r.x - STRANDED.x, r.z - STRANDED.z) < 46)
+      )
+        up = time;
+      uTime.value = time;
+      uSince.value = time - up;
+    },
+  };
+}
+
 /** Everything that moves. */
 export function createEstuary(track: Track) {
   const group = new T.Group();
@@ -531,16 +733,18 @@ export function createEstuary(track: Track) {
       ),
     ),
     traffic = createTraffic(),
-    starlings = createStarlings();
-  group.add(reeds.group, boats.group, beams, traffic.object, starlings.object);
+    starlings = createStarlings(),
+    egrets = createEgrets(track.land.find((land) => land.name === 'Reed spit')!);
+  group.add(reeds.group, boats.group, beams, traffic.object, starlings.object, egrets.object);
   return {
     group,
-    update(time: number, surface: WaterProfile, reducedMotion: boolean) {
+    update(time: number, surface: WaterProfile, racers: readonly Racer[], reducedMotion: boolean) {
       reeds.update(time, reducedMotion);
       boats.update(time, surface);
       beams.rotation.y = reducedMotion ? 0.6 : time * 0.5;
       traffic.update(time);
       starlings.update(time, reducedMotion);
+      egrets.update(time, racers, reducedMotion);
     },
   };
 }

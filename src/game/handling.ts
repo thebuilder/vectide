@@ -1,3 +1,4 @@
+import { meansDive, PLUNGE } from './dive';
 import { clamp } from './math';
 import type { Racer } from './physics';
 
@@ -9,6 +10,13 @@ export interface HandlingForces {
   steering: number;
   braking: number;
   lateralGrip: number;
+}
+
+/** How much of a dive a fall is: nothing off an ordinary wave, all of it from about two meters up. */
+function plunge(vy: number, clearance: number): number {
+  if (vy >= 0) return 0;
+  const closing = Math.sqrt(vy * vy + 2 * 9.81 * Math.max(0, clearance));
+  return clamp((closing - PLUNGE) / 1.2, 0, 1) * clamp(-vy / 3, 0, 1);
 }
 
 /** Pure handling policy. The physics step owns smoothing and integration. */
@@ -23,6 +31,8 @@ export function calculateHandling(
   speed: number,
   slope: number,
   buoyancy: number,
+  /** How far the craft is above its waterline, in meters. */
+  clearance: number,
 ): HandlingForces {
   const trim = r.air.armed ? 0 : r.lean;
   const waterTrim = r.onRamp ? 0 : trim;
@@ -39,10 +49,16 @@ export function calculateHandling(
   if (!r.air.armed) {
     if (airborne) {
       const arc = clamp(Math.atan2(r.vy, Math.max(speed, 12)), -0.08, 0.4);
-      const target = arc + trim * 0.55;
+      // Leaning back raises the bow. Leaning forward only holds the craft down, and keeps it level,
+      // until the rider pushes into a fall that is high enough for a dive.
+      const target =
+        arc + trim * (trim > 0 ? 0.55 : 0.06 + 0.49 * (meansDive(r) ? plunge(r.vy, clearance) : 0));
       pitchAcceleration = (target - r.pitch) * 32 - r.pitchVelocity * 10;
     } else {
-      pitchAcceleration += r.body.fore * 4.8 + trim * (r.wet > 0 ? 4 : 2.5);
+      // The hull planes on its stern at speed, so weight on the bow hardly tips it.
+      pitchAcceleration +=
+        Math.max(r.body.fore, r.body.fore * 0.2) * 4.8 +
+        Math.max(trim, trim * 0.2) * (r.wet > 0 ? 4 : 2.5);
     }
   }
   // Only firm braking releases the stern. Light braking retains normal grip.

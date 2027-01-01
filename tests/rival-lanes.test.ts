@@ -59,18 +59,23 @@ it('carries a rival through the current and every gate, faster than the usual li
   expect(line.arrived - lane.arrived).toBeGreaterThan(0.5);
 });
 
-it('jumps the slipway sooner than the way around it, where the crates are', () => {
+it('jumps the reed spit sooner than the way around it, where the crates are', () => {
   const ride = (lap: number) => {
-    const from = track.gates[6],
+    // Out of the creek, so the bend before the jump is ridden as well.
+    const n = track.points.length,
+      at = Math.round(track.gates[5].routeIndex! - (90 * n) / track.length),
+      from = track.points[at],
+      on = track.points[at + 2],
+      yaw = Math.atan2(on.x - from.x, on.z - from.z),
       r = Object.assign(createRacer(track, 2), {
         lap,
-        nextGate: 7,
-        passed: 7,
+        nextGate: 5,
+        passed: 5,
         x: from.x,
         z: from.z,
-        vx: from.tx * 24,
-        vz: from.tz * 24,
-        yaw: Math.atan2(from.tx, from.tz),
+        vx: Math.sin(yaw) * 26,
+        vz: Math.cos(yaw) * 26,
+        yaw,
       });
     let jumped = false,
       end = 0;
@@ -79,7 +84,7 @@ it('jumps the slipway sooner than the way around it, where the crates are', () =
       stepRacer(r, aiInput(r, track, [r], 'normal', 0.4), track, i / 120, 1 / 120);
       updateProgress(r, before, track, i / 120, 2);
       jumped ||= r.onRamp;
-      if (r.nextGate !== 7) end = i / 120;
+      if (r.nextGate === 0) end = i / 120;
     }
     expect(r.recovery.crashes).toBe(0);
     expect(end).toBeGreaterThan(0);
@@ -88,9 +93,11 @@ it('jumps the slipway sooner than the way around it, where the crates are', () =
   const over = ride(1),
     around = ride(2);
   expect([over.jumped, around.jumped]).toEqual([true, false]);
-  expect(around.end - over.end).toBeGreaterThan(1);
-  expect(around.end - over.end).toBeLessThan(3);
-  const crates = pickupRows(track).filter(({ x, z }) => x < 215 && z > 190);
+  expect(around.end - over.end).toBeGreaterThan(0.3);
+  expect(around.end - over.end).toBeLessThan(2);
+  const spit = track.land.find(({ name }) => name === 'Reed spit')!,
+    tip = Math.max(...spit.outline.map(({ z }) => z)),
+    crates = pickupRows(track).filter(({ x, z }) => x < 210 && x > 120 && z > 0);
   expect(crates).toHaveLength(3);
-  for (const { z } of crates) expect(z).toBeGreaterThan(232);
+  for (const { z } of crates) expect(z).toBeGreaterThan(tip);
 });

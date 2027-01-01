@@ -64,7 +64,7 @@ describe('Currents', () => {
     for (const [x, z] of [
       [-27, -170],
       [8, -170],
-      [304, 78],
+      [200, -94],
     ]) {
       const column = Math.round((x - field.x) / field.spacing),
         row = Math.round((z - field.z) / field.spacing),
@@ -90,9 +90,8 @@ describe('Estuary Run', () => {
     expect(track.obstacles).toContainEqual(BRIDGE_PIER);
   });
 
-  it('ends a race after two laps and everywhere else after three', () => {
-    for (const course of TRACKS)
-      expect(courseStyle(course.id).laps, course.id).toBe(course.id === 'estuary' ? 2 : 3);
+  it('ends a race after three laps, like every course', () => {
+    for (const course of TRACKS) expect(courseStyle(course.id).laps, course.id).toBe(3);
     const r = createRacer(track, 0);
     let time = 0;
     while (!r.finished && time < 1000) {
@@ -102,7 +101,7 @@ describe('Estuary Run', () => {
       updateProgress(r, before, track, (time += 10), courseStyle(track.id).laps);
     }
     expect(r.finished).toBe(true);
-    expect(r.laps).toHaveLength(2);
+    expect(r.laps).toHaveLength(3);
   });
 
   it('keeps the reeds on the marsh and out of the water', () => {
@@ -139,7 +138,7 @@ describe('Estuary Run', () => {
     });
   });
 
-  it('turns: a creek hairpin and an S through the marina, not one long oval', () => {
+  it('turns: a creek hairpin and a bend behind the reed spit, not one long oval', () => {
     const n = track.points.length,
       step = Math.round((10 * n) / track.length);
     let right = 0,
@@ -156,7 +155,7 @@ describe('Estuary Run', () => {
     expect(left).toBeGreaterThan(Math.PI);
   });
 
-  it('has waves on most of the lap and calm water only in the creek and the marina', () => {
+  it('has waves on most of the lap and calm water only in the creek', () => {
     const n = track.points.length,
       flat: string[] = [];
     for (let from = 0; from < track.length; from += 50) {
@@ -170,9 +169,7 @@ describe('Estuary Run', () => {
         }
       const p = track.points[Math.floor((from / track.length) * n)];
       if (Math.sqrt(sum / count) > 0.35) continue;
-      const creek = p.z < -70 && p.z > -215 && p.x > 90,
-        marina = p.z > 150 && p.x > 80;
-      if (!creek && !marina) flat.push(`${from} m`);
+      if (p.z > -70 || p.z < -215 || p.x < 90) flat.push(`${from} m`);
     }
     expect(flat).toEqual([]);
   });

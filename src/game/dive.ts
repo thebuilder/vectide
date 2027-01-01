@@ -17,12 +17,19 @@ const eased = (min: number, max: number, value: number) => {
 };
 
 /**
+ * Only a push in the air is a dive. Weight that was forward all along just holds the craft down, or
+ * a rider who leans forward over waves would go under again and again. A moment early still counts.
+ */
+export const meansDive = (r: Pick<Racer, 'air'>) => r.air.pressed < 0.3;
+
+/**
  * A dive starts at touchdown: down from a real jump, bow first, with the rider leaning forward.
  * Skimming the surface with the bow down is only a carve.
  */
 export function startDive(r: Racer, input: Input, speed: number, closing: number): void {
   const { air } = r;
-  const able = r.recovery.phase === 'riding' && !air.armed && !r.onRamp && !r.finished;
+  const able =
+    r.recovery.phase === 'riding' && !air.armed && !r.onRamp && !r.finished && meansDive(r);
   if (!able || closing < PLUNGE || input.lean > -0.7 || air.dive < 0.25 || speed < 11) return;
   // A longer fall carries the hull down faster.
   Object.assign(air, {

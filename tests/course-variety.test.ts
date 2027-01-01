@@ -20,7 +20,7 @@ it('keeps ramp combos on Palm and sends Storm around in the opposite direction',
 it.each(TRACKS.slice(1))('gives each pickup row space and time on $name', (track) => {
   const boxes = pickupRows(track);
   const centers = boxes.filter((_, i) => i % 3 === 1);
-  expect(centers).toHaveLength(track.id === 'estuary' ? 6 : 5);
+  expect(centers).toHaveLength(5);
   for (const [i, center] of centers.entries()) {
     const next = centers[(i + 1) % centers.length],
       index = nearestPoint(track, center),

@@ -156,7 +156,7 @@ it('counts a release just before takeoff without rotating on the ramp', () => {
 });
 it('cancels a release well before takeoff', () => {
   const r = loaded();
-  for (let i = 0; i < 40; i++) stepAerial(r, input(0), 0.5, 0.01);
+  for (let i = 0; i < 70; i++) stepAerial(r, input(0), 0.5, 0.01);
   expect(fly(r, 5)(0)).toBe(false);
 });
 it('starts a stunt with the button still down, and keeps it after letting go', () => {
@@ -171,8 +171,8 @@ it('starts a stunt from a press in midair, however late, if a flip still fits', 
   expect(step(0)).toBe(false);
   expect(step(1)).toBe(true);
 });
-it('leaves small hops and the end of a jump alone while the button is down', () => {
-  expect(fly(loaded(), 2)(1)).toBe(false);
+it('leaves ripples and the end of a jump alone while the button is down', () => {
+  expect(fly(loaded(), 1)(1)).toBe(false);
   expect(fly(loaded(), -6, 3)(1)).toBe(false);
 });
 it('cancellation clears held and buffered intent without starting a trick', () => {
