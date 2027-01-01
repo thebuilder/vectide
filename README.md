@@ -91,23 +91,26 @@ game changes, but keep `ROOM_PREFIX` unchanged. Updated guests also check the le
 version-12 address to report its mismatch. A guest still running version 12 must
 reload first; its old lookup cannot discover newer hosts.
 
-Deploy over HTTPS. No application backend is required for default signaling.
-Networks that cannot establish direct WebRTC connections need a working TURN
-relay. Configure these optional Vite environment variables before building:
+Deploy over HTTPS. Most players reach each other directly. On mobile data, or on Wi-Fi that
+blocks traffic between devices, they need a relay. `api/ice.ts` is a Vercel function that asks
+Cloudflare Realtime TURN for credentials that last six hours, and the game fetches them when a
+room opens. Set `CLOUDFLARE_TURN_KEY_ID` and `CLOUDFLARE_TURN_API_TOKEN` in the Vercel project.
+These two are secret, so never give them a `VITE_` name. Open `/api/ice` on the site to check:
+`"relay": true` means the relay works. Without the keys, or when Cloudflare does not answer, the
+game still tries a direct connection.
 
-| Variable               | Purpose                                                                                       |
-| ---------------------- | --------------------------------------------------------------------------------------------- |
-| `VITE_PEER_HOST`       | Custom PeerServer hostname, without a URL scheme                                              |
-| `VITE_PEER_PORT`       | Custom signaling port, default `443`                                                          |
-| `VITE_PEER_PATH`       | Custom signaling path, default `/`                                                            |
-| `VITE_PEER_SECURE`     | Set to `false` only for local HTTP signaling                                                  |
-| `VITE_ICE_SERVERS_URL` | Endpoint returning `{ "iceServers": [...] }` with STUN servers and temporary TURN credentials |
+To use other services, set these public variables before building:
 
-The ICE endpoint must allow the game's origin and return the browser's standard
-`RTCIceServer` entries, including `urls` and, for TURN, temporary `username` and
-`credential`. It replaces the default ICE list. All `VITE_*` values are public;
-keep permanent relay secrets on the endpoint's server. Configure and verify your
-relay before relying on multiplayer across restrictive networks.
+| Variable               | Purpose                                                                                                           |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `VITE_PEER_HOST`       | Custom PeerServer hostname, without a URL scheme                                                                  |
+| `VITE_PEER_PORT`       | Custom signaling port, default `443`                                                                              |
+| `VITE_PEER_PATH`       | Custom signaling path, default `/`                                                                                |
+| `VITE_PEER_SECURE`     | Set to `false` only for local HTTP signaling                                                                      |
+| `VITE_ICE_SERVERS_URL` | Endpoint returning `{ "iceServers": [...] }` with STUN servers and temporary TURN credentials. Default `/api/ice` |
+
+Another ICE endpoint must allow the game's origin and return the browser's standard
+`RTCIceServer` entries, including `urls` and, for TURN, temporary `username` and `credential`.
 
 Unit tests cover delayed and quantized snapshots, input replay, room authority, timeouts and a
 twelve-racer race. The browser suite takes two real pages through a room, a race and back, on a
