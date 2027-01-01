@@ -25,7 +25,7 @@ for (const [index, gateName, boardName] of [
   [4, 'Second hairpin', 'Second hairpin board'],
   [4, 'Third hairpin', 'Third hairpin board'],
   [5, 'River mouth', 'River mouth turn board'],
-  [5, 'Marina', 'Marina turn board'],
+  [5, 'Creek bend', 'Creek bend board'],
 ] as const) {
   it(`shows ${boardName} before crossing ${gateName}`, () => {
     const track = TRACKS[index];

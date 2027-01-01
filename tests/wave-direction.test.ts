@@ -19,8 +19,8 @@ it('crossing wave slopes changes heading and lateral motion without steering', (
   expect(Math.abs(rough.yaw)).toBeLessThan(0.2);
 });
 
-it.each(TRACKS)('settles to a true stop without throttle on $name', (source) => {
-  const track = { ...source, obstacles: [], ramps: [] },
+it.each(TRACKS)('settles to a true stop without throttle or current on $name', (source) => {
+  const track = { ...source, obstacles: [], ramps: [], currents: [] },
     r = createRacer(track, 0);
   r.vx = Math.sin(r.yaw) * 22;
   r.vz = Math.cos(r.yaw) * 22;

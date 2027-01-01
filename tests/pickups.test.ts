@@ -36,7 +36,7 @@ describe('race pickups', () => {
     for (const t of TRACKS) {
       const boxes = pickupRows(t),
         lanes = t.id === 'palms' ? 5 : 3,
-        rows = t.id === 'estuary' ? 6 : 5;
+        rows = 5;
       expect(new Set(boxes.map((b) => `${b.x},${b.z}`)).size).toBe(boxes.length);
       for (let row = 0; row < rows; row++)
         expect(boxes.filter((b) => b.row === row)).toHaveLength(

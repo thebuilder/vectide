@@ -459,7 +459,7 @@ export function* worldSteps(track: Track): Steps<World> {
       dam?.update(t, reducedMotion);
       glacier?.update(t, player, surface, racers, reducedMotion);
       orcas?.update(t, player, racers, surface, reducedMotion);
-      estuary?.update(t, surface, reducedMotion);
+      estuary?.update(t, surface, racers, reducedMotion);
       // The curtains brighten with the bass.
       if (glacier) updateAurora(t, bands.low, reducedMotion);
       if (lightning) {

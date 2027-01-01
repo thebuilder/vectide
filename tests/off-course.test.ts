@@ -8,29 +8,29 @@ const track = TRACKS[5],
 
 it.each([
   [
-    'the wide line along the flood',
-    'Marina',
+    'the wide line through the creek bend',
+    'Creek bend',
     [
-      [320, 30],
-      [334, 60],
-      [340, 100],
+      [222, -104],
+      [250, -90],
+      [260, -66],
     ],
   ],
   [
-    'the jump over the slipway',
-    'Slipway',
+    'the jump over the reed spit',
+    'Reed spit',
     [
-      [210, 205],
-      [170, 206],
-      [120, 206],
+      [205, -10],
+      [180, 6],
+      [146, 28],
     ],
   ],
   [
-    'the way around the slipway',
-    'Slipway',
+    'the way around the reed spit',
+    'Reed spit',
     [
-      [230, 250],
-      [150, 258],
+      [215, 44],
+      [180, 62],
     ],
   ],
   [
@@ -93,8 +93,8 @@ it.each(TRACKS)('accepts the full width between the gates on $name', (course) =>
 
 it('still notices a rider who leaves the course or passes a gate', () => {
   expect(offCourse(track, { x: -90, z: -450 })).toBe(true);
-  const g = track.gates[gate('Marina')];
+  const g = track.gates[gate('Reed spit')];
   expect(
-    missedGate(track, { x: g.x + g.tx * 15, z: g.z + g.tz * 15, nextGate: gate('Marina') }),
+    missedGate(track, { x: g.x + g.tx * 15, z: g.z + g.tz * 15, nextGate: gate('Reed spit') }),
   ).toBe(true);
 });
