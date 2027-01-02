@@ -155,25 +155,26 @@ const STYLES: Record<string, CourseStyle> = {
     ridge: 0x5c7488,
     docks: 'ice',
     showpieces: ['glacier', 'aurora', 'orcas'],
-    // Places every rider looks at, whichever way they take home.
+    // Open water right in front of the riders, a good 25 m from the nearest wall of ice. All of it
+    // lies before the fork at the tunnel, so nobody misses them.
     orcas: [
       {
-        name: 'Below the glacier, behind the first hairpin',
-        cue: 0.063,
-        from: { x: 30, z: -170 },
-        to: { x: 67, z: -149 },
+        name: 'In the corner before the first hairpin',
+        cue: 0.03,
+        from: { x: -19, z: -130 },
+        to: { x: 2, z: -151 },
       },
       {
-        name: 'Below the glacier, behind the third hairpin',
-        cue: 0.43,
-        from: { x: 152, z: -163 },
-        to: { x: 189, z: -142 },
+        name: 'In the lagoon before the second hairpin',
+        cue: 0.21,
+        from: { x: 37, z: 45 },
+        to: { x: 58, z: 66 },
       },
       {
-        name: 'Along the pack ice, before the tunnel',
-        cue: 0.725,
-        from: { x: 134, z: 155.5 },
-        to: { x: 104, z: 157.4 },
+        name: 'On the open sea before the turn home',
+        cue: 0.62,
+        from: { x: 261, z: 87 },
+        to: { x: 233, z: 98 },
       },
     ],
     song: { name: 'Blue Lead', url: '/music/blue-lead.mp3' },

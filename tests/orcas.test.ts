@@ -1,10 +1,12 @@
 import { readFileSync, statSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { courseStyle } from '../src/game/course-style';
+import { DriftIce } from '../src/game/drift-ice';
 import { seededRandom } from '../src/game/math';
 import { openWater } from '../src/game/open-water';
 import { orcaAct, OrcaPod, SHY } from '../src/game/orca-pod';
 import { createRacer, type Racer } from '../src/game/physics';
+import { shoreDistance } from '../src/game/shore';
 import { TRACKS } from '../src/game/tracks';
 
 const track = TRACKS.find((t) => t.id === 'floes')!;
@@ -53,12 +55,16 @@ it.each(places.map(({ name }, i) => [name, i] as const))(
   'shows itself in front of the rider and keeps clear of the course: %s',
   (_, place) => {
     const clear = openWater(track);
+    const { pieces } = new DriftIce(track);
     for (const lap of [1, 2]) {
       let seen = 0,
         leapt = 0;
       const pod = ride(lap, place, (pod, rider) => {
         const ahead = up(pod).filter((a) => {
           expect(clear(a.x, a.z, 1), `${a.kind} at ${a.x.toFixed()}, ${a.z.toFixed()}`).toBe(true);
+          expect(pieces.some((p) => Math.hypot(p.x - a.x, p.z - a.z) < p.size + 3)).toBe(false);
+          // They are 12 m long, and right beside a wall of ice they look stuck in it.
+          expect(shoreDistance(a.x, a.z, track.shore)).toBeGreaterThan(25);
           const line = Math.min(...track.points.map((p) => Math.hypot(p.x - a.x, p.z - a.z)));
           // Nobody on the line scares them away.
           expect(line).toBeGreaterThan(SHY + 1);

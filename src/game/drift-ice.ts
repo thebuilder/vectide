@@ -1,3 +1,4 @@
+import { courseStyle } from './course-style';
 import { clamp, seededRandom } from './math';
 import type { Racer } from './physics';
 import { shoreDistance } from './shore';
@@ -61,7 +62,16 @@ function scatter(track: Track) {
     const rest = { vx: 0, vz: 0, spin: 0, leanX: 0, leanZ: 0, rockX: 0, rockZ: 0, awake: false };
     spots.push({ x, z, size, home: { x, z }, yaw: spots.length * 2.4, ...rest });
   }
-  return spots;
+  // Nothing floats where the orcas come up for air.
+  const lanes = courseStyle(track.id).orcas ?? [];
+  return spots.filter((p) => lanes.every((lane) => beside(lane, p) > 7 + p.size));
+}
+/** Meters from the way the orcas swim. The pod starts behind it and dives beyond its end. */
+function beside({ from, to }: { from: Point; to: Point }, p: Point) {
+  const length = Math.hypot(to.x - from.x, to.z - from.z),
+    [dx, dz] = [(to.x - from.x) / length, (to.z - from.z) / length],
+    along = clamp((p.x - from.x) * dx + (p.z - from.z) * dz, -12, length + 8);
+  return Math.hypot(p.x - from.x - dx * along, p.z - from.z - dz * along);
 }
 
 /**
