@@ -29,14 +29,14 @@ const CUES: Record<Cue, Record<Device, string> & { auto?: string }> = {
   drift: {
     keyboard: `Stay on ${k('W')} and hold ${k('S')} while you steer into a turn. The tail swings out.`,
     auto: `Hold ${k('SPACE')} while you steer into a turn. The tail swings out.`,
-    touch: `Hold ${k('BRAKE')} while you steer into a turn. The tail swings out.`,
+    touch: `Hold ${k('DRIFT')} while you steer into a turn. The tail swings out.`,
     gamepad: `Stay on ${k('RT')} and hold ${k('LT')} while you steer into a turn. The tail swings out.`,
   },
   'drift-hold': same('Keep sliding until the spray changes color'),
   'drift-release': {
     keyboard: `Let go of ${k('S')} for a boost`,
     auto: `Let go of ${k('SPACE')} for a boost`,
-    touch: `Let go of ${k('BRAKE')} for a boost`,
+    touch: `Let go of ${k('DRIFT')} for a boost`,
     gamepad: `Let go of ${k('LT')} for a boost`,
   },
   jump: same('Line up with the ramp on the far straight and hold your speed.'),
@@ -91,7 +91,7 @@ const CUES: Record<Cue, Record<Device, string> & { auto?: string }> = {
   start: {
     keyboard: `Let go of ${k('W')}. Press it again right on GO.`,
     auto: `Hold ${k('SPACE')}. Let go right on GO.`,
-    touch: `Hold ${k('BRAKE')}. Let go right on GO.`,
+    touch: `Hold ${k('DRIFT')}. Let go right on GO.`,
     gamepad: `Let go of ${k('RT')}. Press it again right on GO.`,
   },
   'start-again': same('Missed it. Watch the count and try again.'),

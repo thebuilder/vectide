@@ -277,7 +277,7 @@ export function stepRacer(
   if (diving) force = diveForce(r, r.lean, force, height + restingHeight, surfaceV, surface);
   const handling = calculateHandling(
     r,
-    input.brake,
+    input,
     speed,
     diving ? 0 : slopeX * fx + slopeZ * fz,
     force,

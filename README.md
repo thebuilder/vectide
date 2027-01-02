@@ -13,7 +13,7 @@ Open the local address printed by Vite. Enable hardware acceleration in your bro
 
 The logo comes in as outlines, then a tide rises in the letters and settles, and the cuts through the V calm from waves to straight lines. With reduced motion it is simply there. The title waits for any key, tap or gamepad button. Browsers only allow sound after a press, so music starts there. Mute with the sound button on the main menu or the speaker button elsewhere, and the game stays muted next time. Pick a course, how hard the rivals ride, pickups, and your craft color on the setup screen. Color and rivals are remembered, and an online room starts with the same color if nobody there uses it.
 
-A keyboard rider can switch on AUTO THROTTLE on the setup screen, under CONTROLS or with T while riding: W and S then lean and Space brakes. On phones the throttle is automatic. Slide the stick left and right to steer, up and down to lean. During a stunt the stick either flips or spins, whichever way it is pushed the most, so a crooked thumb does not do both. Hold BRAKE to slow down. Tap STUNT around a jump and the craft flips by itself; push the stick to choose the flip or spin, and hold it for more turns. The button lights up white in a jump with room for a stunt. RESET appears in amber after a missed gate or when you are stuck, and says which. The pause menu has separate volumes for sounds and music.
+A keyboard rider can switch on AUTO THROTTLE on the setup screen, under CONTROLS or with T while riding: W and S then lean and Space drifts. On phones the throttle is automatic. Slide the stick left and right to steer, up and down to lean. During a stunt the stick either flips or spins, whichever way it is pushed the most, so a crooked thumb does not do both. Hold DRIFT in a bend to slide. It does not brake, because the throttle stays open. Tap STUNT around a jump and the craft flips by itself; push the stick to choose the flip or spin, and hold it for more turns. The button lights up white in a jump with room for a stunt. RESET appears in amber after a missed gate or when you are stuck, and says which. The pause menu has separate volumes for sounds and music.
 
 ```sh
 pnpm check
@@ -22,27 +22,27 @@ pnpm build
 
 ## Ride
 
-| Control                            | Action                                                  |
-| ---------------------------------- | ------------------------------------------------------- |
-| W / Up                             | Throttle                                                |
-| A, D / Left, Right                 | Steer                                                   |
-| S / Down / Space                   | Brake                                                   |
-| Shift / C                          | Shift weight back / forward                             |
-| T                                  | Auto throttle on or off                                 |
-| W / S with AUTO THROTTLE on        | Shift weight forward / back; Space brakes               |
-| E                                  | Hold to prepare; release at takeoff, then lean or steer |
-| Gamepad RB                         | Hold to prepare; release at takeoff, then use the stick |
-| JUMP (touch)                       | Hold to prepare; release at takeoff, then use the stick |
-| Q / gamepad LB / USE (touch)       | Use the held pickup                                     |
-| R                                  | Reset to the last passed checkpoint; resume immediately |
-| Escape                             | Pause or resume                                         |
-| Gamepad left stick                 | Steer; pull back to lift the nose                       |
-| Gamepad right / left trigger       | Throttle / brake                                        |
-| Gamepad X (west face button)       | Reset to the last checkpoint                            |
-| Gamepad Start / Menu               | Pause or resume                                         |
-| Arrows / WASD / D-pad / left stick | Navigate menus                                          |
-| Enter / Space / gamepad A          | Select focused control                                  |
-| Gamepad B                          | Back or close dialog                                    |
+| Control                            | Action                                                   |
+| ---------------------------------- | -------------------------------------------------------- |
+| W / Up                             | Throttle                                                 |
+| A, D / Left, Right                 | Steer                                                    |
+| S / Down / Space                   | Drift in a bend with the throttle open, brake without it |
+| Shift / C                          | Shift weight back / forward                              |
+| T                                  | Auto throttle on or off                                  |
+| W / S with AUTO THROTTLE on        | Shift weight forward / back; Space drifts                |
+| E                                  | Stunt, before a jump or in the air; then lean or steer   |
+| Gamepad RB / STUNT (touch)         | Stunt, before a jump or in the air; then use the stick   |
+| DRIFT (touch)                      | Drift in a bend                                          |
+| Q / gamepad LB / USE (touch)       | Use the held pickup                                      |
+| R                                  | Reset to the last passed checkpoint; resume immediately  |
+| Escape                             | Pause or resume                                          |
+| Gamepad left stick                 | Steer; pull back to lift the nose                        |
+| Gamepad right / left trigger       | Throttle / drift and brake                               |
+| Gamepad X (west face button)       | Reset to the last checkpoint                             |
+| Gamepad Start / Menu               | Pause or resume                                          |
+| Arrows / WASD / D-pad / left stick | Navigate menus                                           |
+| Enter / Space / gamepad A          | Select focused control                                   |
+| Gamepad B                          | Back or close dialog                                     |
 
 Pass between both buoys at each gate, in order and in the forward direction. Camera-facing amber double chevrons mark the next gate. Its HUD badge follows the gate and stays within the screen edges when the gate is outside the view, with explicit turn-back or turn-left/right guidance. The badge stays clear of mobile controls in both orientations; reduced motion disables its directional animation and the chevron bob. Only the next two gates are shown, with the finish gantry also visible on the final approach. Cutting across the course does not advance checkpoints. Manual reset does not advance a checkpoint, and reset runs cannot set a local best. Best laps are stored locally, separately for each course and mode. The finish has a short musical sting and a gentle three-quarter camera beat before results, which show the gap to your saved best lap. Ride Again restarts immediately. Reduced motion keeps the normal chase view.
 
@@ -224,7 +224,7 @@ The rider has articulated knees and elbows, a numbered racing vest, a striped fu
 
 Press E or gamepad RB for a stunt. The press counts up to 0.6 seconds before takeoff or in the air, and it does not matter when it is let go. Without a direction the craft does one backflip by itself, and only when the flight is long enough for it. The game looks ahead along the waves to know that. With a direction the stunt is yours, whether the direction or the button comes first: W/S, Shift/C or vertical stick movement flips, A/D or horizontal stick movement spins, and the craft turns at 8.5 radians per second while you hold it. Let go and the turn stops within a tenth of a second, wherever that is. Only within 23 degrees of level does the craft settle by itself. A push the other way corrects a turn that went too far. A touch that ends before the craft has really turned does not count as a direction, so tapping the button while steering still gives the simple backflip. With less than 0.87 seconds of flight even perfect timing would not bring a turn round, so a direction gives a whip, a swing out and back, without a boost. With less than 0.48 seconds left the button does nothing. Without a stunt loaded, steering bends the flight path by up to 0.3 radians per second, about a quarter of what water allows, and leaning forward brings the craft down sooner. Hops shorter than 0.2 seconds are left alone, and rivals only use a fifth of it. W stays throttle in the air until you press it anew. If the tail brushes a crest right after takeoff, the press still counts. Holding visibly crouches the rider. The landing is graded by how far the hull is from level, or from the slope of the wave if that is closer. A flip counts its pitch and a spin its heading: within 15 degrees is perfect and pays the full boost, within 35 is clean and pays half, within 60 is sloppy, pays nothing and costs speed, and anything further throws the rider off. A spin that comes down backwards skids. The rotated hull supplies the contact samples during a stunt. Inverted or steep, hard entries throw the rider off; the rider falls, swims back beside the craft, and climbs aboard. A perfect landing starts an engine boost of 1.6x power: 0.8 seconds for one turn, 2 for two, up to 3. A stunt the craft did by itself pays a third. If a pickup boost of equal or greater power is running, half the stunt time is added to it. On Normal and Expert, rivals backflip off some ramps. Checkpoints cannot advance while detached. Ordinary jumps remain forgiving. A forward-lean entry briefly pierces the water with less impact damping; drag slows the submerged craft and full buoyancy returns it to the surface. Flat-water leaning cannot sustain a dive.
 
-Holding the brake in a bend slides the stern out. The slide carries its speed through the corner, turns tighter than steering and builds up a boost in three steps: after 0.4, 0.85 and 1.4 seconds the jet and the outer spray turn blue, amber and pink. Letting go of the brake fires 0.4, 0.7 or 1.05 seconds of 1.6x power. Only real sideways speed counts, and changing direction or crashing loses the charge. In a right-angle bend it gains next to nothing, in a hairpin about half a second, and weaving down a straight is slower than riding it. With an automatic throttle the engine keeps running through a slide. `src/game/drift.ts` has the numbers. Rivals do not drift.
+Holding the brake in a bend slides the stern out. With the throttle open it never slows the craft much: on a straight it costs about 8 km/h and nothing happens until you steer. Without throttle it brakes. An automatic throttle stays open, so there the button only drifts, and a simulated rider who never brakes gets around every course. During the countdown it holds the craft back, and letting go right on GO is the perfect start. The slide carries its speed through the corner, turns tighter than steering and builds up a boost in three steps: after 0.4, 0.85 and 1.4 seconds the jet and the outer spray turn blue, amber and pink. Letting go of the brake fires 0.4, 0.7 or 1.05 seconds of 1.6x power. Only real sideways speed counts, and changing direction or crashing loses the charge. In a right-angle bend it gains next to nothing, in a hairpin about half a second, and weaving down a straight is slower than riding it. With an automatic throttle the engine keeps running through a slide. `src/game/drift.ts` has the numbers. Rivals do not drift.
 
 Glancing contact with docks, rocks, ramps and other craft turns the bow along the surface, so holding the throttle leads out of a wall instead of into it.
 

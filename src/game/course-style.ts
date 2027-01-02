@@ -78,7 +78,7 @@ const PORT: CourseStyle = {
   pickups: { rows: [0.13, 0.3, 0.5, 0.71, 0.96], lanes: 3, spacing: 5, wideRows: [2] },
   wildlife: [],
   landmark: 0.46,
-  records: 'v20',
+  records: 'v21',
 };
 const STYLES: Record<string, CourseStyle> = {
   palms: {
@@ -104,7 +104,7 @@ const STYLES: Record<string, CourseStyle> = {
       [0.82, 0.95],
     ],
     landmark: 0.3927,
-    records: 'v16',
+    records: 'v17',
   },
   harbor: PORT,
   storm: {
@@ -123,7 +123,7 @@ const STYLES: Record<string, CourseStyle> = {
       spacing: 5,
       wideRows: [0, 1, 2, 3, 4],
     },
-    records: 'v21',
+    records: 'v22',
   },
   spillway: {
     ...PORT,
@@ -143,7 +143,7 @@ const STYLES: Record<string, CourseStyle> = {
       spacing: 5,
       wideRows: [0, 1, 2, 3, 4],
     },
-    records: 'v5',
+    records: 'v6',
   },
   floes: {
     ...PORT,
@@ -184,7 +184,7 @@ const STYLES: Record<string, CourseStyle> = {
       wideRows: [3, 4],
       keepLine: true,
     },
-    records: 'v5',
+    records: 'v6',
   },
   estuary: {
     ...PORT,
@@ -201,7 +201,7 @@ const STYLES: Record<string, CourseStyle> = {
     song: { name: 'Undertow', url: '/music/undertow.mp3' },
     laps: 3,
     pickups: { rows: [0.08, 0.28, 0.45, 0.62, 0.79], lanes: 3, spacing: 5, wideRows: [] },
-    records: 'v7',
+    records: 'v8',
   },
   school: {
     ...PORT,

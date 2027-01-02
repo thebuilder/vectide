@@ -4,7 +4,7 @@ test('the keyboard leads from the title to a race, and choices survive a reload'
   page,
 }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('vectide:best:v20:harbor:race-v2:pickups', '39.583');
+    localStorage.setItem('vectide:best:v21:harbor:race-v2:pickups', '39.583');
   });
   await page.goto('/');
   await expect(page.locator('.title-prompt')).toHaveText('PRESS ANY KEY');

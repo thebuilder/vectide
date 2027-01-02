@@ -100,3 +100,20 @@ it('times a guest on their own clock, however late their input arrives', () => {
   expect(boosted).toBeGreaterThan(1.5);
   expect(host.racers[0].launched).toBe(true);
 });
+it.each([
+  [-0.02, 1],
+  [0.06, 1],
+  [0.2, 0.625],
+  [0.8, 0],
+  [Infinity, 0],
+])('times the drift button of an automatic throttle let go at %f s', (release, strength) => {
+  const timer = new LaunchTimer();
+  let best = 0;
+  for (let time = -2; time < 2; time += 1 / 120) {
+    const brake = Number(time < release);
+    // The throttle stays shut before GO, and opens by itself after it.
+    const throttle = Number(time > 0 || !brake);
+    best = Math.max(best, timer.step({ throttle, brake, steer: 0, lean: 0 }, time));
+  }
+  expect(best).toBeCloseTo(strength, 1);
+});

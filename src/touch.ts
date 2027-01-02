@@ -93,7 +93,6 @@ export class TouchControls {
       mounted &&
       !this.engine.onlineMenuOpen &&
       document.body.dataset.input === 'touch' &&
-      !this.engine.touchInput.brake &&
       speed < 3;
     this.stuckSince = stalled ? (this.stuckSince ?? time) : null;
     const astray = state === 'racing' && offCourse(track, player);

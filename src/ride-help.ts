@@ -38,7 +38,7 @@ export const rideHelp = `
       <dl>
         ${control('throttle', 'W', 'AUTOMATIC', 'RT', 'Throttle', '', 'AUTO')}
         ${control('steer', 'A D', 'STICK', 'LEFT STICK', 'Steer')}
-        ${control('brake', 'S', 'BRAKE', 'LT', 'Brake', 'Hold in a turn to drift', 'SPACE')}
+        ${control('brake', 'S', 'DRIFT', 'LT', 'Drift', 'Hold while you steer<span class="touch-hide">. Brakes without throttle</span>', 'SPACE')}
         ${control('lean', 'C SHIFT', 'STICK', 'LEFT STICK', 'Lean', 'Forward and back', 'W S')}
         ${control('stunt', 'E', 'STUNT', 'RB', 'Stunt', 'In any jump')}
         ${control('item', 'Q', 'USE', 'LB', 'Use a pickup')}
@@ -48,8 +48,8 @@ export const rideHelp = `
       <p class="help-objective">Ride between each pair of glowing buoys, in order. The amber chevrons point to the next one.</p>
     </section>
     <ul id="help-moves" hidden>
-      ${move('Start boost', `<path d="M8 36V6m48 30V6M8 9h48" stroke-dasharray="6 4"/>${craft(32, 24, 0)}`, 'Open the throttle, or let go of the brake, right on GO.')}
-      ${move('Drift', `<path d="M8 36C8 14 24 8 58 8" stroke-dasharray="4 4"/>${craft(19, 17, 75)}`, 'Stay on the throttle and hold the brake while you steer. You turn tighter, and the spray changes color as a boost builds up. Let go to fire it.')}
+      ${move('Start boost', `<path d="M8 36V6m48 30V6M8 9h48" stroke-dasharray="6 4"/>${craft(32, 24, 0)}`, 'Open the throttle, or let go of the drift button, right on GO.')}
+      ${move('Drift', `<path d="M8 36C8 14 24 8 58 8" stroke-dasharray="4 4"/>${craft(19, 17, 75)}`, 'Stay on the throttle and hold the drift button while you steer. You turn tighter, and the spray changes color as a boost builds up. Let go to fire it.')}
       ${move('Tight carve', `<path d="M12 38C12 16 22 8 56 8" stroke-dasharray="4 4"/>${craft(18, 20, 32)}`, 'Lean forward while you steer. The bow bites and the turn gets tighter.')}
       ${move('Slipstream', `${craft(48, 20, 90)}<path d="M38 15H20m18 5H20m18 5H20" stroke-dasharray="7 3"/>${craft(10, 20, 90)}`, 'Follow close behind a rival. After a second their wake pulls you past top speed.')}
       ${move('Big air', `${SEA}<path d="M10 28C20 6 44 6 54 28" stroke-dasharray="4 4"/>${craft(32, 12, 90)}`, 'Lean back before a crest or ramp to jump higher. Steer in the air to aim your landing.')}

@@ -45,6 +45,9 @@
   --rim: var(--signal);
   color: #ff9db1;
   background: #1c0d14e6;
+  svg {
+    width: 52%;
+  }
   &.held {
     color: #1c0509;
     background: var(--signal);

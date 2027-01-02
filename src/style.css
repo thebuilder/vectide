@@ -847,7 +847,7 @@ body[data-input='touch'].playing #ocean {
   touch-action: none;
 }
 body[data-input='touch'] .race-bottom {
-  bottom: 155px;
+  bottom: 168px;
 }
 dialog {
   max-height: calc(100dvh - 32px);
