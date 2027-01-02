@@ -30,6 +30,10 @@ import {
 export interface Input {
   throttle: number;
   steer: number;
+  /**
+   * Above 0.7 this is the drift control, and all a rider has. Up to there it slows the craft, which
+   * is how the game itself steadies rivals and holds a craft that nobody is riding.
+   */
   brake: number;
   lean: number;
   trick?: number;

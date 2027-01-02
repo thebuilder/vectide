@@ -992,7 +992,9 @@ export class Engine {
       ahead = key('KeyW', 'ArrowUp'),
       back = key('KeyS', 'ArrowDown');
     const autoThrottle =
-      (touch ? !touch.brake : auto && !key('Space')) &&
+      (!!touch || auto) &&
+      // Before GO the button holds the craft back, and letting go of it is the start.
+      (this.state !== 'countdown' || !(touch?.brake || key('Space'))) &&
       this.player.recovery.phase === 'riding' &&
       ['racing', 'freeride', 'countdown'].includes(this.state);
     const pad = navigator.getGamepads?.().find((p) => p?.connected);
@@ -1011,17 +1013,11 @@ export class Engine {
         touch?.brake ?? 0,
         key('Space'),
         auto ? 0 : back,
-        pad?.buttons[6]?.value ?? 0,
-      ),
-      // An automatic throttle lets go for the brake, but pushes on through a drift.
-      drifting =
-        (!!touch || auto) && this.state !== 'countdown' && brake > 0.7 && Math.abs(steer) > 0.35;
+        // A trigger pulled halfway is a drift as well.
+        Number((pad?.buttons[6]?.value ?? 0) > 0.3),
+      );
     return {
-      throttle: Math.max(
-        Number(autoThrottle || drifting),
-        auto ? 0 : ahead,
-        pad?.buttons[7]?.value ?? 0,
-      ),
+      throttle: Math.max(Number(autoThrottle), auto ? 0 : ahead, pad?.buttons[7]?.value ?? 0),
       steer,
       brake,
       lean: clamp(stick.lean + keyLean, -1, 1),
@@ -1434,7 +1430,7 @@ export class Engine {
         : r.finished
           ? 0.65
           : r.id === p.id
-            ? control.throttle * (1 - control.brake)
+            ? control.throttle * (1 - control.brake * 0.3)
             : undefined;
       animateJet(jet, r, this.state === 'paused' ? 0 : dt, throttle, idle);
     });
@@ -1566,7 +1562,7 @@ export class Engine {
     }
     this.audio.update(
       Math.hypot(p.vx, p.vz),
-      p.finished ? 0.65 : control.throttle * (1 - control.brake),
+      p.finished ? 0.65 : control.throttle * (1 - control.brake * 0.3),
       ['racing', 'finished', 'freeride'].includes(this.state) && p.recovery.phase === 'riding',
       p.onRamp ? 0 : p.wet,
       p.boost > 0 ? p.boostPower - 1 : p.tow * 0.4,

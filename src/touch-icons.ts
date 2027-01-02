@@ -20,9 +20,10 @@ export const RESET_ICON = icon(
   `<path d="M7 2h5v36H7z"/><path d="M11 3 29 11 11 19Z"/><path d="M0 37h19l-4 10H4Z"/>
   ${sweep('M34 13h9a11 11 0 0 1 0 22h-7', 6)}<path d="M38 24v22L23 35Z"/>`,
 );
-/** Water thrown forward by the reversed jet. */
-export const BRAKE_ICON = icon(
-  48,
-  34,
-  `<path d="M4 0 24 11 44 0v8L24 19 4 8Zm0 15 20 11 20-11v8L24 34 4 23Z"/>`,
+/** A craft sliding, drawn like the sign for a slippery road. */
+export const DRIFT_ICON = icon(
+  58,
+  46,
+  `<path transform="translate(43 16) rotate(20)" d="M0-16 8-5V12H-8V-5Z"/>
+  ${sweep('M30 16C14 16 21 31 4 31', 6)}${sweep('M37 30C23 30 29 43 12 43', 6)}`,
 );

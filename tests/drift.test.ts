@@ -83,3 +83,19 @@ it('is slower than riding straight when used to weave along', () => {
   }
   expect(weave.z).toBeLessThan(straight.z * 0.9);
 });
+
+it('never brakes, steering or not', () => {
+  const speed = (input: Partial<Input>) => {
+    const r = rider();
+    ride(r, { brake: 1, ...input }, 2);
+    return Math.hypot(r.vx, r.vz);
+  };
+  expect(speed({})).toBeGreaterThan(23);
+  expect(speed({ steer: 0.25 })).toBeGreaterThan(23);
+  // Still a little slower than letting go, so there is no reason to hold it all the time.
+  expect(speed({})).toBeLessThan(speed({ brake: 0 }) - 1);
+  // Without throttle the water slows the craft, and holding the button hardly adds to that.
+  const coasting = speed({ throttle: 0, brake: 0 });
+  expect(coasting).toBeLessThan(20);
+  expect(coasting - speed({ throttle: 0 })).toBeLessThan(5);
+});

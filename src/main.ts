@@ -15,7 +15,7 @@ import { courseCards } from './course-cards';
 import { setupMultiplayer } from './multiplayer/ui';
 import { inject } from '@vercel/analytics';
 import { startPageflock } from './analytics';
-import { BRAKE_ICON, RESET_ICON, STUNT_ICON } from './touch-icons';
+import { DRIFT_ICON, RESET_ICON, STUNT_ICON } from './touch-icons';
 import { TouchControls } from './touch';
 import '@fontsource/roboto/latin-900-italic.css';
 import '@fontsource/roboto/latin-400.css';
@@ -122,7 +122,7 @@ app.innerHTML = `
 <div id="touch-controls" aria-label="Touch driving controls">
  <button data-touch-key="reset" hidden>${RESET_ICON}<span>RESET</span><small></small></button>
  <div class="touch-navigation"><div class="touch-stick-wrap"><button data-touch-key="stick" class="touch-stick" aria-label="Slide to steer and lean" aria-describedby="stick-help"><span class="stick-axis" aria-hidden="true"></span><span class="stick-thumb" aria-hidden="true"></span></button><span id="stick-help">STEER / LEAN</span></div></div>
- <div class="touch-actions"><button data-touch-key="item" class="item-slot" hidden aria-label="Use item"><span class="item-tile" aria-hidden="true"></span><b aria-hidden="true">USE</b><strong class="item-name" aria-hidden="true"></strong></button><div><button data-touch-key="brake">${BRAKE_ICON}BRAKE</button><button data-touch-key="flip">${STUNT_ICON}STUNT</button></div></div>
+ <div class="touch-actions"><button data-touch-key="item" class="item-slot" hidden aria-label="Use item"><span class="item-tile" aria-hidden="true"></span><b aria-hidden="true">USE</b><strong class="item-name" aria-hidden="true"></strong></button><div><button data-touch-key="brake">${DRIFT_ICON}DRIFT</button><button data-touch-key="flip">${STUNT_ICON}<span>STUNT</span><b>GO</b></button></div></div>
 </div>
 <div id="stunt-hud" aria-hidden="true" hidden></div>
 <div id="threat" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="m4 15 8-8 8 8"/></svg></div>
@@ -130,7 +130,7 @@ app.innerHTML = `
 <div id="lap-split" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="course-intro" hidden><svg viewBox="-6 -6 212 172" fill="none" aria-hidden="true"><path id="course-intro-map" pathLength="1"/></svg><p id="course-intro-round"></p><h2 id="course-intro-name"></h2><p id="course-intro-laps"></p><p id="course-intro-skip" data-keyboard="Any key to skip" data-touch="Tap to skip" data-gamepad="Any button to skip">Any key to skip</p></div>
 <div id="countdown" hidden aria-live="polite"></div>
-<p id="start-tip" hidden data-keyboard="Press W on GO for a faster start" data-auto="Hold SPACE and let go on GO for a faster start" data-touch="Hold BRAKE and let go on GO for a faster start" data-gamepad="Press RT on GO for a faster start">Press W on GO for a faster start</p>
+<p id="start-tip" hidden data-keyboard="Press W on GO for a faster start" data-auto="Hold SPACE and let go on GO for a faster start" data-touch="Tap the GO button right on GO for a faster start" data-gamepad="Press RT on GO for a faster start">Press W on GO for a faster start</p>
 <dialog id="pause-dialog"><h2 id="pause-title">Paused</h2><p id="pause-note"></p><div class="pause-volume">${volumeSlider('sounds-volume', 'Sounds')}${volumeSlider('music-volume', 'Music')}</div><button autofocus id="resume" class="primary">RESUME <svg width="34" height="24" viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m3 5 7 7-7 7m10-14 7 7-7 7m10-14 7 7-7 7"/></svg></button><button id="restart" data-press="start" class="secondary">RESTART RACE</button><button id="exit" data-press="back" class="quiet">BACK TO COURSES</button><button id="pause-help" class="quiet">CONTROLS</button></dialog>
 ${rideHelp}
 ${schoolHud}
@@ -221,8 +221,8 @@ window.addEventListener('keydown', (event) => {
   saveSettings({ autoThrottle: on });
   throttleNoteUntil = performance.now() + 4000;
   $('throttle-note').textContent = on
-    ? 'Auto throttle on. W and S lean, Space brakes.'
-    : 'Auto throttle off. W rides, S brakes, Shift and C lean.';
+    ? 'Auto throttle on. W and S lean, Space drifts.'
+    : 'Auto throttle off. W rides, S drifts, Shift and C lean.';
 });
 /** The controls line covers the first straight, then clears the view. */
 const HELP_SECONDS = 12;

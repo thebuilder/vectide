@@ -10,7 +10,7 @@ const player = (page: Page) =>
 const giveItem = (page: Page) =>
   page.evaluate(() => Object.assign((window as any).__testEngine.player, { item: 4 }));
 
-test('with automatic throttle W and S lean and Space brakes', async ({ page, game }) => {
+test('with automatic throttle W and S lean and Space drifts', async ({ page, game }) => {
   await game.start({ mode: 'race' });
   await page.keyboard.press('Escape');
   await page.locator('#pause-help').click();
@@ -30,7 +30,7 @@ test('with automatic throttle W and S lean and Space brakes', async ({ page, gam
   expect(await input()).toMatchObject({ throttle: 1, brake: 0, lean: 1 });
   await page.keyboard.up('s');
   await page.keyboard.down('Space');
-  expect(await input()).toMatchObject({ throttle: 0, brake: 1, lean: 0 });
+  expect(await input()).toMatchObject({ throttle: 1, brake: 1, lean: 0 });
   await page.keyboard.up('Space');
   await page.keyboard.press('t');
   expect(await input()).toMatchObject({ throttle: 0, brake: 0, lean: 0 });
@@ -123,7 +123,7 @@ test('a gamepad works the menus and the craft', async ({ page, game }) => {
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  test('stick, brake, stunt and item buttons work together', async ({ page, game }) => {
+  test('stick, drift, stunt and item buttons work together', async ({ page, game }) => {
     await page.addInitScript(() => {
       for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'touchend'])
         window.addEventListener(
@@ -168,8 +168,9 @@ test.describe('on a phone', () => {
     ).toEqual({ steer: 0, lean: 1 });
     // Back to the middle, or the first wave would throw the craft into flip after flip.
     await touch('touchMove', [stick, brake, flip]);
-    await game.run(4);
-    expect((await player(page)).speed).toBeLessThan(3);
+    await game.run(2);
+    // Without steering the drift button does not hold the craft back.
+    expect((await player(page)).speed).toBeGreaterThan(15);
     // A call or a notification takes the fingers away without lifting them.
     await touch('touchCancel');
     await expect(page.locator('#touch-controls .held')).toHaveCount(0);
@@ -202,6 +203,9 @@ test.describe('on a phone', () => {
     await game.run(0.1);
     const item = page.locator('[data-touch-key="item"]');
     await expect(item).toHaveAccessibleName(/^Use \w/);
+    const top = (await item.boundingBox())!.y,
+      bar = (await page.locator('.speed-bar').boundingBox())!;
+    expect(top).toBeGreaterThan(bar.y + bar.height);
     await item.tap();
     await game.run(0.1);
     expect((await player(page)).item).toBe(0);

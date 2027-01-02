@@ -100,3 +100,41 @@ it('times a guest on their own clock, however late their input arrives', () => {
   expect(boosted).toBeGreaterThan(1.5);
   expect(host.racers[0].launched).toBe(true);
 });
+it.each([
+  [-0.02, 1],
+  [0.06, 1],
+  [0.2, 0.625],
+  [0.8, 0],
+  [Infinity, 0],
+])('times the drift button of an automatic throttle let go at %f s', (release, strength) => {
+  const timer = new LaunchTimer();
+  let best = 0;
+  for (let time = -2; time < 2; time += 1 / 120) {
+    const brake = Number(time < release);
+    // The throttle stays shut before GO, and opens by itself after it.
+    const throttle = Number(time > 0 || !brake);
+    best = Math.max(best, timer.step({ throttle, brake, steer: 0, lean: 0 }, time));
+  }
+  expect(best).toBeCloseTo(strength, 1);
+});
+
+it('counts a tap on the GO button, which then is no stunt', () => {
+  const tap = (at: number, from = go) =>
+    start((time) => ({ ...from, trick: Number(time >= at && time < at + 0.1) }) as Control);
+  expect(tap(0.02)).toBe(1);
+  expect(tap(-0.09)).toBe(1);
+  expect(tap(0.2)).toBeLessThan(1);
+  expect(tap(0.2)).toBeGreaterThan(0);
+  for (const at of [-1.5, -0.6, 0.35]) expect(tap(at)).toBe(0);
+  // Held all along, or without throttle, it is not a start.
+  expect(start(() => ({ ...go, trick: 1 }) as Control)).toBe(0);
+  expect(tap(0, idle)).toBe(0);
+
+  const r = createRacer(TRACKS[0], 0);
+  launch(r, 1);
+  for (let t = 0; t < 0.2; t += 1 / 120) stepRacer(r, { ...go, trick: 1 }, TRACKS[0], t, 1 / 120);
+  expect(r.air.buffer).toBe(0);
+  stepRacer(r, go, TRACKS[0], 0.2, 1 / 120);
+  stepRacer(r, { ...go, trick: 1 }, TRACKS[0], 0.21, 1 / 120);
+  expect(r.air.buffer).toBeGreaterThan(0);
+});
