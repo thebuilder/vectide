@@ -1013,7 +1013,8 @@ export class Engine {
         touch?.brake ?? 0,
         key('Space'),
         auto ? 0 : back,
-        pad?.buttons[6]?.value ?? 0,
+        // A trigger pulled halfway is a drift as well.
+        Number((pad?.buttons[6]?.value ?? 0) > 0.3),
       );
     return {
       throttle: Math.max(Number(autoThrottle), auto ? 0 : ahead, pad?.buttons[7]?.value ?? 0),

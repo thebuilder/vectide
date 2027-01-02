@@ -1,6 +1,6 @@
 import { meansDive, PLUNGE } from './dive';
 import { clamp } from './math';
-import type { Input, Racer } from './physics';
+import type { Racer } from './physics';
 
 export interface HandlingForces {
   waveLift: number;
@@ -29,7 +29,7 @@ export function calculateHandling(
       'lean' | 'steer' | 'wet' | 'onRamp' | 'pitch' | 'pitchVelocity' | 'vy' | 'air' | 'body'
     >
   >,
-  { brake, throttle }: Pick<Input, 'brake' | 'throttle'>,
+  brake: number,
   speed: number,
   slope: number,
   buoyancy: number,
@@ -63,7 +63,7 @@ export function calculateHandling(
         Math.max(trim, trim * 0.2) * (r.wet > 0 ? 4 : 2.5);
     }
   }
-  // Only firm braking releases the stern. Light braking retains normal grip.
+  // Held all the way the stern comes loose. Less than that keeps its normal grip.
   const firm = clamp((brake - 0.7) / 0.3, 0, 1),
     drift = r.onRamp ? 0 : firm * Math.abs(r.steer) * clamp((speed - 5) / 10, 0, 1);
   return {
@@ -72,8 +72,8 @@ export function calculateHandling(
     airDrag: Math.max(0, airLift) * 0.035,
     pitchAcceleration,
     steering: (1 - brake * 0.2 + drift * 0.5) * (1 - waterTrim * 0.4),
-    // With the throttle open the brake only loosens the stern. Without it, it slows the craft down.
-    braking: 1.8 - Math.max(drift, firm * throttle) * 1.7,
+    // A jet has no brake. Held all the way it only loosens the stern.
+    braking: 1.8 - firm * 1.7,
     carve: drift * 2.1,
     lateralGrip: (1 - drift * 0.86) * (1 - waterTrim * 0.2),
   };

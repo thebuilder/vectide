@@ -117,3 +117,24 @@ it.each([
   }
   expect(best).toBeCloseTo(strength, 1);
 });
+
+it('counts a tap on the GO button, which then is no stunt', () => {
+  const tap = (at: number, from = go) =>
+    start((time) => ({ ...from, trick: Number(time >= at && time < at + 0.1) }) as Control);
+  expect(tap(0.02)).toBe(1);
+  expect(tap(-0.09)).toBe(1);
+  expect(tap(0.2)).toBeLessThan(1);
+  expect(tap(0.2)).toBeGreaterThan(0);
+  for (const at of [-1.5, -0.6, 0.35]) expect(tap(at)).toBe(0);
+  // Held all along, or without throttle, it is not a start.
+  expect(start(() => ({ ...go, trick: 1 }) as Control)).toBe(0);
+  expect(tap(0, idle)).toBe(0);
+
+  const r = createRacer(TRACKS[0], 0);
+  launch(r, 1);
+  for (let t = 0; t < 0.2; t += 1 / 120) stepRacer(r, { ...go, trick: 1 }, TRACKS[0], t, 1 / 120);
+  expect(r.air.buffer).toBe(0);
+  stepRacer(r, go, TRACKS[0], 0.2, 1 / 120);
+  stepRacer(r, { ...go, trick: 1 }, TRACKS[0], 0.21, 1 / 120);
+  expect(r.air.buffer).toBeGreaterThan(0);
+});

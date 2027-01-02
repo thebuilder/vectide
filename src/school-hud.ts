@@ -91,7 +91,7 @@ const CUES: Record<Cue, Record<Device, string> & { auto?: string }> = {
   start: {
     keyboard: `Let go of ${k('W')}. Press it again right on GO.`,
     auto: `Hold ${k('SPACE')}. Let go right on GO.`,
-    touch: `Hold ${k('DRIFT')}. Let go right on GO.`,
+    touch: `Tap the ${k('GO')} button right on GO.`,
     gamepad: `Let go of ${k('RT')}. Press it again right on GO.`,
   },
   'start-again': same('Missed it. Watch the count and try again.'),

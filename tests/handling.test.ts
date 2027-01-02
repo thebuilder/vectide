@@ -3,6 +3,7 @@ import { createRacer, stepRacer, type Input } from '../src/game/physics';
 import { GLIDE_RELIEF } from '../src/game/glide';
 import { TRACKS, type Track } from '../src/game/tracks';
 import { waterHeight } from '../src/game/water';
+import { NEUTRAL } from '../src/multiplayer/protocol';
 
 const dt = 1 / 120;
 const full: Input = { throttle: 1, steer: 0, brake: 0, lean: 0 };
@@ -42,15 +43,18 @@ it('covers ground as quickly as the indicated speed and tracks the bow under pow
   expect(speed(r)).toBeGreaterThan(cruise * 0.8);
 });
 
-it('brief lift-off carries momentum while deliberate braking remains effective', () => {
+it('carries momentum without throttle, drift held or not, and stops a craft nobody rides', () => {
   const coast = rider(cruise),
-    brake = rider(cruise);
+    hold = rider(cruise),
+    left = rider(cruise);
   for (let i = 0; i < 24; i++) {
     stepRacer(coast, { ...full, throttle: 0 }, flat, i * dt, dt);
-    stepRacer(brake, { ...full, throttle: 0, brake: 1 }, flat, i * dt, dt);
+    stepRacer(hold, { ...full, throttle: 0, brake: 1 }, flat, i * dt, dt);
+    stepRacer(left, NEUTRAL, flat, i * dt, dt);
   }
   expect(speed(coast) / cruise).toBeGreaterThan(0.94);
-  expect(speed(brake) / cruise).toBeLessThan(0.75);
+  expect(speed(hold) / cruise).toBeGreaterThan(0.9);
+  expect(speed(left) / cruise).toBeLessThan(0.8);
 });
 it('airborne throttle and brake do nothing, and steering only turns the path', () => {
   for (const throttle of [0, 0.5, 1]) {
@@ -65,26 +69,15 @@ it('airborne throttle and brake do nothing, and steering only turns the path', (
   }
 });
 
-it.each([-1, 1])('brake-steering carries speed into a controlled slide, direction %s', (steer) => {
+it.each([-1, 1])('drifting carries speed into a controlled slide, direction %s', (steer) => {
   const drift = rider(22),
-    carve = rider(22),
-    stop = rider(22);
+    carve = rider(22);
   const slip = (r: ReturnType<typeof rider>) => Math.abs(Math.atan2(r.vx, r.vz) - r.yaw);
   for (let i = 0; i < 72; i++) {
     stepRacer(drift, { ...full, throttle: 0, steer, brake: 1 }, flat, i * dt, dt);
     stepRacer(carve, { ...full, throttle: 0, steer }, flat, i * dt, dt);
-    stepRacer(stop, { ...full, throttle: 0, brake: 1 }, flat, i * dt, dt);
   }
-  console.log('drift', {
-    speed: speed(drift),
-    stop: speed(stop),
-    yaw: drift.yaw,
-    carve: carve.yaw,
-    slip: slip(drift),
-    carveSlip: slip(carve),
-  });
   expect(speed(drift)).toBeGreaterThan(12);
-  expect(speed(drift)).toBeGreaterThan(speed(stop) + 4);
   expect(Math.abs(drift.yaw)).toBeGreaterThan(Math.abs(carve.yaw) + 0.1);
   // The slide carries the craft around the bend, so the bow is not far ahead of its path.
   expect(slip(drift)).toBeGreaterThan(slip(carve) + 0.08);
@@ -94,7 +87,7 @@ it.each([-1, 1])('brake-steering carries speed into a controlled slide, directio
   expect(drift.recovery.crashes).toBe(0);
 });
 
-it('holding brake and steering eventually stops instead of spinning forever', () => {
+it('holding drift without throttle eventually stops instead of spinning forever', () => {
   const r = rider(22);
   for (let i = 0; i < 1200; i++)
     stepRacer(r, { ...full, throttle: 0, brake: 1, steer: 1 }, flat, i * dt, dt);

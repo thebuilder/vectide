@@ -81,6 +81,21 @@
   &[data-stunt='on'] {
     --rim: #fff;
   }
+  b {
+    display: none;
+    font-size: 36px;
+    letter-spacing: -1px;
+  }
+  /* On the start line the same button times the start. */
+  &[data-stunt='go'] {
+    --rim: #fff;
+    b {
+      display: block;
+    }
+    :is(svg, span) {
+      display: none;
+    }
+  }
   /* A jump with room for a flip: now is the moment to press. */
   &[data-stunt='open'] {
     background: #fff;

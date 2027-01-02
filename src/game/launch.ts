@@ -1,8 +1,11 @@
+import { cancelTrickSetup } from './aerial';
 import type { Difficulty, Input, Racer } from './physics';
+
+/** Seconds after GO in which a start still counts. */
+export const LATE = 0.3;
 
 /** Seconds around GO. Pressing the throttle in this window earns a start boost. */
 const EARLY = 0.4,
-  LATE = 0.3,
   PERFECT = 0.1,
   /** Only the first press in the last second counts, so tapping the throttle does not help. */
   WATCH = 1;
@@ -16,26 +19,30 @@ export function launchStrength(at: number): number {
 }
 
 /**
- * Watches one rider's throttle through the countdown. The brake holds the craft like a clutch, so
- * letting go of it counts as opening the throttle. That is how touch riders, whose throttle is
- * automatic, time a start.
+ * Watches one rider's throttle through the countdown. Riders with an automatic throttle have two
+ * other ways to time a start. The brake holds the craft like a clutch, so letting go of it counts as
+ * opening the throttle. And with the throttle open, so does a press of the stunt button, which has
+ * nothing else to do on the line. Phones label it GO.
  */
 export class LaunchTimer {
   private open = true;
+  private pressed = true;
   private opened?: number;
   private done = false;
 
   reset() {
-    this.open = true;
+    this.open = this.pressed = true;
     this.opened = undefined;
     this.done = false;
   }
   /** `time` is negative before GO. Returns the strength once, on the step the start is decided. */
   step(input: Input, time: number): number {
     if (this.done) return 0;
-    const open = input.throttle * (1 - input.brake) > 0.5;
-    if (open && !this.open && time > -WATCH) this.opened ??= time;
+    const open = input.throttle * (1 - input.brake) > 0.5,
+      pressed = !!input.trick;
+    if (open && (!this.open || (pressed && !this.pressed)) && time > -WATCH) this.opened ??= time;
     this.open = open;
+    this.pressed = pressed;
     if (time <= 0) return 0;
     this.done = time > LATE || this.opened !== undefined;
     return this.done && open && this.opened !== undefined ? launchStrength(this.opened) : 0;
@@ -47,6 +54,9 @@ export function launch(r: Racer, strength: number): void {
   r.launched = true;
   r.boost = 0.6 + strength;
   r.boostPower = BOOST_POWER;
+  // The press was for the start. The next one is a stunt again.
+  cancelTrickSetup(r);
+  r.air.spent = true;
   r.air.message = strength === 1 ? 'PERFECT START' : 'GOOD START';
   r.air.messageTime = 2;
 }

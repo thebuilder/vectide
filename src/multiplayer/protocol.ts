@@ -20,7 +20,8 @@ export const VERSION = 49;
 export const ROOM_PREFIX = 'vectide-v13-';
 export const STEP = 1 / 120;
 export const SEND_EVERY = 6;
-export const NEUTRAL: Input = { throttle: 0, steer: 0, brake: 1, lean: 0, trick: 0 };
+/** Nobody at the controls: the craft comes to rest. */
+export const NEUTRAL: Input = { throttle: 0, steer: 0, brake: 0.7, lean: 0, trick: 0 };
 export interface Member {
   slot: number;
   name: string;

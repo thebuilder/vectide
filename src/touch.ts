@@ -1,9 +1,12 @@
 import { driftStep } from './game/drift';
 import { cancelTrickSetup } from './game/aerial';
 import type { Engine, Snapshot } from './game/engine';
+import { LATE } from './game/launch';
 import { offCourse } from './game/off-course';
 /** Pointer capture keeps the stick and action buttons independent during a drag. */
 export class TouchControls {
+  /** From the countdown until a start no longer counts, the stunt button is the GO button. */
+  private starting = false;
   private stuck = false;
   private stuckSince: number | null = null;
   private stick?: { pointer: number; x: number; y: number; radius: number };
@@ -117,13 +120,18 @@ export class TouchControls {
       stick.nextElementSibling!.textContent = label;
     // The rim fills as soon as the button is loaded, and the button calls out in a jump with room.
     const flip = this.root.querySelector<HTMLElement>('[data-touch-key="flip"]')!;
-    flip.dataset.stunt = stunt
-      ? 'on'
-      : player.air.buffer > 0
-        ? 'loaded'
-        : riding && this.engine.stuntOpen
-          ? 'open'
-          : '';
+    this.starting =
+      state === 'countdown' ||
+      (this.starting && state === 'racing' && time < LATE && !player.launched);
+    flip.dataset.stunt = this.starting
+      ? 'go'
+      : stunt
+        ? 'on'
+        : player.air.buffer > 0
+          ? 'loaded'
+          : riding && this.engine.stuntOpen
+            ? 'open'
+            : '';
     this.root.querySelector<HTMLElement>('[data-touch-key="brake"]')!.dataset.drift = String(
       driftStep(player.drift),
     );
